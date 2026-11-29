@@ -515,6 +515,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         Updater.check(this, false, new Updater.Callback() {
             public void done(Updater.Info info) {
                 pendingUpdate = info;
+                if (info != null) Updater.prefetch(BsIME.this, info);   // tai san o nen
                 if (kv != null) kv.setUpdate(info == null ? null : "v" + info.name);
             }
         });

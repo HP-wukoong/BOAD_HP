@@ -52,12 +52,12 @@ public class SettingsActivity extends Activity {
         build();
     }
 
-    @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(false); refreshPerms(); }
+    @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(true); refreshPerms(); refreshVosk(); }
 
     private TextView updStatus;
     private SkUi.Button updBtn;
     private Updater.Info updInfo;
-    private boolean downloading;
+    private boolean downloading, autoTried;
 
     private void checkUpdate(final boolean force) {
         if (updStatus == null) return;
@@ -69,7 +69,12 @@ public class SettingsActivity extends Activity {
             else {
                 updStatus.setText("⬆ Có bản mới v" + i.name + (i.notes.length() > 0 ? "\n" + i.notes : ""));
                 updBtn.setText("Tải & cài v" + i.name);
-                if (getIntent() != null && getIntent().getBooleanExtra("update", false)) { getIntent().removeExtra("update"); onUpdateClick(); }
+                boolean ask = getIntent() != null && getIntent().getBooleanExtra("update", false);
+                if (ask) getIntent().removeExtra("update");
+                // tu tai & cai khi mo Cai dat (neu da cho phep cai ung dung)
+                boolean auto = !autoTried && sp.getBoolean("autoupdate", true)
+                    && (android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls());
+                if (ask || auto) { autoTried = true; onUpdateClick(); }
             }
         }});
     }
@@ -384,8 +389,37 @@ public class SettingsActivity extends Activity {
     private boolean pendingTest;
     private android.speech.SpeechRecognizer testSr, checkSr;
 
+    private TextView vVosk;
+    private SkUi.Button vVoskBtn;
+
+    private void refreshVosk() {
+        if (vVosk == null) return;
+        boolean ok = Vosk.installed(this);
+        if (Vosk.isDownloading()) return;
+        vVosk.setTextColor(ok ? 0xFF3DFFB0 : 0xFFFFD24A);
+        vVosk.setText(ok ? "✓ Đã cài gói giọng nói tiếng Việt ngoại tuyến — micro chạy được không cần Google, không cần mạng."
+            : "Gói giọng nói tiếng Việt của GBOAD HP: nhận giọng ngay trên máy, KHÔNG cần Google, không cần mạng. Bấm 1 lần để tải & cài (" + Vosk.SIZE_MB + " MB).");
+        vVoskBtn.setText(ok ? "Xoá gói tiếng Việt" : "⬇ Tải & cài gói tiếng Việt (" + Vosk.SIZE_MB + " MB)");
+        vVoskBtn.requestLayout();
+    }
+
     private void buildVoiceCard() {
         LinearLayout v = card("Giọng nói", "🎤");
+        vVosk = tv("", 13, TXT, false); v.addView(vVosk);
+        vVoskBtn = primary("⬇ Tải & cài gói tiếng Việt", "pon", new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
+            if (Vosk.isDownloading()) return;
+            if (Vosk.installed(SettingsActivity.this)) { Vosk.uninstall(SettingsActivity.this); refreshVosk(); refreshVoice(); return; }
+            vVosk.setTextColor(0xFFFFD24A); vVosk.setText("Bắt đầu tải…");
+            Vosk.download(SettingsActivity.this, new Vosk.DlProgress() {
+                public void progress(int pct, String msg) { vVosk.setText("⬇ " + msg + (pct >= 0 && pct < 100 ? " · " + pct + "%" : "")); }
+                public void done(String err) {
+                    if (err != null) { vVosk.setTextColor(0xFFFF8A8A); vVosk.setText("✗ Tải lỗi: " + err + " — kiểm tra mạng rồi bấm lại"); }
+                    else { refreshVosk(); refreshVoice(); android.widget.Toast.makeText(SettingsActivity.this, "Đã cài gói giọng nói tiếng Việt ✓", android.widget.Toast.LENGTH_LONG).show(); }
+                }
+            });
+        }});
+        v.addView(vVoskBtn, full(8));
+        refreshVosk();
         final java.util.List<VoiceEngine.Svc> all = VoiceEngine.all(this);
         final String[] names = new String[all.size() + 1];
         final String[] ids = new String[all.size() + 1];
@@ -543,6 +577,17 @@ public class SettingsActivity extends Activity {
             if (testSr != null) { try { testSr.destroy(); } catch (Throwable ignored) { } testSr = null; }
             final VoiceEngine.Svc s = l.get(idx[0]);
             vTest.setText("🎤 [" + s.label + "] Mời nói tiếng Việt…"); vTest.setTextColor(0xFFFFD24A);
+            if (s.vosk()) {
+                final Vosk vk = new Vosk();
+                vk.start(SettingsActivity.this, new Vosk.Listener() {
+                    public void ready() { vTest.setText("🎤 [" + s.label + "] Đang nghe… hãy nói (tự dừng sau 8 giây)"); vTest.postDelayed(new Runnable() { public void run() { vk.stop(); } }, 8000); }
+                    public void partial(String t) { vTest.setText("🎤 " + t); }
+                    public void fin(String t) { vTest.setTextColor(0xFF3DFFB0); vTest.setText("✓ [" + s.label + "] \"" + t + "\" — giọng nói hoạt động tốt!"); vk.stop(); }
+                    public void level(float v2) { }
+                    public void error(String e) { vTest.setTextColor(0xFFFF8A8A); vTest.setText("✗ Gói ngoại tuyến lỗi: " + e); }
+                });
+                return;
+            }
             try {
                 testSr = VoiceEngine.create(SettingsActivity.this, s);
                 testSr.setRecognitionListener(new android.speech.RecognitionListener() {

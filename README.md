@@ -62,3 +62,4 @@ Giao diện được vẽ lại bằng code theo phong cách Black Shark, không
 
 ## Ghi công
 - Nút, công tắc và hiệu ứng anime trong Cài đặt / hiệu ứng nhấn "Sakuga" chuyển thể từ [Sakuga VFX](https://github.com/finktheartist/sakuga-vfx) của Justin Finkelman — giấy phép MIT.
+- Nhận dạng giọng nói ngoại tuyến: [Vosk](https://github.com/alphacep/vosk-api) (Apache-2.0) + mô hình `vosk-model-small-vn-0.4` (tải về máy khi người dùng bấm), gọi qua [JNA](https://github.com/java-native-access/jna) (Apache-2.0).

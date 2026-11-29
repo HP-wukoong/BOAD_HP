@@ -84,17 +84,55 @@ final class VoicePanel extends View {
         }
         svcs = VoiceEngine.ordered(getContext());
         svcIdx = 0;
-        if (svcs.isEmpty()) {
-            state = ST_ERR; status = "Máy chưa có dịch vụ nhận giọng — mở hộp thoại hệ thống";
-            if (listener != null) listener.onVoiceFallback(lang);
+        if (svcs.isEmpty()) { offerDownload("Máy không có dịch vụ nhận giọng của Google"); return; }
+        listen();
+    }
+
+    // ---------- goi giong noi ngoai tuyen cua GBOAD (Vosk) ----------
+    private final Vosk vosk = new Vosk();
+    private boolean wantDownload;
+
+    /** khong co dich vu nao chay duoc -> moi tai goi tieng Viet (1 cham) */
+    private void offerDownload(String why) {
+        if (lang.startsWith("vi") && !Vosk.installed(getContext())) {
+            state = ST_ERR; wantDownload = true;
+            status = Vosk.isDownloading() ? "Đang tải gói giọng nói…" : why + " — CHẠM VÒNG TRÒN để tải gói tiếng Việt (" + Vosk.SIZE_MB + " MB, 1 lần)";
             invalidate(); return;
         }
-        listen();
+        state = ST_ERR; status = why + " — mở hộp thoại hệ thống";
+        if (listener != null) listener.onVoiceFallback(lang);
+        invalidate();
+    }
+
+    private void doDownload() {
+        wantDownload = false;
+        state = ST_WORK; status = "Bắt đầu tải gói tiếng Việt…"; invalidate();
+        Vosk.download(getContext(), new Vosk.DlProgress() {
+            public void progress(int pct, String msg) { status = msg + (pct >= 0 && pct < 100 ? " · " + pct + "%" : ""); levelT = Math.max(0, pct) / 100f; invalidate(); }
+            public void done(String err) {
+                levelT = 0;
+                if (err == null) { if (active) start(); }
+                else { state = ST_ERR; wantDownload = true; status = "Tải lỗi: " + err + " — chạm vòng tròn thử lại"; invalidate(); }
+            }
+        });
+    }
+
+    private void listenVosk() {
+        if (!lang.startsWith("vi")) { if (!nextService("Gói GBOAD chỉ có tiếng Việt")) offerDownload("Không có dịch vụ cho English"); return; }
+        state = ST_WORK; status = "Đang nạp gói giọng nói…"; partial = ""; invalidate();
+        vosk.start(getContext(), new Vosk.Listener() {
+            public void ready() { state = ST_LISTEN; status = "Mời nói tiếng Việt… (ngoại tuyến)"; invalidate(); }
+            public void partial(String t) { state = ST_SPEAK; partial = t; if (listener != null) listener.onVoicePartial(t); invalidate(); }
+            public void fin(String t) { partial = ""; if (listener != null) listener.onVoiceFinal(t); state = vosk.isRunning() ? ST_LISTEN : ST_IDLE; invalidate(); }
+            public void level(float lv) { levelT = lv; }
+            public void error(String e) { levelT = 0; if (!nextService("Lỗi gói ngoại tuyến (" + e + ")")) { state = ST_ERR; status = "Lỗi: " + e; invalidate(); } }
+        });
     }
 
     void stop() {
         active = false; state = ST_IDLE;
         destroySr();
+        vosk.stop();
     }
 
     private void destroySr() { if (sr != null) { try { sr.cancel(); sr.destroy(); } catch (Throwable ignored) { } sr = null; } }
@@ -110,6 +148,7 @@ final class VoicePanel extends View {
     }
 
     private void listen() {
+        if (svc() != null && svc().vosk()) { listenVosk(); return; }
         try {
             if (sr == null) { sr = VoiceEngine.create(getContext(), svc()); sr.setRecognitionListener(rl); }
             Intent i = VoiceEngine.intent(getContext(), lang, true);
@@ -117,7 +156,7 @@ final class VoicePanel extends View {
             sr.startListening(i);
             state = ST_LISTEN; status = "Đang mở micro…"; partial = "";
         } catch (Throwable t) {
-            if (!nextService("Không mở được " + (svc() != null ? svc().label : "dịch vụ"))) { state = ST_ERR; status = "Không mở được micro: " + t.getClass().getSimpleName(); }
+            if (!nextService("Không mở được " + (svc() != null ? svc().label : "dịch vụ"))) offerDownload("Không mở được dịch vụ nhận giọng");
         }
         invalidate();
     }
@@ -145,9 +184,7 @@ final class VoicePanel extends View {
                 if (++busy <= 3) { status = "Dịch vụ đang bận — thử lại (" + busy + "/3)…"; invalidate(); postDelayed(new Runnable() { public void run() { if (active) listen(); } }, 700L * busy); return; }
                 busy = 0;
                 if (nextService("Dịch vụ đang bận")) return;
-                state = ST_ERR; status = "Dịch vụ đang bận — chuyển sang Google";
-                if (listener != null) listener.onVoiceFallback(lang);
-                invalidate(); return;
+                offerDownload("Dịch vụ đang bận"); return;
             }
             String why = VoiceEngine.errText(e);
             if (VoiceEngine.failover(e) && nextService(why)) return;
@@ -156,8 +193,7 @@ final class VoicePanel extends View {
                 fixPkg = cur.pkg();
                 status = "\"" + cur.label + "\" chưa có quyền micro — chạm vòng tròn để cấp";
             } else if (VoiceEngine.failover(e)) {
-                status = why + " — mở hộp thoại hệ thống";
-                if (listener != null) listener.onVoiceFallback(lang);
+                offerDownload(why); return;
             } else status = why + " — chạm vòng tròn thử lại";
             invalidate();
         }
@@ -295,6 +331,8 @@ final class VoicePanel extends View {
                     try { getContext().startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + fixPkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { }
                     fixPkg = null; listener.onVoiceClose();
                 }
+                else if (h == 4 && wantDownload && !Vosk.isDownloading()) doDownload();
+                else if (h == 4 && vosk.isRunning()) { vosk.stop(); state = ST_IDLE; status = "Tạm dừng — chạm vòng tròn để nói tiếp"; }
                 else if (h == 4) {
                     if (state == ST_LISTEN || state == ST_SPEAK) { try { if (sr != null) sr.stopListening(); } catch (Throwable ignored) { } status = "Đang chuyển thành chữ…"; state = ST_WORK; }
                     else start();

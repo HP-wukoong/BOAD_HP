@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## v2.4.0 (code 17) – 2026-11-30
+- **Gói giọng nói tiếng Việt của GBOAD HP (ngoại tuyến)**: nhận giọng ngay trên máy bằng Vosk — **không cần Google, không cần mạng**. Bấm 1 lần "⬇ Tải & cài gói tiếng Việt (32 MB)" trong Cài đặt › Giọng nói (hoặc chạm vòng tròn trên màn ghi âm khi máy không có dịch vụ nhận giọng) → tự tải, giải nén, cài; xong là nói được ngay. Có "Thử nói ngay" và "Xoá gói".
+- Thứ tự tự động: Google (nếu có) → **GBOAD ngoại tuyến** → dịch vụ khác; máy không có Google như vivo sẽ dùng gói GBOAD.
+- **Tự cập nhật ổn định hơn**: kiểm tra bản mới mỗi 30 phút (trước 6 giờ — lý do 2.3.0 không hiện), mở Cài đặt là kiểm tra ngay; bàn phím **tải sẵn bản mới ở nền**, mở Cài đặt là **tự cài** (nếu đã cho phép "Cài bản cập nhật"); kiểm tra mã SHA-256 trước khi cài, file lỗi thì tải lại.
+- Tên file cài đặt: `GBOAD_HP_v*.apk`.
+
 ## v2.3.0 (code 16) – 2026-11-30
 - **Ô VI/EN (góc dưới bên phải) gán được công cụ**: trong chế độ sắp xếp (nhấn giữ icon trên thanh), ô VI/EN viền nét đứt như ?123 và #+= — thả công cụ bất kỳ vào để thay; nút VI/EN có thể đưa lên thanh công cụ (hiện chữ VI/EN).
 - **Thanh công cụ 2 trang**: vuốt trái trên thanh để xem trang 2 (Chỉnh cỡ, Một tay, ← →…), vuốt phải để quay lại; chuyển trang trượt mượt, có chấm báo trang. Chế độ sắp xếp: "khay" đổi thành "Trang 2".

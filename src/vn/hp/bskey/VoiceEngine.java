@@ -19,11 +19,12 @@ import java.util.List;
  * nhan dang tren may (Android 12+), cuoi cung la mac dinh he thong. Dung chung cho ban phim va Cai dat.
  */
 final class VoiceEngine {
-    static final String ONDEVICE = "ondevice", AUTO = "";
+    static final String ONDEVICE = "ondevice", AUTO = "", VOSK = "vosk";
     static final String PKG_GOOGLE = "com.google.android.googlequicksearchbox", PKG_SPEECH = "com.google.android.tts";
 
     static final class Svc {
         final String id, label; final ComponentName comp; final boolean onDevice;
+        boolean vosk() { return VOSK.equals(id); }
         Svc(String id, String label, ComponentName comp, boolean onDevice) { this.id = id; this.label = label; this.comp = comp; this.onDevice = onDevice; }
         String pkg() { return comp != null ? comp.getPackageName() : null; }
     }
@@ -44,6 +45,7 @@ final class VoiceEngine {
                 r.add(new Svc(cn.flattenToShortString(), labelOf(c, cn.getPackageName()), cn, false));
             }
         } catch (Throwable ignored) { }
+        if (Vosk.installed(c)) r.add(new Svc(VOSK, "GBOAD ngoại tuyến (tiếng Việt)", null, false));
         if (Build.VERSION.SDK_INT >= 31) {
             try { if (SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) r.add(new Svc(ONDEVICE, "Nhận dạng trên máy (ngoại tuyến)", null, true)); } catch (Throwable ignored) { }
         }
@@ -57,12 +59,14 @@ final class VoiceEngine {
         for (Svc s : a) if (s.id.equals(pref)) r.add(s);
         for (Svc s : a) if (!r.contains(s) && PKG_GOOGLE.equals(s.pkg())) r.add(s);
         for (Svc s : a) if (!r.contains(s) && PKG_SPEECH.equals(s.pkg())) r.add(s);
+        for (Svc s : a) if (!r.contains(s) && s.vosk()) r.add(s);   // khong co Google -> dung goi ngoai tuyen cua GBOAD
         for (Svc s : a) if (!r.contains(s) && !s.onDevice) r.add(s);
         for (Svc s : a) if (!r.contains(s)) r.add(s);
         return r;
     }
 
     static SpeechRecognizer create(Context c, Svc s) {
+        if (s != null && s.vosk()) throw new IllegalStateException("vosk");
         if (s == null) return SpeechRecognizer.createSpeechRecognizer(c);
         if (s.onDevice && Build.VERSION.SDK_INT >= 31) return SpeechRecognizer.createOnDeviceSpeechRecognizer(c);
         return SpeechRecognizer.createSpeechRecognizer(c, s.comp);

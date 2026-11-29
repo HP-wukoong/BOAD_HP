@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "2.3.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.3.0.apk",
-  "sha256": "b5820ee17530ba21a0e3910ae9f90ec40f77da0972feac7447e1294a0fcc7378",
-  "notes": "Ô VI/EN góc dưới phải gán được công cụ; thanh công cụ 2 trang vuốt trái/phải."
+  "versionCode": 17,
+  "versionName": "2.4.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.4.0.apk",
+  "sha256": "7c64a0f6350686a9796ca1c6fb40531d19b7621e1dcd828aa99ee276d8a1f36a",
+  "notes": "Gói giọng nói tiếng Việt ngoại tuyến 1 chạm (không cần Google); tự cập nhật ổn định: tải nền, tự cài, kiểm tra SHA-256."
 }

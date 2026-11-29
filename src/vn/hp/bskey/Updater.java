@@ -28,9 +28,9 @@ import java.net.URL;
 public final class Updater {
     public static final String MANIFEST_URL = "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/update.json";
     public static final String REPO_URL = "https://github.com/HP-wukoong/BOAD_HP";
-    private static final long INTERVAL = 6L * 3600 * 1000;
+    private static final long INTERVAL = 30L * 60 * 1000;   // 30 phut
 
-    public static final class Info { public int code; public String name = "", apk = "", notes = ""; }
+    public static final class Info { public int code; public String name = "", apk = "", notes = "", sha = ""; }
     public interface Callback { void done(Info info); }
     public interface Progress { void progress(int percent); void finished(String error); }
 
@@ -50,7 +50,7 @@ public final class Updater {
     static Info parse(String json) throws Exception {
         JSONObject o = new JSONObject(json);
         Info i = new Info();
-        i.code = o.getInt("versionCode"); i.name = o.optString("versionName"); i.apk = o.optString("apk"); i.notes = o.optString("notes");
+        i.code = o.getInt("versionCode"); i.name = o.optString("versionName"); i.apk = o.optString("apk"); i.notes = o.optString("notes"); i.sha = o.optString("sha256");
         return i;
     }
 
@@ -112,7 +112,8 @@ public final class Updater {
         new Thread(new Runnable() { public void run() {
             String err = null;
             try {
-                File f = new File(c.getCacheDir(), "update.apk");
+                File f = apkFile(c, info);
+                if (!(f.isFile() && shaOk(f, info))) {
                 HttpURLConnection h = open(info.apk);
                 long total = h.getContentLength();
                 InputStream in = h.getInputStream();
@@ -124,11 +125,49 @@ public final class Updater {
                     if (pct != last) { last = pct; MAIN.post(new Runnable() { public void run() { pr.progress(pct); } }); }
                 }
                 out.close(); in.close(); h.disconnect();
+                if (!shaOk(f, info)) { f.delete(); throw new Exception("File tải về bị lỗi (sai mã kiểm tra) — thử lại"); }
+                }
                 install(c, f);
             } catch (Throwable t) { err = t.getMessage() == null ? t.toString() : t.getMessage(); }
             final String e = err;
             MAIN.post(new Runnable() { public void run() { pr.finished(e); } });
         }}, "bskey-download").start();
+    }
+
+    static File apkFile(Context c, Info i) { return new File(c.getCacheDir(), "update-" + i.code + ".apk"); }
+
+    static boolean shaOk(File f, Info i) {
+        if (i.sha == null || i.sha.length() < 32) return f.length() > 100000;
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            InputStream in = new FileInputStream(f);
+            byte[] b = new byte[65536]; int n;
+            while ((n = in.read(b)) > 0) md.update(b, 0, n);
+            in.close();
+            StringBuilder s = new StringBuilder();
+            for (byte x : md.digest()) s.append(String.format("%02x", x));
+            return s.toString().equalsIgnoreCase(i.sha);
+        } catch (Throwable t) { return false; }
+    }
+
+    /** tai san ban moi o nen (khi ban phim phat hien) de bam la cai ngay */
+    public static void prefetch(final Context ctx, final Info info) {
+        final Context c = ctx.getApplicationContext();
+        final File f = apkFile(c, info);
+        if (f.isFile() && shaOk(f, info)) return;
+        new Thread(new Runnable() { public void run() {
+            try {
+                File tmp = new File(f.getPath() + ".part");
+                HttpURLConnection h = open(info.apk);
+                InputStream in = h.getInputStream(); OutputStream out = new FileOutputStream(tmp);
+                byte[] buf = new byte[16384]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                out.close(); in.close(); h.disconnect();
+                if (shaOk(tmp, info)) tmp.renameTo(f); else tmp.delete();
+                File[] old = c.getCacheDir().listFiles();
+                if (old != null) for (File o : old) if (o.getName().startsWith("update") && o.getName().endsWith(".apk") && !o.equals(f)) o.delete();
+            } catch (Throwable ignored) { }
+        }}, "gboad-prefetch").start();
     }
 
     static void install(Context c, File apk) throws Exception {
