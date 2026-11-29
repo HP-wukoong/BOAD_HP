@@ -1669,8 +1669,7 @@ public class KeyboardView extends View {
             centerText(cv, act == A_KNUM ? "?123" : "#+=", cx, cy, s * (act == A_KNUM ? 0.34f : 0.4f), fontTech, ink, true);
             return;
         }
-        if (act != A_UPDATE) cv.drawRoundRect(box, dp(5), dp(5), pStroke);
-        float u = s / 10f;
+        float u = s / 8f;   // bo khung bao ngoai: chi con bieu tuong, phong to cho can
         switch (act) {
             case A_CLIP:
                 cv.drawRect(cx - 2.6f * u, cy - 2.4f * u, cx + 2.6f * u, cy + 3.2f * u, pStroke);
@@ -1710,11 +1709,15 @@ public class KeyboardView extends View {
                 cv.drawArc(new RectF(cx - 1.8f * u, cy - 0.8f * u, cx + 0.6f * u, cy + 1.4f * u), 30, 120, false, pStroke);
                 break;
             }
-            case A_VOICE:
-                cv.drawRoundRect(new RectF(cx - 1.3f * u, cy - 3.2f * u, cx + 1.3f * u, cy + 0.8f * u), 1.3f * u, 1.3f * u, pStroke);
-                cv.drawArc(new RectF(cx - 2.4f * u, cy - 1.6f * u, cx + 2.4f * u, cy + 2.2f * u), 15, 150, false, pStroke);
-                cv.drawLine(cx, cy + 2.2f * u, cx, cy + 3.2f * u, pStroke);
+            case A_VOICE: { // micro: than vien chu nhat bo goc, khe sang, gia do chu U, chan de
+                cv.drawRoundRect(new RectF(cx - 1.5f * u, cy - 4.2f * u, cx + 1.5f * u, cy + 1.2f * u), 0.7f * u, 0.7f * u, pStroke);
+                cv.drawLine(cx + 0.4f * u, cy - 0.6f * u, cx + 0.4f * u, cy + 0.2f * u, pStroke);
+                cv.drawLine(cx - 2.8f * u, cy - 0.8f * u, cx - 2.8f * u, cy + 2.6f * u, pStroke);
+                cv.drawLine(cx - 2.8f * u, cy + 2.6f * u, cx + 2.8f * u, cy + 2.6f * u, pStroke);
+                cv.drawLine(cx + 2.8f * u, cy + 2.6f * u, cx + 2.8f * u, cy - 0.8f * u, pStroke);
+                cv.drawLine(cx - 2.8f * u, cy + 4f * u, cx + 2.8f * u, cy + 4f * u, pStroke);
                 break;
+            }
             case A_ADJUST:
                 cv.drawLine(cx, cy - 3f * u, cx, cy + 3f * u, pStroke);
                 cv.drawLine(cx - 1.4f * u, cy - 1.6f * u, cx, cy - 3f * u, pStroke); cv.drawLine(cx + 1.4f * u, cy - 1.6f * u, cx, cy - 3f * u, pStroke);

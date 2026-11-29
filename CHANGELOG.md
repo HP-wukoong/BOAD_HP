@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v1.9.1 (code 12) – 2026-11-29
+- **Giao diện ghi âm mới** theo ảnh mẫu (khoang máy TITAN): đường chấm vàng ngang, **sóng âm cột cam** nhảy theo giọng nói ở giữa, bảng "HOLD DOWN" thành trạng thái (MỜI NÓI / ĐANG NGHE / XỬ LÝ…), thanh năng lượng dưới = âm lượng, chữ đang nói hiện ở khung dưới. Nút: VI/EN (góc trái), ⌫, ✕ (góc phải) để quay lại bàn phím; chạm vòng tròn giữa để dừng / nói tiếp.
+- **Icon micro mới** (thân micro + giá chữ U + chân đế).
+- **Icon công cụ bỏ khung bao** bên ngoài, chỉ giữ biểu tượng (to hơn một chút).
+
 ## v1.9.0 (code 11) – 2026-11-29
 - **Gõ bằng giọng nói** 🎤: nút micro trên thanh công cụ (tự thêm vào vị trí thứ 3, có thể kéo đổi chỗ / thay ô ?123). Bảng giọng nói kiểu HUD tương lai: quả cầu micro phát sáng nảy theo âm lượng, vòng sóng âm, cột âm lượng hai bên.
   - Chữ hiện **trực tiếp** khi đang nói, chốt khi ngừng; nói **liên tục** (tự nghe lại sau mỗi câu), im 2 lần thì tạm dừng — chạm quả cầu để nói tiếp / dừng.

@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
-  "versionName": "1.9.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.9.0.apk",
-  "sha256": "8113597d5662cb24c735a0628ebbf555cd38d5f080166ec9b68b020a94030b39",
-  "notes": "Gõ bằng giọng nói (Tiếng Việt / English): nút micro trên thanh công cụ, chữ hiện trực tiếp, nói liên tục."
+  "versionCode": 12,
+  "versionName": "1.9.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.9.1.apk",
+  "sha256": "4b70b7d34028cd03860574c60b8df90b02a666691dc54fdbdde7c14fe80a6d72",
+  "notes": "Giao diện ghi âm kiểu máy móc TITAN với sóng âm cột cam ngang; icon micro mới; bỏ khung bao quanh icon công cụ."
 }
