@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v1.7.0 (code 8) – 2026-11-29
+- **Hiệu ứng mới**: Phi tiêu (nhát chém chữ X, 3 phi tiêu thép xoay bay ra có bóng mờ, tia lửa), Sương máu (giọt bắn rơi + màn sương đỏ lan), Chữ vạn 卍 kiểu Như Lai Thần Chưởng (卍 vàng thu từ lớn về, hào quang tia xoay, vòng sáng, hạt vàng).
+- **Ô thử hiệu ứng** ngay dưới lựa chọn hiệu ứng trong Cài đặt: chạm phím chữ / space / ⌫ để so sánh; đổi lựa chọn là tự chạy mẫu.
+- Đổi thiết lập trong Cài đặt **áp dụng ngay** cho bàn phím đang mở (không cần đóng mở lại).
+- **Sửa lỗi** trang Cài đặt tự nhảy vị trí khi chọn một mục (ô nhập giữ tiêu điểm kéo trang); đổi màu nhấn giữ nguyên vị trí cuộn.
+- "Tắt" luôn nằm cuối vòng lựa chọn hiệu ứng.
+
 ## v1.6.0 (code 7) – 2026-11-29
 - **Phối hiệu ứng**: tách 2 lựa chọn — *Hiệu ứng phím chữ* và *Hiệu ứng phím chức năng & space* (Tia điện, Vòng sáng, Sấm sét, Đầu lâu, Lửa, Ma pháp trận, Glitch, Sakuga, Tắt). Tự chuyển từ thiết lập cũ.
 - **Sắp xếp công cụ mượt hơn**: giữ & kéo trên thanh, lướt qua icon nào là tự đổi chỗ ngay (icon trượt mượt).

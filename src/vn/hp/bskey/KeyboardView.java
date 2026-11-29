@@ -1727,7 +1727,7 @@ public class KeyboardView extends View {
         if (fxi == Prefs.FX_OFF) return;
         PressFx e = new PressFx(); e.t0 = SystemClock.uptimeMillis(); e.seed = rnd.nextLong();
         e.letter = fxi == 0;
-        e.kind = fxi >= 2 && fxi <= 6 ? fxi + 2 : 0;
+        e.kind = Prefs.fxKind(fxi);
         e.x = kk.r.centerX(); e.y = kk.r.centerY();
         if (fxi == 7) { sakuga.keyHit(e.x, e.y, Math.min(kk.r.height(), dp(64))); if (kk.code == K_SPACE || kk.code == K_ENTER) sakuga.word(kk.code == K_ENTER ? "don" : "pon", e.x, e.y - kk.r.height(), 60, -0.14f, 0.8f, Sakuga.FILL, Sakuga.INK); invalidate(); return; }
         e.kh = Math.min(kk.r.height(), dp(64));

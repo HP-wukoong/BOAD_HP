@@ -67,8 +67,20 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         }
     };
 
+    /** doi thiet lap trong Cai dat -> ap dung ngay cho ban phim dang mo (cung tien trinh) */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefL = new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
+        public void onSharedPreferenceChanged(android.content.SharedPreferences s, String key) {
+            if (key == null || key.equals("fx") || key.equals("fy") || key.equals("hpct") || key.equals("tools") || key.equals("recent")) return;
+            p = Prefs.load(BsIME.this);
+            eng.method = p.method; eng.modernTone = p.modernTone; eng.checkSpelling = p.spell;
+            if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow")) applyLayout(); }
+            updateLangLabel(false);
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate();
+        try { Prefs.sp(this).registerOnSharedPreferenceChangeListener(prefL); } catch (Throwable ignored) { }
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -79,6 +91,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onDestroy() {
+        try { Prefs.sp(this).unregisterOnSharedPreferenceChangeListener(prefL); } catch (Throwable ignored) { }
         try { if (cm != null) cm.removePrimaryClipChangedListener(clipL); } catch (Throwable ignored) { }
         if (ud != null) ud.saveIfDirty();
         super.onDestroy();

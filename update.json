@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.6.0.apk",
-  "sha256": "f207d786c54ff930ab03b06cf1cc648129d201a47ba204e37589de10be7f45e5",
-  "notes": "Hiệu ứng tách 2 phần (phím chữ / phím chức năng + space) để phối; kéo trên thanh công cụ tự đổi chỗ ngay; thay được ô ?123 và #+= bằng công cụ khác."
+  "versionCode": 8,
+  "versionName": "1.7.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.7.0.apk",
+  "sha256": "f00a8e747e88385e711d00309b1e6f0b4b6c98c3b39023ff1f7a770ba0cd159c",
+  "notes": "Hiệu ứng mới: Phi tiêu, Sương máu, Chữ vạn 卍 (Như Lai Thần Chưởng); ô thử hiệu ứng ngay trong Cài đặt; đổi thiết lập áp dụng tức thì cho bàn phím; sửa lỗi trang Cài đặt tự nhảy khi chọn."
 }

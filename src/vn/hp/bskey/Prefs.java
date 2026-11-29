@@ -87,9 +87,13 @@ public final class Prefs {
     public static float clampSec(float v) { return v != v ? 0.005f : Math.max(0.001f, Math.min(10f, v)); }
 
     /** danh sach hieu ung dung chung cho phim chu va phim chuc nang/space */
-    public static final String[] FX_NAMES = {"Tia điện", "Vòng sáng", "Sấm sét", "Đầu lâu", "Lửa", "Ma pháp trận", "Glitch", "Sakuga ドン!", "Tắt"};
+    public static final String[] FX_NAMES = {"Tia điện", "Vòng sáng", "Sấm sét", "Đầu lâu", "Lửa", "Ma pháp trận", "Glitch", "Sakuga ドン!", "Tắt", "Phi tiêu", "Sương máu", "Chữ vạn 卍"};
     public static final int FX_OFF = 8;
-    static int clampFx(int v) { return v < 0 || v > FX_OFF ? 0 : v; }
+    /** thu tu hien khi bam doi (Tat de cuoi) */
+    public static final int[] FX_ORDER = {0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 8};
+    static int clampFx(int v) { return v < 0 || v >= FX_NAMES.length ? 0 : v; }
+    /** chi so FX_NAMES -> loai hieu ung FxExtra (0 = Fx goc) */
+    static int fxKind(int i) { return i >= 2 && i <= 6 ? i + 2 : i >= 9 && i <= 11 ? i + 1 : 0; }
 
     public static final int[] ACCENTS = {0xFF3DDC84, 0xFF22D3EE, 0xFFFF3B5C, 0xFFB26BFF, 0xFFFF9F1C};
     public static final String[] ACCENT_NAMES = {"Xanh Black Shark", "Xanh ngọc", "Đỏ", "Tím", "Cam"};

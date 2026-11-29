@@ -16,7 +16,7 @@ import java.util.Random;
 
 /** Hieu ung nhan phim bo sung: sam set, dau lau, lua, ma phap tran, glitch. */
 final class FxExtra {
-    static final int THUNDER = 4, SKULL = 5, FIRE = 6, MAGIC = 7, GLITCH = 8;
+    static final int THUNDER = 4, SKULL = 5, FIRE = 6, MAGIC = 7, GLITCH = 8, SHURIKEN = 10, BLOOD = 11, MANJI = 12;
 
     private final float d;
     private final Fx fx;
@@ -74,6 +74,9 @@ final class FxExtra {
             case FIRE: return fire(c, cx, cy, kh, t, seed);
             case MAGIC: return magic(c, cx, cy, kh, t, seed);
             case GLITCH: return glitch(c, cx, cy, kh, t, seed);
+            case SHURIKEN: return shuriken(c, cx, cy, kh, t, seed);
+            case BLOOD: return blood(c, cx, cy, kh, t, seed);
+            case MANJI: return manji(c, cx, cy, kh, t, seed);
         }
         return false;
     }
@@ -270,6 +273,146 @@ final class FxExtra {
             float x = cx + (r.nextFloat() * 3 - 1.5f) * R, y = cy + (r.nextFloat() * 2.4f - 1.2f) * R, z = (2 + r.nextFloat() * 3) * d;
             p.setColor(Fx.alpha(GCOL[r.nextInt(2) == 0 ? 0 : (r.nextBoolean() ? 1 : 3)], a));
             c.drawRect(x, y, x + z, y + z, p);
+        }
+        return true;
+    }
+
+    // ---------- PHI TIEU: nhat chem chu X, 3 phi tieu thep xoay bay ra co bong mo, tia lua ----------
+    private Path shuri;
+    private Path shurikenPath() {
+        if (shuri != null) return shuri;
+        Path p = new Path(); float s = 1;
+        for (int i = 0; i < 4; i++) {
+            double a = i * Math.PI / 2;
+            float tx = (float) Math.cos(a) * s, ty = (float) Math.sin(a) * s;
+            float lx = (float) Math.cos(a - Math.PI / 4) * s * 0.28f, ly = (float) Math.sin(a - Math.PI / 4) * s * 0.28f;
+            float rx = (float) Math.cos(a + Math.PI / 4) * s * 0.28f, ry = (float) Math.sin(a + Math.PI / 4) * s * 0.28f;
+            if (i == 0) p.moveTo(lx, ly); else p.lineTo(lx, ly);
+            p.quadTo(tx * 0.55f + lx * 0.2f, ty * 0.55f + ly * 0.2f, tx, ty);
+            p.lineTo(rx, ry);
+        }
+        p.close();
+        Path h = new Path(); h.addCircle(0, 0, 0.12f, Path.Direction.CW);
+        p.op(h, Path.Op.DIFFERENCE);
+        return shuri = p;
+    }
+    private final Paint steel = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Shader steelSh;
+
+    private boolean shuriken(Canvas c, float cx, float cy, float kh, float t, long seed) {
+        if (t > 520) return false;
+        float R = kh * 0.62f;
+        Random r = new Random(seed);
+        if (t < 160) {
+            float k = t / 160f, L = R * 1.3f * out3(Math.min(1, k * 2.5f));
+            for (int sg = -1; sg <= 1; sg += 2) {
+                tmp.reset(); tmp.moveTo(cx - L, cy - sg * L * 0.6f); tmp.lineTo(cx + L, cy + sg * L * 0.6f);
+                fx.glowStroke(c, tmp, 0xFFBFE8FF, 2 * d * (1 - k), 1 - k, 5 * d, 0xFFFFFFFF);
+            }
+        }
+        if (steelSh == null) steelSh = new android.graphics.LinearGradient(-1, -1, 1, 1, new int[]{0xFFF4F8FF, 0xFF7C8796, 0xFFD8DEE8}, null, Shader.TileMode.CLAMP);
+        Path base = shurikenPath();
+        float S = R * 0.42f, fade = 1 - clamp((t - 300) / 220f);
+        for (int i = 0; i < 3; i++) {
+            double ang = -Math.PI / 2 + (i - 1) * 0.75 + (r.nextFloat() - 0.5f) * 0.3;
+            float v = R * (5.5f + r.nextFloat() * 1.5f), spin = (r.nextBoolean() ? 1 : -1) * (20 + r.nextFloat() * 8);
+            for (int g = 4; g >= 0; g--) {
+                float tg = t - g * 14;
+                if (tg < 0) continue;
+                float tt = tg / 1000f;
+                float x = cx + (float) Math.cos(ang) * v * tt, y = cy + (float) Math.sin(ang) * v * tt + R * 6 * tt * tt;
+                float a = fade * (g == 0 ? 1 : 0.18f * (5 - g) / 5f);
+                c.save(); c.translate(x, y); c.rotate((float) Math.toDegrees(spin * tt)); c.scale(S, S);
+                steel.setShader(steelSh); steel.setStyle(Paint.Style.FILL); steel.setAlpha((int) (255 * a)); c.drawPath(base, steel); steel.setShader(null);
+                if (g == 0) {
+                    steel.setStyle(Paint.Style.STROKE); steel.setStrokeWidth(d / S); steel.setColor(Fx.alpha(0xFF2A3040, a)); c.drawPath(base, steel);
+                    steel.setStyle(Paint.Style.FILL); steel.setColor(Fx.alpha(0xFFFF3B3B, a)); c.drawCircle(0.3f, 0, 1.2f * d / S, steel);
+                }
+                c.restore();
+            }
+        }
+        if (t < 220) {
+            float k = t / 220f;
+            st.setStrokeWidth(1.4f * d); st.setColor(Fx.alpha(0xFFFFE29A, 1 - k));
+            for (int i = 0; i < 8; i++) {
+                double a = r.nextFloat() * 6.283; float L = R * (0.4f + out3(k));
+                c.drawLine(cx + (float) Math.cos(a) * L * 0.6f, cy + (float) Math.sin(a) * L * 0.6f, cx + (float) Math.cos(a) * L, cy + (float) Math.sin(a) * L, st);
+            }
+        }
+        return true;
+    }
+
+    // ---------- SUONG MAU: lop suong do lan rong, giot mau ban len roi roi, vet loang ----------
+    private static final int[] MIST = {0xFFB3001B, 0x806E0010, 0x006E0010}, DROP = {0xFFFF4D5E, 0xFFC0001A, 0xFF5A000C};
+
+    private boolean blood(Canvas c, float cx, float cy, float kh, float t, long seed) {
+        if (t > 640) return false;
+        float R = kh * 0.62f, k = clamp(t / 640f);
+        Random r = new Random(seed);
+        for (int i = 0; i < 9; i++) {
+            double a = r.nextFloat() * 6.283; float dist = R * (0.2f + r.nextFloat() * 0.8f), rr = R * (0.6f + r.nextFloat() * 0.4f) * (0.6f + 0.8f * out3(k));
+            float x = cx + (float) Math.cos(a) * dist * (0.5f + out3(k)), y = cy + (float) Math.sin(a) * dist * (0.5f + out3(k)) * 0.7f - k * R * 0.3f;
+            glowDot(c, x, y, rr, 110, MIST, null, 0.65f * (1 - k) * Math.min(1, t / 60f), false);
+        }
+        if (t < 400) glowDot(c, cx, cy, R * 0.9f, 111, new int[]{0x8CFF2A3D, 0x00FF2A3D}, null, 1 - t / 400f, false);
+        float kd = clamp(t / 560f);
+        if (kd < 1) {
+            float tt = t / 1000f;
+            for (int i = 0; i < 18; i++) {
+                double a = -Math.PI / 2 + (r.nextFloat() * 2 - 1) * 1.9; float v = R * (3 + r.nextFloat() * 4), sz = R * (0.05f + r.nextFloat() * 0.09f);
+                float vx = (float) Math.cos(a) * v, vy0 = (float) Math.sin(a) * v;
+                float x = cx + vx * tt, y = cy + vy0 * tt + R * 16 * tt * tt, vy = vy0 + R * 32 * tt;
+                float sp = (float) Math.hypot(vx, vy) / (R * 6);
+                c.save(); c.translate(x, y); c.rotate((float) Math.toDegrees(Math.atan2(vy, vx)));
+                p.setShader(grad(112, DROP, null)); p.setAlpha((int) (255 * (1 - kd)));
+                c.scale(sz, sz);
+                c.drawOval(new RectF(-(1 + sp), -1, 1, 1), p);
+                p.setShader(null); p.setAlpha(255);
+                c.restore();
+            }
+        }
+        return true;
+    }
+
+    // ---------- CHU VAN (Nhu Lai Than Chuong): 卍 vang tu lon thu lai, hao quang tia xoay, vong phat sang, hat vang ----------
+    private final Path manjiP = new Path();
+
+    private boolean manji(Canvas c, float cx, float cy, float kh, float t, long seed) {
+        if (t > 700) return false;
+        float R = kh * 0.62f;
+        float sc = 1.9f - 0.9f * out3(clamp(t / 220f)), a = Math.min(1, t / 80f) * (1 - clamp((t - 480) / 220f)), rot = t * 0.12f;
+        c.save(); c.translate(cx, cy); c.rotate(-rot * 0.5f);
+        for (int i = 0; i < 24; i++) {
+            double an = i * Math.PI / 12; float L = R * (1.5f + 0.35f * (i % 2)) * sc, w = 0.09f;
+            p.setShader(new android.graphics.LinearGradient(0, 0, (float) Math.cos(an) * L, (float) Math.sin(an) * L, Fx.alpha(0xFFFFE08A, 0.55f * a), 0x00FFB300, Shader.TileMode.CLAMP));
+            tmp.reset(); tmp.moveTo(0, 0); tmp.lineTo((float) Math.cos(an - w) * L, (float) Math.sin(an - w) * L); tmp.lineTo((float) Math.cos(an + w) * L, (float) Math.sin(an + w) * L); tmp.close();
+            c.drawPath(tmp, p);
+        }
+        p.setShader(null);
+        c.restore();
+        float k = clamp((t - 60) / 500f);
+        if (k > 0) { tmp.reset(); tmp.addCircle(cx, cy, R * (0.9f + out3(k)), Path.Direction.CW); fx.glowStroke(c, tmp, 0xFFFFC233, 1.6f * d, (1 - k) * a, 6 * d, 0xFFFFF4C8); }
+        glowDot(c, cx, cy, R * 1.3f * sc, 120, new int[]{0x80FFD45A, 0x00FFD45A}, null, a, false);
+        float L = R * 0.62f * sc;
+        manjiP.reset();
+        for (int q = 0; q < 4; q++) {   // 卍: moi canh di ra roi be nguoc chieu kim dong ho
+            double th = q * Math.PI / 2; float co = (float) Math.cos(th), si = (float) Math.sin(th);
+            manjiP.moveTo(cx, cy);
+            manjiP.lineTo(cx - (-L) * si, cy + (-L) * co);
+            manjiP.lineTo(cx + (-L) * co - (-L) * si, cy + (-L) * si + (-L) * co);
+        }
+        fx.glowStroke(c, manjiP, 0xFFFFB300, L * 0.32f, a, 8 * d, 0xFFFFF0B0);
+        st.setStrokeWidth(L * 0.26f); st.setStrokeCap(Paint.Cap.SQUARE); st.setStrokeJoin(Paint.Join.MITER);
+        st.setShader(new android.graphics.LinearGradient(cx - L, cy - L, cx + L, cy + L, new int[]{Fx.alpha(0xFFFFF6C8, a), Fx.alpha(0xFFFFC233, a), Fx.alpha(0xFFE08A00, a)}, null, Shader.TileMode.CLAMP));
+        c.drawPath(manjiP, st);
+        st.setShader(null); st.setStrokeCap(Paint.Cap.ROUND); st.setStrokeJoin(Paint.Join.ROUND);
+        Random r = new Random(seed);
+        for (int i = 0; i < 14; i++) {
+            double an = r.nextFloat() * 6.283; float st0 = r.nextFloat() * 250, kk = (t - st0) / 400f;
+            if (kk < 0 || kk > 1) continue;
+            float dd = R * (0.6f + 1.6f * out3(kk));
+            p.setColor(Fx.alpha(0xFFFFE08A, 1 - kk));
+            c.drawCircle(cx + (float) Math.cos(an) * dd, cy + (float) Math.sin(an) * dd - kk * R * 0.4f, 1.8f * d * (1 - kk), p);
         }
         return true;
     }

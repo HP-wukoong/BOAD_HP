@@ -37,6 +37,8 @@ public class SettingsActivity extends Activity {
     private float d;
     private static final int BG = 0xFF05060F, TXT = 0xFFF1F4F7, SUB = 0xFF9AA6C0;
     private SkUi.FxLayer layer;
+    private SkUi.FxPad fxPad;
+    private ScrollView scroll;
     private Typeface lex, tech;
     private int acc;
 
@@ -99,6 +101,8 @@ public class SettingsActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
         frame.addView(new SkUi.LiquidBg(this), new FrameLayout.LayoutParams(-1, -1));
         ScrollView sv = new ScrollView(this);
+        scroll = sv;
+        sv.setId(0x7f0b0101);   // co id -> giu vi tri cuon khi doi mau nhan (recreate)
         sv.setFitsSystemWindows(true);
         sv.setVerticalScrollBarEnabled(false);
         sv.setClipChildren(false);
@@ -106,6 +110,9 @@ public class SettingsActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(22), dp(16), dp(48));
         root.setClipChildren(false);
+        // giu tieu diem o khung goc: o nhap khong tu chiem tieu diem -> trang khong tu cuon/nhay khi doi lua chon
+        root.setFocusableInTouchMode(true);
+        root.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
         sv.addView(root);
         frame.addView(sv, new FrameLayout.LayoutParams(-1, -1));
         layer = new SkUi.FxLayer(this);
@@ -197,8 +204,10 @@ public class SettingsActivity extends Activity {
         // ---- hieu ung ----
         LinearLayout e = card("Hiệu ứng & giao diện", "✺");
         e.addView(choice("Giao diện", "theme", new String[]{"Bộ phím HP (ảnh)", "Black Shark (vẽ)", "Tối đơn giản", "Sáng"}, 0));
-        e.addView(choice("Hiệu ứng phím chữ", "fxl", Prefs.FX_NAMES, 0));
-        e.addView(choice("Hiệu ứng phím chức năng & space", "fxf", Prefs.FX_NAMES, 1));
+        fxPad = new SkUi.FxPad(this, lex);
+        e.addView(fxChoice("Hiệu ứng phím chữ", "fxl", 0, true));
+        e.addView(fxChoice("Hiệu ứng phím chức năng & space", "fxf", 1, false));
+        e.addView(fxPad, full(8));
         e.addView(tv("Phối tuỳ ý, vd: chữ = Sấm sét, space/chức năng = Ma pháp trận.", 12, SUB, false));
         e.addView(choice("Màu nhấn", "accent", Prefs.ACCENT_NAMES, 0));
         e.addView(toggle("Bật hiệu ứng nhấn phím", "glow", true));
@@ -218,6 +227,45 @@ public class SettingsActivity extends Activity {
         tr.addView(tv("Mẹo: vuốt phím cách để di chuyển con trỏ · vuốt trái ⌫ xoá cả từ · giữ dấu phẩy mở emoji · giữ 🌐 hoặc phím cách để đổi bàn phím.", 12, SUB, false));
         root.addView(tv("Nút & hiệu ứng: Sakuga VFX (MIT) — Justin Finkelman", 11, 0x66FFFFFF, false));
         setContentView(frame);
+        root.requestFocus();
+    }
+
+    /** cham ra ngoai o nhap -> bo tieu diem + an ban phim (tranh ScrollView keo ve o nhap) */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+            View f = getCurrentFocus();
+            if (f instanceof EditText) {
+                android.graphics.Rect r = new android.graphics.Rect();
+                f.getGlobalVisibleRect(r);
+                if (!r.contains((int) ev.getRawX(), (int) ev.getRawY())) {
+                    int y = scroll != null ? scroll.getScrollY() : 0;
+                    f.clearFocus(); root.requestFocus();
+                    if (scroll != null) scroll.scrollTo(0, y);
+                }
+            }
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    /** chon hieu ung: bam xoay vong (Tat o cuoi) va chay thu ngay tren o mau */
+    private View fxChoice(String label, final String key, int def, final boolean letter) {
+        LinearLayout r = hrow(); r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(6), 0, dp(6));
+        r.addView(tv(label, 15, TXT, false), new LinearLayout.LayoutParams(0, -2, 1));
+        final int[] cur = {Prefs.clampFx(sp.getInt(key, def))};
+        final SkUi.Button b = secondary(Prefs.FX_NAMES[cur[0]] + "  ›", null);
+        b.onTap = new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
+            int pos = 0;
+            for (int i = 0; i < Prefs.FX_ORDER.length; i++) if (Prefs.FX_ORDER[i] == cur[0]) pos = i;
+            cur[0] = Prefs.FX_ORDER[(pos + 1) % Prefs.FX_ORDER.length];
+            sp.edit().putInt(key, cur[0]).commit();
+            bb.setText(Prefs.FX_NAMES[cur[0]] + "  ›");
+            bb.requestLayout();
+            if (fxPad != null) fxPad.demo(letter);
+        }};
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
+        r.addView(b, lp);
+        return r;
     }
 
     private SkUi.Button.OnTap stickerTap(final String action) {

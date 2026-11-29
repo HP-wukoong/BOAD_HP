@@ -264,4 +264,92 @@ final class SkUi {
             if (!still) postInvalidateOnAnimation(); else last = 0;
         }
     }
+
+    /** O thu hieu ung ngay trong Cai dat: phim chu + space + phim xoa, cham de xem, doi lua chon la tu chay mau */
+    static final class FxPad extends View {
+        private final float d;
+        private final Fx fx; private final FxExtra fxe; private final Sakuga sk;
+        private final android.content.SharedPreferences sp;
+        private final Paint pf = new Paint(Paint.ANTI_ALIAS_FLAG), pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String[] labs = {"A", "S", "D", "F", "space", "⌫"};
+        private final RectF[] rs = new RectF[6];
+        private final long[] downAt = new long[6];
+        private final java.util.ArrayList<float[]> live = new java.util.ArrayList<float[]>();   // x, y, kh, t0, letter, kind, seed
+        private final java.util.Random rnd = new java.util.Random();
+        private Typeface font;
+
+        FxPad(Context c, Typeface tf) {
+            super(c);
+            d = c.getResources().getDisplayMetrics().density;
+            fx = new Fx(d); fxe = new FxExtra(d, fx); sk = new Sakuga(c, d);
+            sp = Prefs.sp(c); font = tf;
+            pt.setTextAlign(Paint.Align.CENTER);
+            for (int i = 0; i < 6; i++) rs[i] = new RectF();
+        }
+
+        @Override protected void onMeasure(int w, int h) { setMeasuredDimension(View.MeasureSpec.getSize(w), (int) (150 * d)); }
+
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+            float kh = 50 * d, top = h - kh - 10 * d, gap = 6 * d;
+            float kw = (w - gap * 5) / 7.2f;
+            float x = 0;
+            for (int i = 0; i < 4; i++) { rs[i].set(x, top, x + kw, top + kh); x += kw + gap; }
+            rs[4].set(x, top, x + kw * 2, top + kh); x += kw * 2 + gap;
+            rs[5].set(x, top, w, top + kh);
+        }
+
+        /** chay mau tren phim chu (letter) hoac space */
+        void demo(boolean letter) { hit(letter ? 2 : 4); }
+
+        private void hit(int i) {
+            boolean letter = i < 4;
+            if (!sp.getBoolean("glow", true)) return;
+            int fxi = Prefs.clampFx(sp.getInt(letter ? "fxl" : "fxf", letter ? 0 : 1));
+            downAt[i] = android.os.SystemClock.uptimeMillis();
+            if (fxi != Prefs.FX_OFF) {
+                RectF r = rs[i];
+                float kh = Math.min(r.height(), 64 * d);
+                if (fxi == 7) {
+                    sk.keyHit(r.centerX(), r.centerY(), kh);
+                    if (i == 4) sk.word("pon", r.centerX(), r.centerY() - r.height(), 60, -0.14f, 0.8f, Sakuga.FILL, Sakuga.INK);
+                } else live.add(new float[]{r.centerX(), r.centerY(), i == 4 ? r.height() * 1.05f : kh, android.os.SystemClock.uptimeMillis(), fxi == 0 ? 1 : 0, Prefs.fxKind(fxi), rnd.nextInt()});
+                if (live.size() > 8) live.remove(0);
+            }
+            postInvalidateOnAnimation();
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN || e.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+                int idx = e.getActionIndex();
+                for (int i = 0; i < 6; i++) if (rs[i].contains(e.getX(idx), e.getY(idx))) { hit(i); performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); getParent().requestDisallowInterceptTouchEvent(true); }
+            }
+            return true;
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            long now = android.os.SystemClock.uptimeMillis();
+            boolean anim = false;
+            pf.setColor(0x33000000); c.drawRoundRect(0, 0, getWidth(), getHeight(), 18 * d, 18 * d, pf);
+            pt.setTypeface(font); pt.setTextSize(11 * d); pt.setColor(0x99FFFFFF);
+            c.drawText("Chạm phím để xem — chữ / chức năng & space", getWidth() / 2f, 18 * d, pt);
+            for (int i = 0; i < 6; i++) {
+                RectF r = rs[i];
+                float k = Math.max(0, 1 - (now - downAt[i]) / 220f);
+                if (k > 0) anim = true;
+                pf.setColor(Fx.lerp(0xFF15191F, 0xFF1C3A2A, k)); c.drawRoundRect(r, 8 * d, 8 * d, pf);
+                pf.setStyle(Paint.Style.STROKE); pf.setStrokeWidth(1.2f * d); pf.setColor(Fx.lerp(0xFF3A4250, 0xFF3CFF8E, k)); c.drawRoundRect(r, 8 * d, 8 * d, pf); pf.setStyle(Paint.Style.FILL);
+                pt.setTextSize((i < 4 ? 20 : 13) * d); pt.setColor(k > 0 && i < 4 ? 0xFFFFD23C : 0xFF3CFF8E);
+                Paint.FontMetrics fm = pt.getFontMetrics();
+                c.drawText(labs[i], r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2, pt);
+            }
+            for (int i = live.size() - 1; i >= 0; i--) {
+                float[] f = live.get(i);
+                long t = now - (long) f[3];
+                boolean on = f[5] >= 4 ? fxe.draw(c, (int) f[5], f[0], f[1], f[2], t, (long) f[6]) : fx.press(c, f[0], f[1], f[2], t, f[4] > 0, (long) f[6]);
+                if (!on) live.remove(i); else anim = true;
+            }
+            if (sk.draw(c)) anim = true;
+            if (anim) postInvalidateOnAnimation();
+        }
+    }
 }
