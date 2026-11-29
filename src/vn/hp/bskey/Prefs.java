@@ -28,7 +28,8 @@ public final class Prefs {
     public boolean addTones = true;        // tu them dau cho tu go khong dau (khong -> không)
     public boolean predictNext = true;     // goi y tu tiep theo
     public boolean learn = true;           // hoc tu cua toi
-    public int effect = 0;                 // 0 tia dien + vong sang, 1 vong sang, 2 tia dien, 3 tat
+    public int effect = 0;                 // (cu) giu de chuyen doi
+    public int fxLetter = 0, fxFunc = 1;   // hieu ung phim chu / phim chuc nang + space (chi so FX_NAMES)                 // 0 tia dien + vong sang, 1 vong sang, 2 tia dien, 3 tat
     public boolean autoUpdate = true;
     public boolean intro = true;           // hieu ung mo ban phim
     public String tools = "";            // thu tu cong cu tren thanh (ma hanh dong, cach nhau dau phay)
@@ -66,6 +67,12 @@ public final class Prefs {
         r.predictNext = p.getBoolean("predict", true);
         r.learn = p.getBoolean("learn", true);
         r.effect = p.getInt("effect", 0);
+        if (p.contains("fxl")) { r.fxLetter = clampFx(p.getInt("fxl", 0)); r.fxFunc = clampFx(p.getInt("fxf", 1)); }
+        else { // chuyen tu kieu cu (1 lua chon chung)
+            int e = r.effect;
+            r.fxLetter = e == 1 ? 1 : e == 3 ? FX_OFF : e >= 4 && e <= 8 ? e - 2 : e == 9 ? 7 : 0;
+            r.fxFunc = e == 2 ? 0 : e == 3 ? FX_OFF : e >= 4 && e <= 8 ? e - 2 : e == 9 ? 7 : 1;
+        }
         r.autoUpdate = p.getBoolean("autoupdate", true);
         r.intro = p.getBoolean("intro", true);
         r.tools = p.getString("tools", "");
@@ -79,7 +86,10 @@ public final class Prefs {
 
     public static float clampSec(float v) { return v != v ? 0.005f : Math.max(0.001f, Math.min(10f, v)); }
 
-    public static final String[] EFFECTS = {"Tia điện + vòng sáng", "Vòng sáng", "Tia điện", "Tắt", "Sấm sét", "Đầu lâu", "Lửa", "Ma pháp trận", "Glitch", "Sakuga ドン!"};
+    /** danh sach hieu ung dung chung cho phim chu va phim chuc nang/space */
+    public static final String[] FX_NAMES = {"Tia điện", "Vòng sáng", "Sấm sét", "Đầu lâu", "Lửa", "Ma pháp trận", "Glitch", "Sakuga ドン!", "Tắt"};
+    public static final int FX_OFF = 8;
+    static int clampFx(int v) { return v < 0 || v > FX_OFF ? 0 : v; }
 
     public static final int[] ACCENTS = {0xFF3DDC84, 0xFF22D3EE, 0xFFFF3B5C, 0xFFB26BFF, 0xFFFF9F1C};
     public static final String[] ACCENT_NAMES = {"Xanh Black Shark", "Xanh ngọc", "Đỏ", "Tím", "Cam"};

@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v1.6.0 (code 7) – 2026-11-29
+- **Phối hiệu ứng**: tách 2 lựa chọn — *Hiệu ứng phím chữ* và *Hiệu ứng phím chức năng & space* (Tia điện, Vòng sáng, Sấm sét, Đầu lâu, Lửa, Ma pháp trận, Glitch, Sakuga, Tắt). Tự chuyển từ thiết lập cũ.
+- **Sắp xếp công cụ mượt hơn**: giữ & kéo trên thanh, lướt qua icon nào là tự đổi chỗ ngay (icon trượt mượt).
+- **Thay ô ?123 và #+=**: trong chế độ sắp xếp, hai phím này viền nét đứt — kéo công cụ bất kỳ (nhãn dán, emoji, nổi…) thả vào để thay; ?123 / #+= có thể đưa lên thanh hoặc vào khay. Nút Mặc định để trả lại.
+
 ## v1.5.0 (code 6) – 2026-11-29
 - **Sắp xếp thanh công cụ**: nhấn giữ một biểu tượng → kéo sang vị trí khác để đổi chỗ, hoặc kéo xuống **khay** để thay bằng công cụ đang ẩn (← →…). Có nút Mặc định / Xong. Lưu tự động.
 - **Biểu tượng bảng nhãn dán mới** kiểu tương lai: khung vát góc viền neon cyan→xanh, nét sáng phát quang (Dán, Thư viện, Tạo mới) thay cho emoji.

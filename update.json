@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.5.0.apk",
-  "sha256": "6c65e0f1173b02ef607bec62cb3caaa3f849fd8942065daac5f17b03fdd283e0",
-  "notes": "Kéo-thả sắp xếp/thay thế công cụ trên thanh; biểu tượng nhãn dán kiểu tương lai; Telex với chữ đầu z/w/f/j (zaayx→zẫy, was→wá); tự nhận ảnh/ảnh động vừa chép và hỏi thêm vào nhãn dán."
+  "versionCode": 7,
+  "versionName": "1.6.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.6.0.apk",
+  "sha256": "f207d786c54ff930ab03b06cf1cc648129d201a47ba204e37589de10be7f45e5",
+  "notes": "Hiệu ứng tách 2 phần (phím chữ / phím chức năng + space) để phối; kéo trên thanh công cụ tự đổi chỗ ngay; thay được ô ?123 và #+= bằng công cụ khác."
 }

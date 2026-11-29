@@ -47,12 +47,15 @@ public class KeyboardView extends View {
         void onLayoutChange(int what, float a, float b);
     }
 
+    public static final int K_TOOL = -30;
     public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
         K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
-        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16;
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21;
     /** tat ca cong cu co the sap xep; 6 cai dau hien tren thanh, phan con lai nam trong khay */
-    static final int[] ALL_TOOLS = {A_CLIP, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS, A_LEFT, A_RIGHT};
+    static final int[] ALL_TOOLS = {A_CLIP, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS, A_KNUM, A_KSYM, A_LEFT, A_RIGHT};
+    /** vi tri 0-5: thanh cong cu, 6-7: o phim ?123 va #+= o hang duoi, con lai: khay */
+    static final int SLOT_KEYS = 6, TRAY_START = 8;
     static final int VISIBLE_TOOLS = 6;
     public static final int L_HEIGHT = 1, L_FLOAT = 2, L_RESET = 3, L_DRAG = 4, L_DONE = 5;
     public static final int M_LETTERS = 0, M_SYM1 = 1, M_SYM2 = 2, M_EMOJI = 3, M_NUM = 4;
@@ -61,7 +64,7 @@ public class KeyboardView extends View {
         String label; int code; String[] alts; String hint, hint2; boolean func; float wu;
         final RectF r = new RectF();
         long downAt, upAt; boolean down; float tx, ty;
-        int emojiIndex = -1; int tab = -1;
+        int emojiIndex = -1; int tab = -1; int slot = -1; int tool;
         Path shape, inner, glowIn; Shader border, fill, borderOn;
         Key(String l, int c, float w) { label = l; code = c; wu = w; }
     }
@@ -317,8 +320,9 @@ public class KeyboardView extends View {
             r3.add(f("del", K_DEL, 1.5f));
             rs.add(r3);
             List<Key> b = new ArrayList<Key>();
-            b.add(f("?123", K_NUM, 1.2f));
-            b.add(f("#+=", K_SYM, 1.1f));
+            int[] to = toolOrder();
+            b.add(slotKey(SLOT_KEYS, to[SLOT_KEYS], 1.2f));
+            b.add(slotKey(SLOT_KEYS + 1, to[SLOT_KEYS + 1], 1.1f));
             Key comma = f(",", ',', 0.95f); comma.alts = new String[]{"😊", "⚙", ";", "'", "\""}; b.add(comma);
             b.add(f("space", K_SPACE, 3.5f));
             Key dot = f(".", '.', 0.95f); dot.alts = new String[]{"?", "!", ",", ";", ":", "…", "-", "/", "@"}; b.add(dot);
@@ -398,7 +402,16 @@ public class KeyboardView extends View {
         invalidate();
     }
 
+    /** phim o vi tri ?123 / #+= co the doi thanh cong cu bat ky */
+    private Key slotKey(int slot, int item, float w) {
+        Key k = item == A_KNUM ? f("?123", K_NUM, w) : item == A_KSYM ? f("#+=", K_SYM, w) : f("", K_TOOL, w);
+        k.slot = slot; k.tool = item;
+        return k;
+    }
+
     static String skinName(Key kk) {
+        if (kk.slot == SLOT_KEYS) return "so_123";
+        if (kk.slot == SLOT_KEYS + 1) return "ky_hieu";
         switch (kk.code) {
             case K_SHIFT: return "shift";
             case K_DEL: return "xoa";
@@ -898,6 +911,7 @@ public class KeyboardView extends View {
         }
         // 2. nhan
         String lab = null;
+        if (kk.code == K_TOOL) { drawIcon(cv, kk.tool, r.centerX(), r.centerY(), Math.min(r.width(), r.height()) * 0.5f, GREEN); return; }
         switch (kk.code) {
             case K_LANG: lab = prefs.vietnamese ? "l_VI.webp" : "l_EN.webp"; break;
             case K_NUM: lab = "l_123.webp"; break;
@@ -1201,6 +1215,7 @@ public class KeyboardView extends View {
         int ink = ink();
         float s = Math.min(kk.r.height(), dp(56));
         pStroke.clearShadowLayer();
+        if (kk.code == K_TOOL) { drawIcon(cv, kk.tool, cx, cy, Math.min(kk.r.width(), kk.r.height()) * 0.52f, ink); return; }
         switch (kk.code) {
             case K_SHIFT: {
                 float b = s * 0.42f;
@@ -1399,6 +1414,11 @@ public class KeyboardView extends View {
         try {
             for (String q : ps) { if (q.trim().length() == 0) continue; int a = Integer.parseInt(q.trim()); if (isTool(a) && indexOf(r, n, a) < 0 && n < r.length) r[n++] = a; }
         } catch (Throwable t) { n = 0; }
+        // ban cu (v1.5) chua co o ?123 / #+=: chen vao dung cho 6, 7 de khong mat phim so
+        for (int k = 0; k < 2; k++) {
+            int a = k == 0 ? A_KNUM : A_KSYM;
+            if (n > 0 && indexOf(r, n, a) < 0) { int at = Math.min(SLOT_KEYS + k, n); System.arraycopy(r, at, r, at + 1, n - at); r[at] = a; n++; }
+        }
         for (int a : ALL_TOOLS) if (indexOf(r, n, a) < 0) r[n++] = a;   // cong cu moi / chuoi hong -> bo sung cuoi
         return r;
     }
@@ -1432,12 +1452,49 @@ public class KeyboardView extends View {
         saveOrder(o);
     }
 
-    public void exitToolEdit() { if (toolEdit) { toolEdit = false; toolDragging = false; invalidate(); } }
+    private void runTool(int a) {
+        if (a == A_KNUM) { setMode(M_NUM); return; }
+        if (a == A_KSYM) { setMode(M_SYM1); return; }
+        if (listener != null) listener.onChip(a, 0);
+    }
+
+    /** vi tri x dang hien cua bieu tuong (truot muot khi doi cho) */
+    private final android.util.SparseArray<float[]> animX = new android.util.SparseArray<float[]>();
+    private float ax(int a, float target) {
+        float[] v = animX.get(a);
+        if (v == null || !toolEdit) { animX.put(a, new float[]{target}); return target; }
+        float nx = v[0] + (target - v[0]) * 0.32f;
+        if (Math.abs(target - nx) < 0.6f) nx = target; else postInvalidateOnAnimation();
+        v[0] = nx;
+        return nx;
+    }
+
+    /** dang keo tren thanh: tu dong doi cho ngay khi luot qua */
+    private void liveReorder(float x, float y) {
+        if (y > toolbarH + dp(6)) return;
+        int[] o = toolOrder();
+        int pi = indexOf(o, o.length, dragAct);
+        if (pi < 0 || pi >= SLOT_KEYS) return;   // chi doi song trong thanh; tu khay/phim duoi thi doi khi tha
+        Chip t = null;
+        for (Chip c : chips) if (isTool(c.action) && x >= c.r.left && x < c.r.right) t = c;
+        if (t == null || t.action == dragAct) return;
+        int ti = indexOf(o, o.length, t.action);
+        if (ti < 0 || ti >= SLOT_KEYS) return;
+        int v = o[pi];
+        if (pi < ti) for (int i = pi; i < ti; i++) o[i] = o[i + 1]; else for (int i = pi; i > ti; i--) o[i] = o[i - 1];
+        o[ti] = v;
+        saveOrder(o);
+        if (listener != null) listener.onFeedback(0);
+        invalidate();
+    }
+
+    public void exitToolEdit() { if (toolEdit) { toolEdit = false; toolDragging = false; rebuild(); } }
 
     private final class ToolLong implements Runnable {
         final Ptr p; ToolLong(Ptr p) { this.p = p; }
         public void run() {
             if (p.chip == null || ptrs.indexOfValue(p) < 0) return;
+            if (mode != M_LETTERS) setMode(M_LETTERS);
             toolEdit = true; toolDragging = true; dragAct = p.chip.action;
             dragX = p.chip.r.centerX(); dragY = p.chip.r.centerY();
             ptrs.clear();
@@ -1455,6 +1512,7 @@ public class KeyboardView extends View {
             return;
         }
         if (toolEdit) { // rung nhe bao hieu dang sua
+            cx = ax(a, cx);
             float w = (float) Math.sin(SystemClock.uptimeMillis() / 55.0 + cx) * 4f;
             cv.save(); cv.rotate(w, cx, cy);
             drawIcon(cv, a, cx, cy, s, ink);
@@ -1465,40 +1523,57 @@ public class KeyboardView extends View {
         drawIcon(cv, a, cx, cy, s, a == A_FLOAT && prefs.floating ? (sk() ? 0xFFFFD23C : cAccent) : ink);
     }
 
+    private float slotRowTop(int H) {
+        float t = H;
+        for (Key k : keys) if (k.slot >= 0) t = Math.min(t, k.r.top);
+        return t;
+    }
+
     private void drawToolEdit(Canvas cv, int W, int H) {
         int ink = sk() || bs() ? GREEN : cAccent;
-        float top = toolbarH + dp(2);
-        pFill.setColor(0xE60A0C10); cv.drawRect(0, top, W, H, pFill);
+        float top = toolbarH + dp(2), bottom = slotRowTop(H) - dp(4);
+        pFill.setColor(0xEB0A0C10); cv.drawRect(0, top, W, bottom, pFill);
         pStroke.setColor(Fx.alpha(ink, 0.6f)); pStroke.setStrokeWidth(dp(1)); cv.drawLine(0, top, W, top, pStroke);
-        pText.setTypeface(fontLex); pText.setTextSize(dp(13)); pText.setColor(0xFFE6ECF2);
-        cv.drawText("Kéo biểu tượng để đổi chỗ · kéo xuống khay để thay thế", W / 2f, top + dp(24), pText);
-        // khay: cac cong cu dang an
+        float avail = bottom - top;
+        pText.setTypeface(fontLex); pText.setTextSize(dp(12.5f)); pText.setColor(0xFFE6ECF2);
+        cv.drawText("Giữ & kéo để đổi chỗ · thả vào khay hoặc ô ?123 / #+= để thay", W / 2f, top + dp(20), pText);
+        // khay
         int[] o = toolOrder();
         tray.clear();
-        int n = o.length - VISIBLE_TOOLS;
-        float sz = dp(52), gap = dp(16), tw = n * sz + (n - 1) * gap, tx = (W - tw) / 2f, ty = top + dp(40);
+        int n = o.length - TRAY_START;
+        float sz = Math.max(dp(34), Math.min(dp(50), avail - dp(96))), gap = dp(14), tw = n * sz + (n - 1) * gap, tx = (W - tw) / 2f, ty = top + dp(32);
         for (int i = 0; i < n; i++) {
-            Chip c = new Chip(); c.action = o[VISIBLE_TOOLS + i]; c.r.set(tx + i * (sz + gap), ty, tx + i * (sz + gap) + sz, ty + sz); tray.add(c);
+            Chip c = new Chip(); c.action = o[TRAY_START + i]; c.r.set(tx + i * (sz + gap), ty, tx + i * (sz + gap) + sz, ty + sz); tray.add(c);
             boolean hover = toolDragging && c.r.contains(dragX, dragY);
             pFill.setColor(hover ? Fx.alpha(ink, 0.25f) : 0x22FFFFFF); cv.drawRoundRect(c.r, dp(14), dp(14), pFill);
             pStroke.setColor(Fx.alpha(ink, hover ? 1f : 0.5f)); pStroke.setStrokeWidth(dp(1.2f)); cv.drawRoundRect(c.r, dp(14), dp(14), pStroke);
             drawTool(cv, c.action, c.r.centerX(), c.r.centerY(), sz * 0.6f, ink);
         }
-        pText.setTextSize(dp(11)); pText.setColor(0x99FFFFFF);
-        cv.drawText("Khay (đang ẩn)", W / 2f, ty + sz + dp(18), pText);
+        pText.setTextSize(dp(10.5f)); pText.setColor(0x99FFFFFF);
+        pText.setTextAlign(Paint.Align.RIGHT); cv.drawText("KHAY", tx - dp(10), ty + sz / 2 + dp(4), pText); pText.setTextAlign(Paint.Align.CENTER);
         // nut Mac dinh / Xong
-        float bw = dp(120), bh = dp(40), by = H - bh - dp(14);
+        float bw = dp(112), bh = dp(34), by = Math.min(bottom - bh - dp(8), ty + sz + dp(12));
         toolReset.set(W / 2f - bw - dp(8), by, W / 2f - dp(8), by + bh);
         toolDone.set(W / 2f + dp(8), by, W / 2f + bw + dp(8), by + bh);
         pFill.setColor(0x26FFFFFF); cv.drawRoundRect(toolReset, bh / 2, bh / 2, pFill);
         pFill.setColor(ink); cv.drawRoundRect(toolDone, bh / 2, bh / 2, pFill);
-        centerText(cv, "Mặc định", toolReset.centerX(), toolReset.centerY(), dp(14), fontLex, 0xFFFFFFFF, false);
-        centerText(cv, "Xong", toolDone.centerX(), toolDone.centerY(), dp(14), fontBold, 0xFF0B0D10, false);
-        // bieu tuong dang keo theo ngon tay
+        centerText(cv, "Mặc định", toolReset.centerX(), toolReset.centerY(), dp(13), fontLex, 0xFFFFFFFF, false);
+        centerText(cv, "Xong", toolDone.centerX(), toolDone.centerY(), dp(13), fontBold, 0xFF0B0D10, false);
+        // o phim ?123 / #+= co the thay: khung net dut nhap nhay
+        pStroke.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(5), dp(4)}, (SystemClock.uptimeMillis() / 30) % 18));
+        for (Key k : keys) if (k.slot >= 0) {
+            boolean hover = toolDragging && k.r.contains(dragX, dragY);
+            if (toolDragging && o[k.slot] == dragAct) { pFill.setColor(0xF00A0C10); cv.drawRoundRect(k.r, dp(8), dp(8), pFill); }
+            else if (hover) { pFill.setColor(Fx.alpha(ink, 0.3f)); cv.drawRoundRect(k.r, dp(8), dp(8), pFill); }
+            pStroke.setColor(Fx.alpha(ink, hover ? 1 : 0.8f)); pStroke.setStrokeWidth(dp(1.6f));
+            cv.drawRoundRect(new RectF(k.r.left - dp(2), k.r.top - dp(2), k.r.right + dp(2), k.r.bottom + dp(2)), dp(9), dp(9), pStroke);
+        }
+        pStroke.setPathEffect(null);
+        postInvalidateOnAnimation();
         if (toolDragging) {
-            float s = dp(46);
-            pFill.setColor(Fx.alpha(ink, 0.22f)); cv.drawCircle(dragX, dragY, s * 0.75f, pFill);
-            drawIcon(cv, dragAct, dragX, dragY, s, ink);
+            float s2 = dp(46);
+            pFill.setColor(Fx.alpha(ink, 0.22f)); cv.drawCircle(dragX, dragY, s2 * 0.75f, pFill);
+            drawIcon(cv, dragAct, dragX, dragY, s2, ink);
         }
     }
 
@@ -1509,6 +1584,8 @@ public class KeyboardView extends View {
             return best;
         }
         for (Chip c : tray) if (new RectF(c.r.left - dp(10), c.r.top - dp(10), c.r.right + dp(10), c.r.bottom + dp(10)).contains(x, y)) return c;
+        int[] o = toolOrder();
+        for (Key k : keys) if (k.slot >= 0 && k.r.contains(x, y)) { Chip c = new Chip(); c.action = o[k.slot]; c.r.set(k.r); return c; }
         return null;
     }
 
@@ -1527,14 +1604,14 @@ public class KeyboardView extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE:
-                if (toolDragging) { dragX = x; dragY = y; invalidate(); }
+                if (toolDragging) { dragX = x; dragY = y; liveReorder(x, y); invalidate(); }
                 return true;
             case MotionEvent.ACTION_UP: {
                 if (toolDragging) {
                     Chip t = toolTarget(x, y);
                     if (t != null && t.action != dragAct) { swapTools(dragAct, t.action); if (listener != null) listener.onFeedback(2); }
                 }
-                toolDragging = false; invalidate();
+                toolDragging = false; rebuild();
                 return true;
             }
             case MotionEvent.ACTION_CANCEL: toolDragging = false; invalidate(); return true;
@@ -1574,6 +1651,11 @@ public class KeyboardView extends View {
         RectF box = new RectF(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2);
         pStroke.setColor(ink); pStroke.setStrokeWidth(dp(1.8f)); pStroke.setStrokeJoin(Paint.Join.ROUND); pStroke.setStrokeCap(Paint.Cap.ROUND);
         glow(pStroke, true);
+        if (act == A_KNUM || act == A_KSYM) {
+            pStroke.clearShadowLayer();
+            centerText(cv, act == A_KNUM ? "?123" : "#+=", cx, cy, s * (act == A_KNUM ? 0.34f : 0.4f), fontTech, ink, true);
+            return;
+        }
         if (act != A_UPDATE) cv.drawRoundRect(box, dp(5), dp(5), pStroke);
         float u = s / 10f;
         switch (act) {
@@ -1639,13 +1721,15 @@ public class KeyboardView extends View {
 
     // ---------- hieu ung nhan ----------
     private void addFx(Key kk, float x, float y) {
-        if (prefs.effect == 3 || !prefs.glow) return;
-        PressFx e = new PressFx(); e.t0 = SystemClock.uptimeMillis(); e.seed = rnd.nextLong();
+        if (!prefs.glow) return;
         boolean letter = !kk.func && kk.emojiIndex < 0 && kk.code > 0 && Character.isLetter((char) kk.code);
-        e.letter = prefs.effect == 1 ? false : prefs.effect == 2 ? true : letter;
-        e.kind = prefs.effect >= 4 && prefs.effect <= 8 ? prefs.effect : 0;
+        int fxi = letter ? prefs.fxLetter : prefs.fxFunc;   // 0 tia dien, 1 vong sang, 2-6 sam set..glitch, 7 sakuga, 8 tat
+        if (fxi == Prefs.FX_OFF) return;
+        PressFx e = new PressFx(); e.t0 = SystemClock.uptimeMillis(); e.seed = rnd.nextLong();
+        e.letter = fxi == 0;
+        e.kind = fxi >= 2 && fxi <= 6 ? fxi + 2 : 0;
         e.x = kk.r.centerX(); e.y = kk.r.centerY();
-        if (prefs.effect == 9) { sakuga.keyHit(e.x, e.y, Math.min(kk.r.height(), dp(64))); if (kk.code == K_SPACE || kk.code == K_ENTER) sakuga.word(kk.code == K_ENTER ? "don" : "pon", e.x, e.y - kk.r.height(), 60, -0.14f, 0.8f, Sakuga.FILL, Sakuga.INK); invalidate(); return; }
+        if (fxi == 7) { sakuga.keyHit(e.x, e.y, Math.min(kk.r.height(), dp(64))); if (kk.code == K_SPACE || kk.code == K_ENTER) sakuga.word(kk.code == K_ENTER ? "don" : "pon", e.x, e.y - kk.r.height(), 60, -0.14f, 0.8f, Sakuga.FILL, Sakuga.INK); invalidate(); return; }
         e.kh = Math.min(kk.r.height(), dp(64));
         if (kk.code == K_SPACE) e.kh = kk.r.height() * 1.05f;
         if (fx.size() > 6) fx.remove(0);
@@ -1879,6 +1963,7 @@ public class KeyboardView extends View {
             Chip c = p.chip;
             if (c != null && listener != null) {
                 if (c.action == A_TOOLS) { toolsForced = true; invalidate(); }
+                else if (c.action == A_KNUM || c.action == A_KSYM) runTool(c.action);
                 else listener.onChip(c.action, c.index);
             }
             return;
@@ -1924,6 +2009,7 @@ public class KeyboardView extends View {
             case K_ABC: setMode(M_LETTERS); return;
             case K_EMOJI: setMode(M_EMOJI); return;
             case K_LANG: case K_ENTER: if (listener != null) listener.onSpecial(kk.code); return;
+            case K_TOOL: runTool(kk.tool); return;
             case K_SPACE: if (listener != null) listener.onChar(' '); return;
         }
         if (kk.code > 0 && listener != null) {

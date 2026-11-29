@@ -43,6 +43,7 @@ public class SettingsActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = Prefs.sp(this);
+        if (!sp.contains("fxl")) { Prefs pr = Prefs.load(this); sp.edit().putInt("fxl", pr.fxLetter).putInt("fxf", pr.fxFunc).apply(); }
         d = getResources().getDisplayMetrics().density;
         if (android.os.Build.VERSION.SDK_INT >= 21) { getWindow().setStatusBarColor(0xFF05060F); getWindow().setNavigationBarColor(0xFF05060F); }
         try { lex = Typeface.createFromAsset(getAssets(), "Lexend.ttf"); tech = Typeface.createFromAsset(getAssets(), "Orbitron.ttf"); } catch (Throwable t) { lex = Typeface.DEFAULT; tech = Typeface.DEFAULT_BOLD; }
@@ -196,7 +197,9 @@ public class SettingsActivity extends Activity {
         // ---- hieu ung ----
         LinearLayout e = card("Hiệu ứng & giao diện", "✺");
         e.addView(choice("Giao diện", "theme", new String[]{"Bộ phím HP (ảnh)", "Black Shark (vẽ)", "Tối đơn giản", "Sáng"}, 0));
-        e.addView(choice("Hiệu ứng nhấn", "effect", Prefs.EFFECTS, 0));
+        e.addView(choice("Hiệu ứng phím chữ", "fxl", Prefs.FX_NAMES, 0));
+        e.addView(choice("Hiệu ứng phím chức năng & space", "fxf", Prefs.FX_NAMES, 1));
+        e.addView(tv("Phối tuỳ ý, vd: chữ = Sấm sét, space/chức năng = Ma pháp trận.", 12, SUB, false));
         e.addView(choice("Màu nhấn", "accent", Prefs.ACCENT_NAMES, 0));
         e.addView(toggle("Bật hiệu ứng nhấn phím", "glow", true));
         e.addView(toggle("Hiệu ứng mở bàn phím", "intro", true));
