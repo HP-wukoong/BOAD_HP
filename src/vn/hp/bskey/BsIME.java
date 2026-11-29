@@ -576,8 +576,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     /** mo bang da nang (Emoji / Nhan dan / Bang ghim) */
     private void openPanel(int tab) {
         if (stickers == null) return;
-        if (tab == StickerPanel.TAB_CLIP) captureClip();
-        lastPanelTab = tab;
+        if (tab == StickerPanel.TAB_CLIP) captureClip(); else lastPanelTab = tab;
         stickers.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]);
         stickers.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
         stickers.show(tab);
@@ -589,7 +588,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (stickers != null && stickers.getVisibility() != View.GONE) { stickers.setVisibility(View.GONE); if (host != null) host.requestLayout(); }
     }
 
-    @Override public void onStickerClose() { if (stickers != null) lastPanelTab = stickers.getTab(); closeStickers(); }
+    @Override public void onStickerClose() { if (stickers != null && stickers.getTab() != StickerPanel.TAB_CLIP) lastPanelTab = stickers.getTab(); closeStickers(); }
 
     @Override public void onEmoji(String e) {
         InputConnection ic = getCurrentInputConnection();
@@ -783,7 +782,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             case KeyboardView.A_OFFER_ADD: offerDismissed = true; if (kv != null) kv.setOffer(null); onStickerImport(0); break;
             case KeyboardView.A_OFFER_NO: offerDismissed = true; clipChangedAt = 0; refreshClip(); break;
             case KeyboardView.A_FLOAT: commitWord(false); onLayoutChange(KeyboardView.L_FLOAT, 0, 0); break;
-            case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openPanel(lastPanelTab == StickerPanel.TAB_CLIP ? StickerPanel.TAB_EMOJI : lastPanelTab); } break;
+            case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openPanel(lastPanelTab); } break;
             case KeyboardView.A_ADJUST: if (kv != null) { commitWord(false); kv.setAdjustMode(!kv.isAdjustMode()); } break;
             case KeyboardView.A_CLIP: commitWord(false); openPanel(StickerPanel.TAB_CLIP); break;
             case KeyboardView.A_CLIPCHIP: {

@@ -205,11 +205,18 @@ final class StickerPanel extends View {
         float bh = headerH - d * 10, y0 = d * 5, bw = 44 * d, gap = 6 * d;
         RectF abc = new RectF(d * 6, y0, d * 6 + 56 * d, y0 + bh); addH(abc, H_ABC);
         float x = abc.right + gap * 1.5f;
-        for (int i = 0; i < 3; i++) { RectF r = new RectF(x, y0, x + bw, y0 + bh); addH(r, H_TAB + i); x += bw + d * 3; }
+        if (tab != TAB_CLIP) {   // bang ghim de rieng: chi Emoji + Nhan dan moi co the chuyen qua lai
+            for (int i = 0; i < 2; i++) { RectF r = new RectF(x, y0, x + bw, y0 + bh); addH(r, H_TAB + i); x += bw + d * 3; }
+        }
         int[] acts = tab == TAB_STICKER ? new int[]{H_PASTE, H_GALLERY, H_CREATE} : tab == TAB_EMOJI ? new int[]{H_DEL} : new int[]{H_CLEAR};
         float rx = W - d * 6;
         for (int i = acts.length - 1; i >= 0; i--) { RectF r = new RectF(rx - bw, y0, rx, y0 + bh); addH(r, acts[i]); rx -= bw + gap; }
         for (int i = 0; i < hRect.size(); i++) drawHButton(c, hRect.get(i), hId.get(i));
+        if (tab == TAB_CLIP) {
+            pT.setTextSize(d * 14); pT.setColor(0xFFE9FCFF); pT.setTypeface(Typeface.create(font, Typeface.BOLD));
+            c.drawText("BẢNG GHIM · " + clips.size(), W / 2f, headerH / 2 + d * 5, pT);
+            pT.setTypeface(font);
+        }
         pF.setColor((accent & 0x00FFFFFF) | 0x66000000); c.drawRect(0, headerH - d, W, headerH, pF);
     }
 

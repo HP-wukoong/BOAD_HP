@@ -1,7 +1,7 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.8.0.apk",
-  "sha256": "3b0792e42c6a18b9c80c3e29e9e3aa530164969f8938d99fc9f2e53031e1bed8",
-  "notes": "Bảng ghim hoạt động: lịch sử đã chép, ghim/xoá, chạm để dán; gộp Emoji vào bảng Nhãn dán (3 thẻ Emoji · Nhãn dán · Bảng ghim)."
+  "versionCode": 10,
+  "versionName": "1.8.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.8.1.apk",
+  "sha256": "db721c66f443bea8b0a0b3a6da0845ceeaccb81535c007d7e21eb804b0237ef9",
+  "notes": "Bảng ghim tách riêng (không gộp với Emoji / Nhãn dán)."
 }

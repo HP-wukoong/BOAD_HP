@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v1.8.1 (code 10) – 2026-11-29
+- **Bảng ghim để riêng**: nút bảng ghim mở bảng riêng (tiêu đề BẢNG GHIM, không có thẻ Emoji/Nhãn dán); nút ☺ chỉ còn 2 thẻ Emoji · Nhãn dán.
+
 ## v1.8.0 (code 9) – 2026-11-29
 - **Bảng ghim sửa lại hoàn toàn**: nút bảng ghim mở danh sách những gì đã chép (tối đa 40 mục + mục ghim, lưu lại sau khi khởi động lại). Chạm để dán, nhấn giữ → 📌 Ghim / Bỏ ghim / Xoá, nút thùng rác xoá các mục chưa ghim. Trước đây nút chỉ dán khi bộ nhớ tạm còn chữ nên trông như không hoạt động.
 - **Gộp Emoji vào bảng Nhãn dán**: một bảng 3 thẻ — Emoji (theo nhóm + gần đây, nút ⌫ giữ để xoá liên tục) · Nhãn dán / ảnh động · Bảng ghim. Nút Emoji riêng trên thanh công cụ được bỏ, vị trí các nút đã sắp xếp vẫn giữ nguyên.
