@@ -28,6 +28,7 @@ import java.util.Locale;
  */
 public class BsIME extends InputMethodService implements KeyboardView.Listener {
     private KeyboardView kv;
+    private Host host;
     private Prefs p = new Prefs();
     private final VnEngine eng = new VnEngine();
     private UserDict ud;
@@ -82,7 +83,67 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
         kv.setListener(this);
         p = Prefs.load(this);
         kv.setPrefs(p);
-        return kv;
+        host = new Host(this);
+        host.addView(kv, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        applyLayout();
+        return host;
+    }
+
+    /** Ap dung che do neo / noi va chieu cao */
+    private void applyLayout() {
+        if (kv == null || host == null) return;
+        host.floating = p.floating;
+        host.fx = p.floatX; host.fy = p.floatY; host.widthPct = p.floatWidthPct;
+        kv.setFloating(p.floating);
+        kv.setHeightPct(p.heightPct);
+        host.requestLayout();
+    }
+
+    @Override public void onComputeInsets(InputMethodService.Insets out) {
+        super.onComputeInsets(out);
+        if (host == null || kv == null || !p.floating || !host.isShown()) return;
+        int[] hl = new int[2], kl = new int[2];
+        host.getLocationInWindow(hl); kv.getLocationInWindow(kl);
+        int bottom = hl[1] + host.getHeight();
+        out.contentTopInsets = bottom;   // ung dung khong bi day len khi ban phim noi
+        out.visibleTopInsets = bottom;
+        out.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION;
+        out.touchableRegion.set(kl[0], kl[1], kl[0] + kv.getWidth(), kl[1] + kv.getHeight());
+    }
+
+    @Override public void onWindowShown() {
+        super.onWindowShown();
+        if (kv != null) kv.playIntro();
+    }
+
+    @Override public void onLayoutChange(int what, float a, float b) {
+        if (kv == null) return;
+        switch (what) {
+            case KeyboardView.L_HEIGHT:
+                p.heightPct = (int) a; kv.setHeightPct(p.heightPct);
+                Prefs.sp(this).edit().putInt("hpct", p.heightPct).apply();
+                break;
+            case KeyboardView.L_FLOAT:
+                p.floating = !p.floating;
+                Prefs.sp(this).edit().putBoolean("floating", p.floating).apply();
+                applyLayout();
+                break;
+            case KeyboardView.L_RESET:
+                p.heightPct = 100; p.floatX = -1; p.floatY = -1;
+                Prefs.sp(this).edit().putInt("hpct", 100).putInt("fx", -1).putInt("fy", -1).apply();
+                applyLayout();
+                break;
+            case KeyboardView.L_DRAG:
+                if (host != null && p.floating) {
+                    host.fx += (int) a; host.fy += (int) b;
+                    host.requestLayout();
+                    p.floatX = host.fx; p.floatY = host.fy;
+                    Prefs.sp(this).edit().putInt("fx", host.fx).putInt("fy", host.fy).apply();
+                }
+                break;
+            case KeyboardView.L_DONE:
+                break;
+        }
     }
 
     @Override public boolean onEvaluateFullscreenMode() { return false; }
@@ -95,6 +156,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
         resetWord(); acOrig = null; sugValues.clear(); showingPredictions = false;
         if (kv == null) return;
         kv.setPrefs(p);
+        applyLayout();
         kv.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
         int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
         fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
@@ -531,6 +593,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
             case KeyboardView.A_SETTINGS: openSettings(false); break;
             case KeyboardView.A_UPDATE: openSettings(true); break;
             case KeyboardView.A_HIDE: commitWord(false); requestHideSelf(0); break;
+            case KeyboardView.A_ADJUST: if (kv != null) { commitWord(false); kv.setAdjustMode(!kv.isAdjustMode()); } break;
             case KeyboardView.A_CLIP: case KeyboardView.A_CLIPCHIP: {
                 String c = clipText();
                 if (ic != null && c != null && c.length() > 0) { commitWord(false); ic.commitText(c, 1); }

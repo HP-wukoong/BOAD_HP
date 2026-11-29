@@ -40,12 +40,15 @@ public class KeyboardView extends View {
         void onCursor(int dir);
         void onChip(int action, int index);
         void onFeedback(int code);
+        /** what: L_HEIGHT (a = % chieu cao), L_FLOAT (bat/tat noi), L_RESET, L_DRAG (a,b = dx,dy), L_DONE */
+        void onLayoutChange(int what, float a, float b);
     }
 
     public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
         K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
-        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11;
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12;
+    public static final int L_HEIGHT = 1, L_FLOAT = 2, L_RESET = 3, L_DRAG = 4, L_DONE = 5;
     public static final int M_LETTERS = 0, M_SYM1 = 1, M_SYM2 = 2, M_EMOJI = 3, M_NUM = 4;
 
     static final class Key {
@@ -53,7 +56,7 @@ public class KeyboardView extends View {
         final RectF r = new RectF();
         long downAt, upAt; boolean down; float tx, ty;
         int emojiIndex = -1; int tab = -1;
-        Path shape, inner; Shader border, fill, borderOn;
+        Path shape, inner, glowIn; Shader border, fill, borderOn;
         Key(String l, int c, float w) { label = l; code = c; wu = w; }
     }
 
@@ -63,7 +66,7 @@ public class KeyboardView extends View {
         Key key; float x0, y0, cx; long t0; boolean longFired, cursorMode, delSwipe, toolbar; Chip chip;
     }
 
-    static final class Fx { float x, y, size; long t0; int type; long seed; }
+    static final class PressFx { float x, y, kh; long t0; boolean letter; long seed; }
 
     private Listener listener;
     private Prefs prefs = new Prefs();
@@ -86,19 +89,31 @@ public class KeyboardView extends View {
 
     private final SparseArray<Ptr> ptrs = new SparseArray<Ptr>();
     private final Handler h = new Handler(Looper.getMainLooper());
-    private final ArrayList<Fx> fx = new ArrayList<Fx>();
+    private final ArrayList<PressFx> fx = new ArrayList<PressFx>();
     private final Random rnd = new Random();
 
     private String[] altItems; private int altSel; private final RectF altRect = new RectF(); private float altCellW; private Ptr altPtr;
     private Key previewKey;
 
     private float toolbarH, plateH, keysTop;
+    // ban phim noi / chinh chieu cao
+    private boolean floating, adjustMode;
+    private float floatBarH;
+    private int heightPct = 100;
+    private final RectF[] adjBtn = {new RectF(), new RectF(), new RectF()};
+    private float adjStartY, adjStartKeys = 1; private int adjStartPct; private boolean adjDragging; private int adjPressed = -1;
+    private float dragLastX, dragLastY; private boolean barDragging; private long lastBarTap;
+    // man mo ban phim
+    public static final int INTRO_MS = 1050;
+    private long introStart = -1;
+    private float labelAlpha = 1f, stripeAlpha = 0f, spaceOffset = 0f;
     private long lastTouch;
     private Bitmap bg;
 
     private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG), pText = new Paint(Paint.ANTI_ALIAS_FLAG),
         pSmall = new Paint(Paint.ANTI_ALIAS_FLAG), pStroke = new Paint(Paint.ANTI_ALIAS_FLAG), pFx = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private Typeface font, fontBold;
+    private Typeface font, fontBold, fontTech;
+    private Fx fxr;
 
     // mau
     private int cBg, cKey, cFunc, cText, cHint, cAccent, cPress, cBubble;
@@ -114,12 +129,15 @@ public class KeyboardView extends View {
         setHapticFeedbackEnabled(false);
         try {
             if (Build.VERSION.SDK_INT >= 26) {
-                font = new Typeface.Builder(c.getAssets(), "Quicksand.ttf").setFontVariationSettings("'wght' 600").build();
-                fontBold = new Typeface.Builder(c.getAssets(), "Quicksand.ttf").setFontVariationSettings("'wght' 700").build();
-            } else { font = Typeface.createFromAsset(c.getAssets(), "Quicksand.ttf"); fontBold = font; }
+                font = new Typeface.Builder(c.getAssets(), "Comfortaa.ttf").setFontVariationSettings("'wght' 650").build();
+                fontBold = new Typeface.Builder(c.getAssets(), "Comfortaa.ttf").setFontVariationSettings("'wght' 700").build();
+                fontTech = new Typeface.Builder(c.getAssets(), "Orbitron.ttf").setFontVariationSettings("'wght' 800").build();
+            } else { font = Typeface.createFromAsset(c.getAssets(), "Comfortaa.ttf"); fontBold = font; fontTech = Typeface.createFromAsset(c.getAssets(), "Orbitron.ttf"); }
         } catch (Throwable t) { font = Typeface.DEFAULT; fontBold = Typeface.DEFAULT_BOLD; }
         if (font == null) font = Typeface.DEFAULT;
         if (fontBold == null) fontBold = Typeface.DEFAULT_BOLD;
+        if (fontTech == null) fontTech = Typeface.DEFAULT_BOLD;
+        fxr = new Fx(d);
         applyTheme();
     }
 
@@ -160,6 +178,23 @@ public class KeyboardView extends View {
     public void setUpdate(String label) { updateLabel = label; invalidate(); }
     public void setRecent(String[] r) { recent = r == null ? new String[0] : r; }
 
+    public void setFloating(boolean f) { if (floating != f) { floating = f; bg = null; requestLayout(); } }
+    public boolean isFloating() { return floating; }
+    public void setHeightPct(int p) { p = Math.max(70, Math.min(140, p)); if (heightPct != p) { heightPct = p; bg = null; requestLayout(); } }
+    public int getHeightPct() { return heightPct; }
+    public void setAdjustMode(boolean a) { adjustMode = a; invalidate(); }
+    public boolean isAdjustMode() { return adjustMode; }
+
+    /** Chay hieu ung mo ban phim (giong ban goc: nap nang luong -> mo cua -> phim sang) */
+    public void playIntro() {
+        if (!bs() || !prefs.intro) { introStart = -1; return; }
+        introStart = SystemClock.uptimeMillis();
+        fx.clear();
+        invalidate();
+    }
+    public void stopIntro() { if (introStart >= 0) { introStart = -1; labelAlpha = 1; stripeAlpha = 0; spaceOffset = 0; invalidate(); } }
+    private float ch() { return getHeight() - floatBarH; }
+
     // ================= bo cuc =================
     @Override protected void onMeasure(int wSpec, int hSpec) {
         int w = MeasureSpec.getSize(wSpec);
@@ -169,7 +204,9 @@ public class KeyboardView extends View {
         toolbarH = dp(land ? 38 : 46);
         plateH = bs() ? dp(land ? 10 : 16) : dp(2);
         int rows = prefs.numberRow ? 5 : 4;
-        setMeasuredDimension(w, (int) (toolbarH + plateH + dp(base) * rows + dp(8)));
+        floatBarH = floating ? dp(18) : 0;
+        base = base * heightPct / 100f;
+        setMeasuredDimension(w, (int) (floatBarH + toolbarH + plateH + dp(base) * rows + dp(8)));
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) { bg = null; rebuild(); }
@@ -205,8 +242,8 @@ public class KeyboardView extends View {
 
     void rebuild() {
         keys.clear();
-        int W = getWidth(), H = getHeight();
-        if (W == 0 || H == 0) return;
+        int W = getWidth(), H = (int) ch();
+        if (W == 0 || H <= 0) return;
         keysTop = toolbarH + plateH;
         float avail = H - keysTop - dp(6);
         int rows = prefs.numberRow ? 5 : 4;
@@ -458,7 +495,7 @@ public class KeyboardView extends View {
         p.setStyle(Paint.Style.STROKE); p.setColor(0xFF59616B); p.setStrokeWidth(dp(1.2f)); c.drawPath(plate, p); p.setStyle(Paint.Style.FILL);
         tp.setColor(0xFFC9D0D8); tp.setTextSize(dp(10.5f)); tp.setTypeface(fontBold); tp.setTextAlign(Paint.Align.CENTER);
         if (Build.VERSION.SDK_INT >= 21) tp.setLetterSpacing(0.18f);
-        c.drawText("BLACK SHARK", W / 2f, (py0 + py1) / 2 + dp(3.8f), tp);
+        tp.setTypeface(fontTech); c.drawText("BS · VIET", W / 2f, (py0 + py1) / 2 + dp(3.8f), tp);
         tp.setLetterSpacing(0); tp.setTextSize(dp(6)); tp.setColor(0xFF6E7781); tp.setTypeface(Typeface.DEFAULT); tp.setTextAlign(Paint.Align.LEFT);
         c.drawText("SYSTEM READY", W * 0.75f, (py0 + py1) / 2 + dp(2), tp);
         hazard(c, new RectF(W * 0.88f, (py0 + py1) / 2 - dp(3), W * 0.96f, (py0 + py1) / 2 + dp(3)));
@@ -495,23 +532,294 @@ public class KeyboardView extends View {
     @Override protected void onDraw(Canvas cv) {
         long now = SystemClock.uptimeMillis();
         boolean anim = false;
-        int W = getWidth(), H = getHeight();
+        int W = getWidth(), H = (int) ch();
+        if (floating) { // thanh keo + bo goc
+            pFill.setColor(0xF0101317);
+            cv.drawRoundRect(new RectF(0, 0, W, getHeight()), dp(14), dp(14), pFill);
+            pFill.setColor(barDragging ? cAccent : 0xFF6A727C);
+            cv.drawRoundRect(new RectF(W / 2f - dp(22), floatBarH / 2 - dp(2.5f), W / 2f + dp(22), floatBarH / 2 + dp(2.5f)), dp(3), dp(3), pFill);
+            cv.save();
+            cv.clipPath(roundPath(new RectF(0, floatBarH, W, getHeight()), dp(12)));
+            cv.translate(0, floatBarH);
+        }
+        // tien trinh man mo
+        long it = introStart >= 0 ? now - introStart : -1;
+        if (it >= INTRO_MS) { introStart = -1; it = -1; }
+        if (it >= 0) {
+            anim = true;
+            labelAlpha = it < 820 ? 0f : Math.min(1, (it - 820) / 130f);
+            stripeAlpha = it < 680 ? 1f : (it < 820 ? 1f : Math.max(0, 1 - (it - 820) / 130f));
+            spaceOffset = it < 820 ? dp(46) : dp(46) * (1 - Fx.ease((it - 820) / 130f));
+        } else { labelAlpha = 1; stripeAlpha = 0; spaceOffset = 0; }
         if (bs()) {
             if (bg == null || bg.getWidth() != W || bg.getHeight() != H) { try { bg = makeBg(W, H); } catch (Throwable t) { bg = null; } }
             if (bg != null) cv.drawBitmap(bg, 0, 0, null); else cv.drawColor(cBg);
         } else cv.drawColor(cBg);
         if (prefs.rgb) anim |= drawRgb(cv, W, now);
-        drawToolbar(cv, W);
+        if (it < 0 || it >= 680) drawToolbar(cv, W);
         for (Key kk : keys) {
             float t = kk.down ? 1f : Math.max(0f, 1f - (now - kk.upAt) / 220f);
             if (t > 0 && !kk.down) anim = true;
+            boolean sp = kk.code == K_SPACE && spaceOffset > 0;
+            if (sp) { cv.save(); cv.translate(0, spaceOffset); }
             if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
+            if (stripeAlpha > 0 && bs() && kk.emojiIndex < 0 && kk.tab < 0) drawStripes(cv, kk);
+            if (sp) cv.restore();
         }
         anim |= drawFx(cv, now);
         drawPreview(cv);
         drawAlts(cv);
+        if (it >= 0 && it < 840) drawIntroCover(cv, W, H, it);
+        if (adjustMode) drawAdjust(cv, W, H);
+        if (floating) cv.restore();
         if (now - langFlashAt < 1200) anim = true;
         if (anim) postInvalidateOnAnimation();
+    }
+
+    static Path roundPath(RectF r, float rad) { Path p = new Path(); p.addRoundRect(r, rad, rad, Path.Direction.CW); return p; }
+
+    /** vach vang den tren phim khi chua "cap dien" */
+    private void drawStripes(Canvas cv, Key kk) {
+        pStroke.setStrokeWidth(dp(1.6f));
+        pStroke.setPathEffect(new DashPathEffect(new float[]{dp(4), dp(3)}, 0));
+        pStroke.setColor(Fx.alpha(0xFFE8B923, stripeAlpha * 0.85f));
+        float y1 = kk.r.top + kk.r.height() * 0.62f, y2 = y1 + dp(3.5f);
+        cv.drawLine(kk.r.left + dp(5), y1, kk.r.right - dp(5), y1, pStroke);
+        pStroke.setColor(Fx.alpha(0xFF15181C, stripeAlpha));
+        cv.drawLine(kk.r.left + dp(5), y2, kk.r.right - dp(5), y2, pStroke);
+        pStroke.setPathEffect(null);
+    }
+
+    // ================= man mo ban phim =================
+    private void drawIntroCover(Canvas cv, int W, int H, long t) {
+        float kt = keysTop, cx = W / 2f, cy = kt + (H - kt) * 0.47f, R = Math.min(W * 0.2f, (H - kt) * 0.32f);
+        float open = t < 680 ? 0 : Fx.ease((t - 680) / 140f);
+        for (int side = 0; side < 2; side++) {
+            cv.save();
+            cv.translate((side == 0 ? -1 : 1) * open * W * 0.56f, 0);
+            cv.clipRect(side == 0 ? 0 : W / 2f, 0, side == 0 ? W / 2f : W, H);
+            // nen nap che
+            if (bg != null) cv.drawBitmap(bg, 0, 0, null);
+            pFill.setColor(0xB80C0E11); cv.drawRect(0, 0, W, H, pFill);
+            hazardLabel(cv, W / 2f, toolbarH + dp(4), "HOLD DOWN");
+            hazardLabel(cv, W / 2f, H - dp(12), "WARNING");
+            if (t < 160) { fan(cv, W * 0.12f, H * 0.8f, dp(24), t * 2.2f); fan(cv, W * 0.88f, H * 0.8f, dp(24), -t * 2.2f); }
+            float na = t < 120 ? 0 : Math.min(1, (t - 120) / 100f);
+            if (na > 0) {
+                int sc = cv.saveLayerAlpha(0, 0, W, H, (int) (255 * na));
+                float s = 0.96f + 0.04f * na;
+                cv.scale(s, s, cx, cy);
+                navyPanel(cv, new RectF(W * 0.07f, kt - dp(8), W * 0.93f, H - dp(16)));
+                cv.restoreToCount(sc);
+            }
+            coreDisc(cv, cx, cy, R, t);
+            if (t >= 560) {
+                float a = Math.min(1, (t - 560) / 80f);
+                for (int k = 0; k < 2; k++) {
+                    float dy = k == 0 ? -R * 0.28f : R * 0.18f;
+                    fxr.heatBar(cv, cx - R * 1.05f, cx - R * 1.9f, cy + dy, R * 0.22f, a);
+                    fxr.heatBar(cv, cx + R * 1.05f, cx + R * 1.9f, cy + dy, R * 0.22f, a);
+                }
+            }
+            cv.restore();
+        }
+        // khung ngoac xanh luc mo cua
+        if (t >= 680 && t < 840) {
+            float a = 1 - (t - 680) / 160f, s = R * (1.25f + 0.25f * (t - 680) / 160f);
+            Path b = new Path();
+            for (int i = 0; i < 4; i++) {
+                float sx = (i % 2 == 0) ? -1 : 1, sy = (i < 2) ? -1 : 1;
+                b.moveTo(cx + sx * s, cy + sy * s * 0.35f); b.lineTo(cx + sx * s, cy + sy * s * 0.75f); b.lineTo(cx + sx * s * 0.6f, cy + sy * s * 1.0f);
+            }
+            fxr.glowStroke(cv, b, Fx.GREEN_RING, 3.5f * d, a, 8 * d, 0xFFD8FFE8);
+        }
+        // hoi nuoc phut ra hai ben
+        if (t >= 120 && t < 620) {
+            float f = (t - 120) / 500f;
+            for (int side = 0; side < 2; side++) for (int i = 0; i < 5; i++) {
+                Random r = new Random(side * 10 + i);
+                float prog = Math.min(1, f * 1.6f - i * 0.08f);
+                if (prog <= 0) continue;
+                float x = (side == 0 ? 0 : W) + (side == 0 ? 1 : -1) * (W * 0.05f + W * 0.12f * prog);
+                float y = cy + (r.nextFloat() * 28 - 14) * d - prog * 8 * d;
+                float rad = (8 + 22 * prog) * d * (0.7f + 0.5f * r.nextFloat());
+                float a = 0.55f * (1 - prog) * (f < 0.85f ? 1 : (1 - f) / 0.15f);
+                fxr.steamPuff(cv, x, y, rad, a);
+            }
+        }
+    }
+
+    private void hazardLabel(Canvas c, float cx, float cy, String text) {
+        float w = dp(96), h = dp(11);
+        RectF r = new RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
+        hazard(c, new RectF(r.left, r.top, r.left + dp(24), r.bottom));
+        hazard(c, new RectF(r.right - dp(24), r.top, r.right, r.bottom));
+        pFill.setColor(0xFF15181C); c.drawRect(r.left + dp(24), r.top, r.right - dp(24), r.bottom, pFill);
+        pStroke.setStrokeWidth(dp(1)); pStroke.setColor(0xFF8E969F); c.drawRect(r, pStroke);
+        pSmall.setTypeface(fontTech); pSmall.setTextSize(dp(6.5f)); pSmall.setColor(0xFFE6EAEE);
+        c.drawText(text, cx, cy + dp(2.3f), pSmall);
+    }
+
+    private void fan(Canvas c, float cx, float cy, float r, float ang) {
+        pFill.setColor(0xFF0D0F12); c.drawCircle(cx, cy, r, pFill);
+        pStroke.setStrokeWidth(dp(2)); pStroke.setColor(0xFF5A626C); c.drawCircle(cx, cy, r, pStroke);
+        pFill.setColor(0xFF2E343C);
+        for (int i = 0; i < 6; i++) {
+            c.save(); c.rotate(ang + i * 60, cx, cy);
+            Path p = new Path(); p.moveTo(cx, cy); p.quadTo(cx + r * 0.6f, cy - r * 0.5f, cx + r * 0.85f, cy - r * 0.1f); p.quadTo(cx + r * 0.4f, cy + r * 0.05f, cx, cy);
+            c.drawPath(p, pFill); c.restore();
+        }
+        pFill.setColor(0xFF5A626C); c.drawCircle(cx, cy, r * 0.18f, pFill);
+    }
+
+    private Path octa(float cx, float cy, float r) {
+        Path p = new Path();
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI / 8 + i * Math.PI / 4;
+            float x = cx + (float) Math.cos(a) * r, y = cy + (float) Math.sin(a) * r;
+            if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+        }
+        p.close(); return p;
+    }
+
+    private void navyPanel(Canvas c, RectF r) {
+        Path pth = chamfer(r, r.height() * 0.08f);
+        pFill.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xFF323C52, 0xFF253045, Shader.TileMode.CLAMP));
+        c.drawPath(pth, pFill); pFill.setShader(null);
+        c.save(); c.clipPath(pth);
+        Random rnd = new Random(5);
+        for (int i = 0; i < 16; i++) {
+            float x = r.left + rnd.nextFloat() * r.width(), y = r.top + rnd.nextFloat() * r.height();
+            pFill.setColor(i % 2 == 1 ? 0xFF2A3346 : 0xFF384360);
+            c.drawOval(new RectF(x - dp(30), y - dp(12), x + dp(36), y + dp(14)), pFill);
+        }
+        c.restore();
+        pStroke.setStrokeWidth(dp(3));
+        pStroke.setShader(new LinearGradient(0, r.top, 0, r.bottom, 0xFF8E969F, 0xFF3F464F, Shader.TileMode.CLAMP));
+        c.drawPath(pth, pStroke); pStroke.setShader(null);
+        float w = r.width(), h = r.height();
+        pFill.setColor(0xFFE8B923);
+        c.drawRect(r.left + w * 0.08f, r.top + h * 0.1f, r.left + w * 0.18f, r.top + h * 0.1f + dp(2), pFill);
+        c.drawRect(r.right - w * 0.18f, r.top + h * 0.1f, r.right - w * 0.08f, r.top + h * 0.1f + dp(2), pFill);
+        Paint tp = pSmall; tp.setTypeface(fontTech); tp.setTextAlign(Paint.Align.LEFT);
+        tp.setTextSize(dp(13)); tp.setColor(0xFF9AA3AD); c.drawText("CORE-V", r.left + w * 0.07f, r.top + h * 0.27f, tp);
+        RectF tag = new RectF(r.left + w * 0.07f, r.top + h * 0.31f, r.left + w * 0.27f, r.top + h * 0.39f);
+        pFill.setColor(0xFFC8102E); c.drawRect(tag, pFill);
+        pStroke.setStrokeWidth(dp(1)); pStroke.setColor(0xFFFFFFFF); c.drawRect(tag, pStroke);
+        tp.setTextAlign(Paint.Align.CENTER); tp.setTextSize(dp(7.5f)); tp.setColor(0xFFFFFFFF);
+        c.drawText("SYSTEM BOOT", tag.centerX(), tag.bottom - tag.height() * 0.28f, tp);
+        tp.setTextAlign(Paint.Align.RIGHT); tp.setTextSize(dp(28)); tp.setColor(0xFFC9D0D8);
+        c.drawText("03", r.right - w * 0.07f, r.bottom - h * 0.22f, tp);
+        tp.setTextSize(dp(7)); tp.setColor(0xFF9AA3AD);
+        c.drawText("POWER CORE", r.right - w * 0.07f, r.bottom - h * 0.13f, tp);
+        tp.setTextAlign(Paint.Align.CENTER);
+        for (int i = 0; i < 2; i++) {
+            float xx = i == 0 ? r.left + w * 0.2f : r.right - w * 0.2f, cy = r.centerY();
+            pFill.setColor(0xFF1A1F29); c.drawCircle(xx, cy, dp(9), pFill);
+            pStroke.setStrokeWidth(dp(2)); pStroke.setColor(0xFF7A828C); c.drawCircle(xx, cy, dp(9), pStroke);
+            pFill.setColor(0xFF4A525C); c.drawCircle(xx, cy, dp(4), pFill);
+        }
+        pFill.setColor(0xFF0E1014);
+        for (int k = 0; k < 4; k++) c.drawRect(r.left + w * 0.1f + k * dp(5), r.bottom - h * 0.25f, r.left + w * 0.1f + k * dp(5) + dp(2.5f), r.bottom - h * 0.18f, pFill);
+    }
+
+    private void coreDisc(Canvas c, float cx, float cy, float R, long t) {
+        pFill.setShader(new RadialGradient(cx, cy, R * 1.25f, new int[]{0xFF2A2F37, 0xFF2A2F37, 0xFF15181D}, new float[]{0, 0.75f, 1}, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, R * 1.25f, pFill); pFill.setShader(null);
+        pStroke.setStrokeWidth(R * 0.12f);
+        pStroke.setShader(new LinearGradient(cx, cy - R * 1.2f, cx, cy + R * 1.2f, new int[]{0xFFC9D0D8, 0xFF5A626C, 0xFF8E969F}, null, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, R * 1.13f, pStroke); pStroke.setShader(null);
+        for (int i = 0; i < 4; i++) {
+            double a = Math.PI / 4 + i * Math.PI / 2;
+            float x = cx + (float) Math.cos(a) * R * 1.2f, y = cy + (float) Math.sin(a) * R * 1.2f;
+            Path o = octa(x, y, R * 0.17f);
+            pFill.setColor(0xFF2B3037); c.drawPath(o, pFill);
+            pStroke.setStrokeWidth(dp(1.5f)); pStroke.setColor(0xFF6A727C); c.drawPath(o, pStroke);
+        }
+        pFill.setColor(0xFF0E1014); c.drawCircle(cx, cy, R * 0.98f, pFill);
+        pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(0xFF2A3038);
+        for (int i = 0; i < 72; i++) {
+            double a = i * Math.PI / 36;
+            c.drawLine(cx + (float) Math.cos(a) * R * 0.9f, cy + (float) Math.sin(a) * R * 0.9f, cx + (float) Math.cos(a) * R * 0.97f, cy + (float) Math.sin(a) * R * 0.97f, pStroke);
+        }
+        if (t < 120) { // bieu tuong loi chua sang
+            pFill.setColor(0xFF1C2026); c.drawPath(octa(cx, cy, R * 0.55f), pFill);
+            float u = R * 0.28f;
+            Path b = new Path();
+            b.moveTo(cx + u * 0.2f, cy - u * 1.1f); b.lineTo(cx - u * 0.55f, cy + u * 0.1f); b.lineTo(cx - u * 0.02f, cy + u * 0.1f);
+            b.lineTo(cx - u * 0.25f, cy + u * 1.1f); b.lineTo(cx + u * 0.6f, cy - u * 0.15f); b.lineTo(cx + u * 0.05f, cy - u * 0.15f); b.close();
+            pFill.setShader(new LinearGradient(cx, cy - u, cx, cy + u, 0xFF8E969F, 0xFF3A4048, Shader.TileMode.CLAMP));
+            c.drawPath(b, pFill); pFill.setShader(null);
+            return;
+        }
+        int col; float a;
+        if (t < 420) { col = Fx.AMBER; a = Math.min(1, (t - 120) / 100f); }
+        else { col = Fx.lerp(Fx.AMBER, Fx.GREEN_RING, (t - 420) / 140f); a = 1; }
+        float amp = t < 380 ? 0 : Math.min(2.6f, (t - 380) / 60f) * d;
+        float ringR = R * 0.66f;
+        fxr.energyRing(c, cx, cy, ringR, col, a, amp, t);
+        pStroke.setStrokeWidth(dp(2.4f)); pStroke.setStrokeCap(Paint.Cap.ROUND); pStroke.setColor(Fx.alpha(Fx.GREEN_RING, 0.9f * a));
+        for (int i = 0; i < 4; i++) {
+            double an = Math.PI / 4 + i * Math.PI / 2;
+            c.drawLine(cx + (float) Math.cos(an) * ringR * 0.35f, cy + (float) Math.sin(an) * ringR * 0.35f, cx + (float) Math.cos(an) * ringR * 0.5f, cy + (float) Math.sin(an) * ringR * 0.5f, pStroke);
+        }
+        pStroke.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    // ================= che do chinh kich thuoc / noi =================
+    private void drawAdjust(Canvas cv, int W, int H) {
+        pFill.setColor(0xD00A0C0F); cv.drawRect(0, 0, W, H, pFill);
+        float cx = W / 2f, cy = H * 0.36f;
+        pStroke.setColor(cAccent); pStroke.setStrokeWidth(dp(3)); pStroke.setStrokeCap(Paint.Cap.ROUND); glow(pStroke, true);
+        cv.drawLine(cx, cy - dp(30), cx, cy + dp(30), pStroke);
+        cv.drawLine(cx - dp(12), cy - dp(18), cx, cy - dp(30), pStroke); cv.drawLine(cx + dp(12), cy - dp(18), cx, cy - dp(30), pStroke);
+        cv.drawLine(cx - dp(12), cy + dp(18), cx, cy + dp(30), pStroke); cv.drawLine(cx + dp(12), cy + dp(18), cx, cy + dp(30), pStroke);
+        pStroke.clearShadowLayer(); pStroke.setStrokeCap(Paint.Cap.BUTT);
+        pText.setTypeface(font); pText.setTextSize(dp(14)); pText.setColor(0xFFE6EAEE);
+        cv.drawText("Kéo lên / xuống để đổi chiều cao · " + heightPct + "%", cx, cy + dp(56), pText);
+        if (floating) { pText.setTextSize(dp(12)); pText.setColor(cHint); cv.drawText("Giữ thanh trên cùng để di chuyển bàn phím nổi", cx, cy + dp(76), pText); }
+        String[] labels = {floating ? "Neo bàn phím" : "Bàn phím nổi", "Mặc định", "Xong"};
+        float bw = (W - dp(40)) / 3f, by = H - dp(54);
+        for (int i = 0; i < 3; i++) {
+            RectF r = adjBtn[i];
+            r.set(dp(10) + i * (bw + dp(10)), by, dp(10) + i * (bw + dp(10)) + bw, by + dp(42));
+            pFill.setColor(i == 2 ? cAccent : (adjPressed == i ? 0xFF3A414C : 0xFF262B33));
+            cv.drawRoundRect(r, dp(10), dp(10), pFill);
+            pText.setTypeface(fontBold); pText.setTextSize(dp(14)); pText.setColor(i == 2 ? 0xFF0B0D10 : 0xFFE6EAEE);
+            cv.drawText(labels[i], r.centerX(), r.centerY() + dp(5), pText);
+        }
+    }
+
+    private boolean adjustTouch(MotionEvent e) {
+        float x = e.getX(), y = e.getY() - floatBarH;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                adjPressed = -1;
+                for (int i = 0; i < 3; i++) if (adjBtn[i].contains(x, y)) adjPressed = i;
+                adjStartY = e.getRawY(); adjStartPct = heightPct; adjDragging = false; adjStartKeys = ch() - keysTop;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (adjPressed < 0) {
+                    float dy = e.getRawY() - adjStartY;
+                    if (Math.abs(dy) > dp(6)) adjDragging = true;
+                    if (adjDragging) {
+                        int pct = Math.round(adjStartPct * (adjStartKeys - dy) / adjStartKeys);
+                        pct = Math.max(70, Math.min(140, pct));
+                        if (pct != heightPct && listener != null) listener.onLayoutChange(L_HEIGHT, pct, 0);
+                    }
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+                if (adjPressed >= 0 && adjBtn[adjPressed].contains(x, y) && listener != null) {
+                    if (adjPressed == 0) listener.onLayoutChange(L_FLOAT, 0, 0);
+                    else if (adjPressed == 1) listener.onLayoutChange(L_RESET, 0, 0);
+                    else { adjustMode = false; listener.onLayoutChange(L_DONE, 0, 0); }
+                }
+                adjPressed = -1; adjDragging = false;
+                break;
+        }
+        invalidate();
+        return true;
     }
 
     private boolean drawRgb(Canvas cv, int W, long now) {
@@ -521,7 +829,7 @@ public class KeyboardView extends View {
         for (int i = 0; i < 7; i++) cols[i] = Color.HSVToColor(new float[]{((phase + i / 6f) % 1f) * 360f, 0.85f, 1f});
         pFill.setShader(new LinearGradient(0, 0, W, 0, cols, null, Shader.TileMode.CLAMP));
         pFill.setAlpha(live ? 255 : 0);
-        if (live) cv.drawRect(0, getHeight() - dp(2.5f), W, getHeight(), pFill);
+        if (live) cv.drawRect(0, ch() - dp(2.5f), W, ch(), pFill);
         pFill.setShader(null); pFill.setAlpha(255);
         return live;
     }
@@ -549,7 +857,15 @@ public class KeyboardView extends View {
         pFill.setShader(kk.fill);
         cv.drawPath(kk.inner, pFill);
         pFill.setShader(null);
-        if (t > 0) { pFill.setColor(cAccent); pFill.setAlpha((int) (50 * t)); cv.drawPath(kk.inner, pFill); pFill.setAlpha(255); }
+        if (t > 0) {
+            boolean letterKey = !kk.func && kk.code > 0;
+            if (letterKey) { // mat phim chuyen xanh + vien sang ben trong (nhu video)
+                pFill.setColor(0xFF0E5A3A); pFill.setAlpha((int) (215 * t)); cv.drawPath(kk.inner, pFill); pFill.setAlpha(255);
+                if (kk.glowIn == null) { float ins = dp(5.2f); kk.glowIn = chamfer(new RectF(kk.r.left + ins, kk.r.top + ins, kk.r.right - ins, kk.r.bottom - ins), Math.min(kk.r.width(), kk.r.height()) * 0.1f); }
+                pStroke.setStrokeWidth(dp(1.6f)); pStroke.setColor(cAccent); pStroke.setAlpha((int) (255 * t));
+                pStroke.setShadowLayer(dp(3), 0, 0, cAccent); cv.drawPath(kk.glowIn, pStroke); pStroke.clearShadowLayer(); pStroke.setAlpha(255);
+            } else { pFill.setColor(cAccent); pFill.setAlpha((int) (60 * t)); cv.drawPath(kk.inner, pFill); pFill.setAlpha(255); }
+        }
         // vach sang phia tren ben trong
         pStroke.setStrokeWidth(dp(1)); pStroke.setColor(0x33FFFFFF);
         cv.drawLine(kk.r.left + dp(8), kk.r.top + dp(3.5f), kk.r.right - dp(8), kk.r.top + dp(3.5f), pStroke);
@@ -651,7 +967,7 @@ public class KeyboardView extends View {
                     cv.drawLine(cx - gap, cy, cx - gap + ch, cy - ch, pStroke); cv.drawLine(cx - gap, cy, cx - gap + ch, cy + ch, pStroke);
                     cv.drawLine(cx + gap, cy, cx + gap - ch, cy - ch, pStroke); cv.drawLine(cx + gap, cy, cx + gap - ch, cy + ch, pStroke);
                     pStroke.clearShadowLayer(); pStroke.setStrokeCap(Paint.Cap.BUTT);
-                    centerText(cv, "SPACE", cx, cy + dp(1), dp(11), fontBold, ink, true);
+                    centerText(cv, "SPACE", cx, cy + dp(1), dp(10), fontTech, ink, true);
                     pSmall.setTypeface(font); pSmall.setTextSize(dp(7.5f)); pSmall.setColor(flash ? ink : cHint);
                     cv.drawText(langLabel, cx, kk.r.top + dp(10), pSmall);
                 } else {
@@ -685,7 +1001,9 @@ public class KeyboardView extends View {
         String l = kk.label;
         if ((mode == M_LETTERS) && kk.code > 0 && Character.isLetter((char) kk.code) && shift > 0) l = l.toUpperCase();
         float ts = kk.func && l.length() > 1 ? dp(14) : (mode == M_NUM && !kk.func ? dp(26) : dp(23));
-        centerText(cv, l, cx, cy, ts, kk.func ? fontBold : font, ink, true);
+        int lc = (bs() && kk.down && !kk.func) ? 0xFFFFD23C : ink;
+        if (labelAlpha < 1f) lc = Fx.alpha(lc, labelAlpha);
+        centerText(cv, l, cx, cy, ts, kk.func && l.length() > 1 ? fontTech : (kk.func ? fontBold : font), lc, labelAlpha > 0.6f);
         if (kk.hint != null) {
             pSmall.setTypeface(font); pSmall.setTextSize(dp(9)); pSmall.setColor(cHint);
             cv.drawText(kk.hint, kk.r.right - dp(8), kk.r.top + dp(12), pSmall);
@@ -763,7 +1081,7 @@ public class KeyboardView extends View {
             return;
         }
         // cac bieu tuong cong cu
-        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_CLIP, A_EMOJI, A_LEFT, A_RIGHT, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_LEFT, A_RIGHT, A_SETTINGS};
+        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_CLIP, A_EMOJI, A_ADJUST, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_LEFT, A_RIGHT, A_ADJUST, A_SETTINGS};
         float avail = x1 - x0;
         if (clipPreview != null && updateLabel == null) {
             Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview;
@@ -773,7 +1091,7 @@ public class KeyboardView extends View {
             pText.setTextSize(dp(12)); pText.setTypeface(font); pText.setColor(bs() ? 0xFFB6F5CF : cText);
             cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
             x0 = c.r.right + dp(4); avail = x1 - x0;
-            acts = new int[]{A_EMOJI, A_LEFT, A_RIGHT, A_SETTINGS};
+            acts = new int[]{A_EMOJI, A_ADJUST, A_SETTINGS};
         }
         float iw = avail / acts.length;
         for (int i = 0; i < acts.length; i++) {
@@ -812,6 +1130,11 @@ public class KeyboardView extends View {
                     cv.drawLine(cx + (float) Math.cos(a) * 2.2f * u, cy + (float) Math.sin(a) * 2.2f * u, cx + (float) Math.cos(a) * 3.1f * u, cy + (float) Math.sin(a) * 3.1f * u, pStroke);
                 }
                 break;
+            case A_ADJUST:
+                cv.drawLine(cx, cy - 3f * u, cx, cy + 3f * u, pStroke);
+                cv.drawLine(cx - 1.4f * u, cy - 1.6f * u, cx, cy - 3f * u, pStroke); cv.drawLine(cx + 1.4f * u, cy - 1.6f * u, cx, cy - 3f * u, pStroke);
+                cv.drawLine(cx - 1.4f * u, cy + 1.6f * u, cx, cy + 3f * u, pStroke); cv.drawLine(cx + 1.4f * u, cy + 1.6f * u, cx, cy + 3f * u, pStroke);
+                break;
             case A_UPDATE: {
                 pStroke.clearShadowLayer();
                 pFill.setColor(AMBER); cv.drawRoundRect(new RectF(cx - s * 0.75f, cy - s * 0.38f, cx + s * 0.75f, cy + s * 0.38f), dp(6), dp(6), pFill);
@@ -832,57 +1155,23 @@ public class KeyboardView extends View {
     // ---------- hieu ung nhan ----------
     private void addFx(Key kk, float x, float y) {
         if (prefs.effect == 3 || !prefs.glow) return;
-        Fx e = new Fx(); e.t0 = SystemClock.uptimeMillis(); e.seed = rnd.nextLong();
-        boolean letter = !kk.func && kk.emojiIndex < 0 && kk.code > 0 && kk.code != K_SPACE;
-        e.type = prefs.effect == 1 ? 1 : prefs.effect == 2 ? 0 : (letter ? 0 : 1);
-        e.x = e.type == 1 ? kk.r.centerX() : x; e.y = e.type == 1 ? kk.r.centerY() : y;
-        e.size = Math.max(kk.r.height(), Math.min(kk.r.width(), kk.r.height() * 1.6f));
-        if (fx.size() > 12) fx.remove(0);
+        PressFx e = new PressFx(); e.t0 = SystemClock.uptimeMillis(); e.seed = rnd.nextLong();
+        boolean letter = !kk.func && kk.emojiIndex < 0 && kk.code > 0 && Character.isLetter((char) kk.code);
+        e.letter = prefs.effect == 1 ? false : prefs.effect == 2 ? true : letter;
+        e.x = kk.r.centerX(); e.y = kk.r.centerY();
+        e.kh = Math.min(kk.r.height(), dp(64));
+        if (kk.code == K_SPACE) e.kh = kk.r.height() * 1.05f;
+        if (fx.size() > 6) fx.remove(0);
         fx.add(e);
     }
 
     private boolean drawFx(Canvas cv, long now) {
         boolean any = false;
         for (int i = fx.size() - 1; i >= 0; i--) {
-            Fx e = fx.get(i);
-            float dur = e.type == 0 ? 420f : 380f;
-            float p = (now - e.t0) / dur;
-            if (p >= 1) { fx.remove(i); continue; }
-            any = true;
-            float ease = 1 - (1 - p) * (1 - p);
-            int col = bs() ? (e.type == 0 ? GREEN : CYAN) : cAccent;
-            if (e.type == 1) { // vong sang
-                float r = e.size * (0.42f + 0.38f * ease);
-                pFx.setStyle(Paint.Style.STROKE);
-                pFx.setColor(col); pFx.setAlpha((int) (70 * (1 - p))); pFx.setStrokeWidth(dp(10));
-                cv.drawCircle(e.x, e.y, r, pFx);
-                pFx.setAlpha((int) (255 * (1 - p))); pFx.setStrokeWidth(dp(3));
-                cv.drawCircle(e.x, e.y, r, pFx);
-                pFx.setColor(Color.WHITE); pFx.setAlpha((int) (160 * (1 - p))); pFx.setStrokeWidth(dp(1));
-                cv.drawCircle(e.x, e.y, r * 0.86f, pFx);
-            } else { // tia dien
-                pFx.setStyle(Paint.Style.FILL);
-                pFx.setShader(new RadialGradient(e.x, e.y, e.size * 0.7f, new int[]{(col & 0x00FFFFFF) | ((int) (150 * (1 - p)) << 24), 0x00000000}, null, Shader.TileMode.CLAMP));
-                cv.drawCircle(e.x, e.y, e.size * 0.7f, pFx); pFx.setShader(null);
-                Random r = new Random(e.seed);
-                pFx.setStyle(Paint.Style.STROKE);
-                for (int b = 0; b < 11; b++) {
-                    double a = r.nextDouble() * Math.PI * 2;
-                    float len = e.size * (0.35f + 0.55f * r.nextFloat()) * (0.35f + 0.65f * ease);
-                    int c2 = r.nextBoolean() ? 0xFFB8FF4A : col;
-                    pFx.setColor(c2); pFx.setAlpha((int) (255 * (1 - p))); pFx.setStrokeWidth(dp(1.3f + r.nextFloat()));
-                    float px = e.x, py = e.y;
-                    for (int sgm = 1; sgm <= 4; sgm++) {
-                        float dd = len * sgm / 4f, j = (r.nextFloat() - 0.5f) * e.size * 0.18f;
-                        float nx = e.x + (float) Math.cos(a) * dd - (float) Math.sin(a) * j;
-                        float ny = e.y + (float) Math.sin(a) * dd + (float) Math.cos(a) * j;
-                        cv.drawLine(px, py, nx, ny, pFx); px = nx; py = ny;
-                    }
-                    pFx.setStyle(Paint.Style.FILL); cv.drawCircle(px, py, dp(1.4f), pFx); pFx.setStyle(Paint.Style.STROKE);
-                }
-            }
+            PressFx e = fx.get(i);
+            boolean live = fxr.press(cv, e.x, e.y, e.kh, now - e.t0, e.letter, e.seed);
+            if (!live) fx.remove(i); else any = true;
         }
-        pFx.setAlpha(255);
         return any;
     }
 
@@ -950,6 +1239,21 @@ public class KeyboardView extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         int act = e.getActionMasked();
+        if (introStart >= 0) { if (act == MotionEvent.ACTION_DOWN) stopIntro(); return true; }
+        if (floating && (barDragging || (act == MotionEvent.ACTION_DOWN && e.getY() < floatBarH))) {
+            if (act == MotionEvent.ACTION_DOWN) {
+                long now = SystemClock.uptimeMillis();
+                if (now - lastBarTap < 300 && listener != null) { lastBarTap = 0; listener.onLayoutChange(L_FLOAT, 0, 0); return true; }
+                lastBarTap = now; barDragging = true; dragLastX = e.getRawX(); dragLastY = e.getRawY(); invalidate();
+            } else if (act == MotionEvent.ACTION_MOVE) {
+                float dx = e.getRawX() - dragLastX, dy = e.getRawY() - dragLastY;
+                dragLastX = e.getRawX(); dragLastY = e.getRawY();
+                if (listener != null) listener.onLayoutChange(L_DRAG, dx, dy);
+            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { barDragging = false; invalidate(); }
+            return true;
+        }
+        if (adjustMode) return adjustTouch(e);
+        if (floatBarH > 0) e.offsetLocation(0, -floatBarH);
         int idx = e.getActionIndex();
         lastTouch = SystemClock.uptimeMillis();
         switch (act) {

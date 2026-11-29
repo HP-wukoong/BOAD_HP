@@ -30,6 +30,11 @@ public final class Prefs {
     public boolean learn = true;           // hoc tu cua toi
     public int effect = 0;                 // 0 tia dien + vong sang, 1 vong sang, 2 tia dien, 3 tat
     public boolean autoUpdate = true;
+    public boolean intro = true;           // hieu ung mo ban phim
+    public int heightPct = 100;            // chieu cao ban phim (70-140%)
+    public boolean floating = false;       // ban phim noi
+    public int floatX = -1, floatY = -1;   // vi tri ban phim noi (px)
+    public int floatWidthPct = 88;
 
     public static SharedPreferences sp(Context c) { return c.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
 
@@ -60,6 +65,11 @@ public final class Prefs {
         r.learn = p.getBoolean("learn", true);
         r.effect = p.getInt("effect", 0);
         r.autoUpdate = p.getBoolean("autoupdate", true);
+        r.intro = p.getBoolean("intro", true);
+        r.heightPct = p.getInt("hpct", 100);
+        r.floating = p.getBoolean("floating", false);
+        r.floatX = p.getInt("fx", -1); r.floatY = p.getInt("fy", -1);
+        r.floatWidthPct = p.getInt("fw", 88);
         return r;
     }
 

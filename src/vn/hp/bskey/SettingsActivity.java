@@ -132,6 +132,12 @@ public class SettingsActivity extends Activity {
         LinearLayout k = card("Bàn phím");
         k.addView(check("Hàng số riêng", "numrow", false));
         k.addView(choice("Chiều cao", "height", new String[]{"Thấp", "Vừa", "Cao"}, 1));
+        k.addView(check("Bàn phím nổi (kéo thanh trên cùng để di chuyển)", "floating", false));
+        k.addView(button("Đặt lại chiều cao & vị trí", new View.OnClickListener() { public void onClick(View v) {
+            sp.edit().putInt("hpct", 100).putInt("fx", -1).putInt("fy", -1).apply();
+            android.widget.Toast.makeText(SettingsActivity.this, "Đã đặt lại", android.widget.Toast.LENGTH_SHORT).show();
+        }}));
+        k.addView(tv("Chỉnh nhanh trên bàn phím: chạm biểu tượng ↕ ở thanh công cụ → kéo lên/xuống để đổi chiều cao, chọn Bàn phím nổi / Neo.", 12, SUB, false));
         k.addView(check("Tự viết hoa đầu câu", "autocap", true));
         k.addView(check("Nhấn đúp dấu cách → dấu chấm", "dsp", true));
         k.addView(check("Bong bóng phóng to khi nhấn", "preview", false));
@@ -141,6 +147,7 @@ public class SettingsActivity extends Activity {
         e.addView(choice("Hiệu ứng khi nhấn", "effect", new String[]{"Tia điện + vòng sáng", "Vòng sáng", "Tia điện", "Tắt"}, 0));
         e.addView(choice("Màu nhấn", "accent", Prefs.ACCENT_NAMES, 0));
         e.addView(check("Bật hiệu ứng nhấn phím", "glow", true));
+        e.addView(check("Hiệu ứng mở bàn phím (nạp năng lượng → mở cửa)", "intro", true));
         e.addView(check("Dải đèn RGB khi gõ", "rgb", false));
         e.addView(check("Âm thanh phím", "sound", true));
         e.addView(check("Rung phím", "vib", true));

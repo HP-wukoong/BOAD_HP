@@ -1,0 +1,30 @@
+name: Tạo GitHub Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['update.json', 'releases/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tạo release cho mọi APK chưa có release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          for APK in $(ls releases/BanPhim_BS_Viet_v*.apk | sort -V); do
+            V=$(basename "$APK" .apk | sed 's/BanPhim_BS_Viet_v//')
+            if gh release view "v$V" >/dev/null 2>&1; then echo "v$V đã có release"; continue; fi
+            awk -v v="## v$V" 'index($0,v)==1{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md || true
+            [ -s notes.md ] || echo "Bàn phím BS Việt v$V" > notes.md
+            LATEST=$(jq -r .versionName update.json)
+            FLAG="--latest=false"; [ "$V" = "$LATEST" ] && FLAG="--latest"
+            gh release create "v$V" "$APK" --title "Bàn phím BS Việt v$V" --notes-file notes.md $FLAG
+          done

@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## v1.2.0 (code 3) – 2026-11-29
+- Hiệu ứng **mở bàn phím** (~1 giây): nắp máy tối → lõi năng lượng sáng vàng, hơi nước phụt hai bên → chuyển xanh, vòng điện → nhiệt đỏ hai bên → cửa tách đôi mở → phím hiện vạch vàng, phím SPACE trượt lên → chữ sáng xanh. Chạm để bỏ qua.
+- Hiệu ứng nhấn làm lại theo từng khung hình video: mặt phím chuyển xanh + chữ vàng, hai cung xanh dương → vòng cyan → vòng điện, tia sét vàng chanh trong vòng, bức xạ ngang/dọc, hạt bụi tan (phím chữ); phím số/chức năng chỉ vòng sáng.
+- Phông chữ phím **Comfortaa** (giống mẫu), chữ kỹ thuật **Orbitron** (SPACE, nhãn).
+- **Bàn phím nổi**: kéo thanh trên cùng để di chuyển, chạm đúp để neo lại.
+- **Kéo chỉnh chiều cao** 70–140%: biểu tượng ↕ trên thanh công cụ.
+- Tự tạo GitHub Release mỗi khi có APK mới (GitHub Actions).
+
 ## v1.1.0 (code 2) – 2026-11-29
 - Giao diện **Black Shark**: nền cơ khí (bánh răng, vòng tròn trung tâm, khung kim loại, vạch cảnh báo, bảng tên BLACK SHARK), phím vát góc viền kim loại, chữ xanh phát sáng, phím cách `‹ SPACE ›`, thanh công cụ có nút bát giác.
 - Hiệu ứng nhấn: tia điện xanh (phím chữ) + vòng sáng (phím chức năng/số), chọn được trong cài đặt.

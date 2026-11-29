@@ -1,7 +1,7 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.1.0.apk",
-  "sha256": "503e3c928e049039e48a12efcce41f4b02a9135f6ff27cd651f02be8f59bae02",
-  "notes": "Giao diện Black Shark, gợi ý + tự sửa + học từ kiểu Gboard, tự cập nhật."
+  "versionCode": 3,
+  "versionName": "1.2.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.2.0.apk",
+  "sha256": "f6840d9095df2decc8677d12012473abf238e01ce5c28cd3b658622aa56c8720",
+  "notes": "Hiệu ứng mở bàn phím, hiệu ứng nhấn làm lại theo video, phông Comfortaa, bàn phím nổi, kéo chỉnh chiều cao."
 }

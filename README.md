@@ -3,7 +3,7 @@
 Bàn phím Android **tiếng Việt + tiếng Anh** theo phong cách **Black Shark**, viết bằng Java thuần (không có thư viện native) nên chạy được trên máy chỉ hỗ trợ 64-bit như **vivo X200 Pro mini / OriginOS**.
 
 ## Tải về
-- Bản mới nhất: [`releases/`](releases/) (file `BanPhim_BS_Viet_vX.Y.Z.apk`)
+- Bản mới nhất: trang [Releases](https://github.com/HP-wukoong/BOAD_HP/releases/latest) hoặc thư mục [`releases/`](releases/)
 - Thông tin phiên bản cho bộ tự cập nhật: [`update.json`](update.json)
 
 ## Tính năng
@@ -13,7 +13,9 @@ Bàn phím Android **tiếng Việt + tiếng Anh** theo phong cách **Black Sha
 | Gợi ý kiểu Gboard | 3 ô gợi ý, ô giữa là từ sẽ chèn; gợi ý từ tiếp theo (việt → nam) |
 | Tự sửa | Sửa gõ nhầm khi nhấn cách, tự thêm dấu (khong → không), xoá ngay để hoàn tác |
 | Học từ | Ghi nhớ từ và cụm từ bạn hay gõ (chỉ lưu trên máy) |
-| Giao diện | Black Shark (nguyên bản), Tối đơn giản, Sáng; hiệu ứng tia điện / vòng sáng |
+| Giao diện | Phong cách Black Shark, Tối đơn giản, Sáng; phông Comfortaa + Orbitron |
+| Hiệu ứng | Mở bàn phím (lõi năng lượng → mở cửa), nhấn phím chữ: vòng điện + tia sét; phím số/chức năng: vòng sáng |
+| Bố cục | Bàn phím nổi (kéo để di chuyển), kéo chỉnh chiều cao 70–140% |
 | Tiện ích | Emoji, dán clipboard, vuốt phím cách di chuyển con trỏ, vuốt trái ⌫ xoá từ, giữ phím để chọn dấu/số |
 | Cập nhật | Tự kiểm tra bản mới trên GitHub, tải & cài trong app |
 
@@ -32,6 +34,7 @@ Bàn phím Android **tiếng Việt + tiếng Anh** theo phong cách **Black Sha
 KS_FILE_PASS='<mật khẩu giải mã khoá ký>' ./release.sh 1.2.0 "Ghi chú thay đổi"
 git add -A && git commit -m "v1.2.0" && git push
 ```
+Khi push, GitHub Actions (`.github/workflows/release.yml`) tự tạo **GitHub Release** `vX.Y.Z` kèm APK.
 `release.sh` tăng `versionCode`, build, ký bằng **cùng một khoá** (`signing/release.jks.enc`, mã hoá AES-256), chép APK vào `releases/` và cập nhật `update.json`.
 > Mất mật khẩu giải mã = không ký được bản cập nhật cùng chữ ký (máy sẽ phải gỡ bản cũ rồi cài lại).
 
@@ -53,6 +56,6 @@ test/              kiểm thử bộ gõ và từ điển
 ## Nguồn dữ liệu
 - Tần suất từ: [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC-BY-SA 4.0)
 - Từ ghép tiếng Việt: [duyet/vietnamese-wordlist](https://github.com/duyet/vietnamese-wordlist)
-- Phông chữ: [Quicksand](https://github.com/google/fonts/tree/main/ofl/quicksand) (OFL)
+- Phông chữ: [Comfortaa](https://github.com/google/fonts/tree/main/ofl/comfortaa), [Orbitron](https://github.com/google/fonts/tree/main/ofl/orbitron) (OFL)
 
 Giao diện được vẽ lại bằng code theo phong cách Black Shark, không dùng hình ảnh gốc của iFlytek.
