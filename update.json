@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.2.0.apk",
-  "sha256": "f6840d9095df2decc8677d12012473abf238e01ce5c28cd3b658622aa56c8720",
-  "notes": "Hiệu ứng mở bàn phím, hiệu ứng nhấn làm lại theo video, phông Comfortaa, bàn phím nổi, kéo chỉnh chiều cao."
+  "versionCode": 4,
+  "versionName": "1.3.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.3.0.apk",
+  "sha256": "3b1f4c6154cc99dd46ea825b6066e9598c4395b63056a339157d99765f645c72",
+  "notes": "Bộ phím HP (ảnh), màn mở bàn phím mới theo ảnh HOAI PHUC với lõi năng lượng xanh dương."
 }

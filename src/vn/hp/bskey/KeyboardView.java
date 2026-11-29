@@ -9,6 +9,9 @@ import android.graphics.DashPathEffect;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.Rect;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -138,11 +141,20 @@ public class KeyboardView extends View {
         if (fontBold == null) fontBold = Typeface.DEFAULT_BOLD;
         if (fontTech == null) fontTech = Typeface.DEFAULT_BOLD;
         fxr = new Fx(d);
+        skin = new Skin(c.getAssets());
+        try { fontLex = Typeface.createFromAsset(c.getAssets(), "Lexend.ttf"); } catch (Throwable t) { fontLex = fontBold; }
         applyTheme();
     }
 
     float dp(float v) { return v * d; }
-    boolean bs() { return prefs.theme == 0; }
+    boolean bs() { return prefs.theme == 0 || prefs.theme == 1; }
+    /** bo phim anh HP (chi man hinh doc) */
+    boolean sk() { return prefs.theme == 0 && skin.ok && getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE; }
+    private final Skin skin;
+    private float skSx = 1, skSy = 1;
+    private Typeface fontLex;
+    private final Paint pBmp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final RectF tmpR = new RectF();
 
     public void setListener(Listener l) { listener = l; }
 
@@ -155,9 +167,9 @@ public class KeyboardView extends View {
 
     private void applyTheme() {
         cAccent = Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, prefs.accent))];
-        if (prefs.theme == 2) {
+        if (prefs.theme == 3) {
             cBg = 0xFFE3E6EA; cKey = 0xFFFFFFFF; cFunc = 0xFFC7CCD4; cText = 0xFF15181C; cHint = 0xFF6B7280; cPress = 0xFFD9DDE3; cBubble = 0xFFFFFFFF;
-        } else if (prefs.theme == 1) {
+        } else if (prefs.theme == 2) {
             cBg = 0xFF0B0D10; cKey = 0xFF1C2027; cFunc = 0xFF2B3039; cText = 0xFFF1F4F7; cHint = 0xFF8C95A3; cPress = 0xFF3A414C; cBubble = 0xFF2E343D;
         } else {
             cBg = 0xFF0C0E11; cKey = 0xFF141821; cFunc = 0xFF141821; cText = cAccent; cHint = 0xFF7E8894; cPress = 0xFF22303A; cBubble = 0xFF161B22;
@@ -206,6 +218,12 @@ public class KeyboardView extends View {
         int rows = prefs.numberRow ? 5 : 4;
         floatBarH = floating ? dp(18) : 0;
         base = base * heightPct / 100f;
+        if (sk()) {
+            skSx = w / Skin.BW; skSy = skSx * heightPct / 100f;
+            toolbarH = Skin.TOOLBAR * skSy; plateH = 0;
+            setMeasuredDimension(w, (int) (floatBarH + Skin.BH * skSy));
+            return;
+        }
         setMeasuredDimension(w, (int) (floatBarH + toolbarH + plateH + dp(base) * rows + dp(8)));
     }
 
@@ -246,19 +264,21 @@ public class KeyboardView extends View {
         if (W == 0 || H <= 0) return;
         keysTop = toolbarH + plateH;
         float avail = H - keysTop - dp(6);
-        int rows = prefs.numberRow ? 5 : 4;
+        final boolean skinLetters = sk() && mode == M_LETTERS;
+        final boolean nr = prefs.numberRow && !skinLetters;
+        int rows = nr ? 5 : 4;
         if (mode == M_EMOJI) { buildEmoji(W, avail, rows); return; }
         List<List<Key>> rs = new ArrayList<List<Key>>();
         String[] digAlt = {"¹ ½ ⅓", "² ⅔", "³ ¾", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹", "⁰ ° ∅"};
         if (mode == M_LETTERS) {
-            if (prefs.numberRow) rs.add(row("1234567890", digAlt));
+            if (nr) rs.add(row("1234567890", digAlt));
             String top = "qwertyuiop", dig = "1234567890";
             List<Key> r1 = new ArrayList<Key>();
             for (int i = 0; i < 10; i++) {
                 char c = top.charAt(i);
                 Key kk = k(String.valueOf(c), c, 1);
                 String a = acc(c);
-                if (!prefs.numberRow) { kk.hint = String.valueOf(dig.charAt(i)); a = a == null ? kk.hint : kk.hint + " " + a; }
+                if (!nr) { kk.hint = String.valueOf(dig.charAt(i)); a = a == null ? kk.hint : kk.hint + " " + a; }
                 if (a != null) kk.alts = a.split(" ");
                 r1.add(kk);
             }
@@ -281,9 +301,9 @@ public class KeyboardView extends View {
             b.add(f("enter", K_ENTER, 1.2f));
             rs.add(b);
         } else if (mode == M_SYM1 || mode == M_SYM2) {
-            if (prefs.numberRow) rs.add(row("1234567890", digAlt));
+            if (nr) rs.add(row("1234567890", digAlt));
             if (mode == M_SYM1) {
-                if (!prefs.numberRow) rs.add(row("1234567890", digAlt));
+                if (!nr) rs.add(row("1234567890", digAlt));
                 rs.add(row("@#₫_&-+()/", new String[]{null, "№", "$ € £ ¥ ¢", null, null, "– — ·", "±", "[ {", "] }", "\\"}));
                 List<Key> r = new ArrayList<Key>();
                 r.add(f("=\\<", K_SYM2, 1.5f));
@@ -292,7 +312,7 @@ public class KeyboardView extends View {
                 r.add(f("del", K_DEL, 1.5f));
                 rs.add(r);
             } else {
-                if (!prefs.numberRow) rs.add(row("~`|•√π÷×¶∆", null));
+                if (!nr) rs.add(row("~`|•√π÷×¶∆", null));
                 rs.add(row("£€$¥^°={}\\", null));
                 List<Key> r = new ArrayList<Key>();
                 r.add(f("#+=", K_SYM, 1.5f));
@@ -346,7 +366,27 @@ public class KeyboardView extends View {
                 keys.add(kk);
             }
         }
+        if (skinLetters) for (Key kk : keys) {
+            String n = skinName(kk);
+            if (n != null) Skin.box(n, skSx, skSy, 0, kk.r);
+        }
         invalidate();
+    }
+
+    static String skinName(Key kk) {
+        switch (kk.code) {
+            case K_SHIFT: return "shift";
+            case K_DEL: return "xoa";
+            case K_NUM: return "so_123";
+            case K_SYM: return "ky_hieu";
+            case ',': return "dau_phay";
+            case K_SPACE: return "space";
+            case '.': return "dau_cham";
+            case K_LANG: return "doi_ngon_ngu";
+            case K_ENTER: return "enter";
+        }
+        if (kk.code >= 'a' && kk.code <= 'z') return String.valueOf((char) kk.code);
+        return null;
     }
 
     private String[] emojiList() { return emojiTab == 0 ? recent : Emoji.CATS[emojiTab]; }
@@ -551,7 +591,15 @@ public class KeyboardView extends View {
             stripeAlpha = it < 680 ? 1f : (it < 820 ? 1f : Math.max(0, 1 - (it - 820) / 130f));
             spaceOffset = it < 820 ? dp(46) : dp(46) * (1 - Fx.ease((it - 820) / 130f));
         } else { labelAlpha = 1; stripeAlpha = 0; spaceOffset = 0; }
-        if (bs()) {
+        if (sk()) {
+            Bitmap b = skin.board();
+            tmpR.set(0, 0, W, H);
+            if (b != null) cv.drawBitmap(b, null, tmpR, pBmp); else cv.drawColor(cBg);
+            if (mode != M_LETTERS) { // trang so / ky hieu / emoji: phu tam toi len vung phim
+                pFill.setColor(0xF20C0E12);
+                cv.drawRoundRect(new RectF(dp(5), keysTop - dp(2), W - dp(5), H - dp(3)), dp(10), dp(10), pFill);
+            }
+        } else if (bs()) {
             if (bg == null || bg.getWidth() != W || bg.getHeight() != H) { try { bg = makeBg(W, H); } catch (Throwable t) { bg = null; } }
             if (bg != null) cv.drawBitmap(bg, 0, 0, null); else cv.drawColor(cBg);
         } else cv.drawColor(cBg);
@@ -562,14 +610,14 @@ public class KeyboardView extends View {
             if (t > 0 && !kk.down) anim = true;
             boolean sp = kk.code == K_SPACE && spaceOffset > 0;
             if (sp) { cv.save(); cv.translate(0, spaceOffset); }
-            if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
+            if (sk()) drawKeySkin(cv, kk, t, now); else if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
             if (stripeAlpha > 0 && bs() && kk.emojiIndex < 0 && kk.tab < 0) drawStripes(cv, kk);
             if (sp) cv.restore();
         }
         anim |= drawFx(cv, now);
         drawPreview(cv);
         drawAlts(cv);
-        if (it >= 0 && it < 840) drawIntroCover(cv, W, H, it);
+        if (it >= 0 && it < 840) { if (sk()) drawIntroSkin(cv, W, H, it); else drawIntroCover(cv, W, H, it); }
         if (adjustMode) drawAdjust(cv, W, H);
         if (floating) cv.restore();
         if (now - langFlashAt < 1200) anim = true;
@@ -764,6 +812,204 @@ public class KeyboardView extends View {
             c.drawLine(cx + (float) Math.cos(an) * ringR * 0.35f, cy + (float) Math.sin(an) * ringR * 0.35f, cx + (float) Math.cos(an) * ringR * 0.5f, cy + (float) Math.sin(an) * ringR * 0.5f, pStroke);
         }
         pStroke.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    // ================= bo phim anh HP =================
+    private RectF sbox(String n) { RectF r = new RectF(); Skin.box(n, skSx, skSy, 0, r); return r; }
+
+    private void bmp(Canvas cv, String path, RectF dst, int alpha) {
+        Bitmap b = skin.get(path);
+        if (b == null) return;
+        pBmp.setAlpha(alpha); cv.drawBitmap(b, null, dst, pBmp); pBmp.setAlpha(255);
+    }
+
+    /** ve anh co giu tam phan trai/phai (cho phim rong) */
+    private void slice3(Canvas cv, Bitmap b, RectF r, int alpha) {
+        if (b == null) return;
+        pBmp.setAlpha(alpha);
+        int bw = b.getWidth(), bh = b.getHeight(), e = bw * 30 / 96;
+        float ed = e * (r.height() / bh);
+        if (r.width() < ed * 2.2f) { cv.drawBitmap(b, null, r, pBmp); pBmp.setAlpha(255); return; }
+        cv.drawBitmap(b, new Rect(0, 0, e, bh), new RectF(r.left, r.top, r.left + ed, r.bottom), pBmp);
+        cv.drawBitmap(b, new Rect(e, 0, bw - e, bh), new RectF(r.left + ed, r.top, r.right - ed, r.bottom), pBmp);
+        cv.drawBitmap(b, new Rect(bw - e, 0, bw, bh), new RectF(r.right - ed, r.top, r.right, r.bottom), pBmp);
+        pBmp.setAlpha(255);
+    }
+
+    private PorterDuffColorFilter yellow;
+
+    private void drawKeySkin(Canvas cv, Key kk, float t, long now) {
+        if (kk.emojiIndex >= 0 || kk.tab >= 0) { drawKeyBS(cv, kk, t, now); return; }
+        boolean letters = mode == M_LETTERS;
+        int la = (int) (255 * labelAlpha);
+        RectF r = kk.r;
+        // 1. mat phim
+        String orig = null;
+        if (letters) {
+            switch (kk.code) {
+                case K_SHIFT: orig = "o_shift.webp"; break;
+                case K_DEL: orig = "o_xoa.webp"; break;
+                case ',': orig = "o_dau_phay.webp"; break;
+                case '.': orig = "o_dau_cham.webp"; break;
+                case K_SPACE: orig = "o_space.webp"; break;
+                case K_ENTER: if (enterLabel.equals("↵")) orig = "o_enter.webp"; break;
+            }
+            if (orig != null) bmp(cv, orig, r, 255);
+            if (t > 0 && !kk.func) bmp(cv, "key_p.webp", r, (int) (255 * t));
+        } else {
+            slice3(cv, skin.get(t > 0.05f && !kk.func ? "key_p.webp" : "key.webp"), r, 255);
+        }
+        if (t > 0 && kk.func) { pFill.setColor(Fx.alpha(cAccent, 0.22f * t)); cv.drawRoundRect(r, dp(6), dp(6), pFill); }
+        if (orig != null) {
+            if (kk.code == K_SPACE) { pSmall.setTypeface(fontLex); pSmall.setTextSize(dp(7.5f)); pSmall.setColor(Fx.alpha(now - langFlashAt < 1200 ? cAccent : cHint, labelAlpha)); cv.drawText(langLabel, r.centerX(), r.top + r.height() * 0.2f, pSmall); }
+            if (kk.code == K_SHIFT && shift > 0) {
+                pFill.setColor(shift == 2 ? 0xFFFFD23C : cAccent);
+                pFill.setShadowLayer(dp(4), 0, 0, pFill.getColor());
+                cv.drawRoundRect(new RectF(r.centerX() - dp(9), r.bottom - dp(9), r.centerX() + dp(9), r.bottom - dp(6.5f)), dp(1.5f), dp(1.5f), pFill);
+                pFill.clearShadowLayer();
+            }
+            return;
+        }
+        // 2. nhan
+        String lab = null;
+        switch (kk.code) {
+            case K_LANG: lab = prefs.vietnamese ? "l_VI.webp" : "l_EN.webp"; break;
+            case K_NUM: lab = "l_123.webp"; break;
+            case K_SYM: lab = "l_ky_hieu.webp"; break;
+            case K_ABC: lab = "l_ABC.webp"; break;
+            case K_SPACE: lab = prefs.vietnamese ? "l_space_vi.webp" : "l_space_en.webp"; break;
+            case K_ENTER:
+                lab = enterLabel.equals("Gửi") ? "l_gui.webp" : enterLabel.equals("Tìm") ? "l_tim.webp" : enterLabel.equals("Đi") ? "l_di.webp"
+                    : enterLabel.equals("Tiếp") ? "l_tiep.webp" : enterLabel.equals("Xong") ? "l_xong.webp" : null;
+                if (lab == null) { drawLabel(cv, kk, now); return; }
+                break;
+            case K_DEL: if (!letters) { RectF rr = new RectF(r.centerX() - r.height() * 0.5f, r.top, r.centerX() + r.height() * 0.5f, r.bottom); bmp(cv, "o_xoa.webp", rr, la); return; } break;
+            case K_EMOJI: case K_SYM2: drawLabel(cv, kk, now); return;
+        }
+        if (lab != null) {
+            Bitmap b = skin.get(lab);
+            if (b != null) { // nhan 140x150 / 300x150: giu ti le, can giua
+                float sc = Math.min(r.width() / b.getWidth(), r.height() / b.getHeight()) * 1.05f;
+                float w = b.getWidth() * sc, h = b.getHeight() * sc;
+                bmp(cv, lab, new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2), la);
+                return;
+            }
+        }
+        String l = kk.label;
+        if (letters && kk.code > 0 && Character.isLetter((char) kk.code) && shift > 0) l = l.toUpperCase();
+        Bitmap g = skin.glyph(l);
+        if (g != null) {
+            float sc = Math.min(r.width() / g.getWidth(), r.height() / g.getHeight());
+            float w = g.getWidth() * sc, h = g.getHeight() * sc;
+            RectF dst = new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2);
+            if (kk.down && !kk.func) { if (yellow == null) yellow = new PorterDuffColorFilter(0xFFFFD23C, PorterDuff.Mode.SRC_IN); pBmp.setColorFilter(yellow); }
+            pBmp.setAlpha(la); cv.drawBitmap(g, null, dst, pBmp); pBmp.setAlpha(255); pBmp.setColorFilter(null);
+        } else {
+            centerText(cv, l, r.centerX(), r.centerY(), dp(l.length() > 1 ? 14 : 22), fontLex, Fx.alpha(kk.down && !kk.func ? 0xFFFFD23C : GREEN, labelAlpha), true);
+        }
+        if (kk.hint != null) { pSmall.setTypeface(fontLex); pSmall.setTextSize(dp(8.5f)); pSmall.setColor(Fx.alpha(cHint, labelAlpha)); cv.drawText(kk.hint, r.right - dp(8), r.top + dp(12), pSmall); }
+    }
+
+    private void drawToolbarSkin(Canvas cv, int W) {
+        chips.clear();
+        Chip lang = new Chip(); lang.action = A_LANG; lang.r.set(sbox("top_logo")); chips.add(lang);
+        centerText(cv, prefs.vietnamese ? "VI" : "EN", lang.r.centerX(), lang.r.centerY(), lang.r.height() * 0.3f, fontLex, GREEN, true);
+        boolean showSug = suggestions != null && !suggestions.isEmpty() && !toolsForced;
+        Chip right = new Chip(); right.action = showSug ? A_TOOLS : A_HIDE; right.r.set(sbox("top_an")); chips.add(right);
+        float rcx = right.r.centerX(), rcy = right.r.centerY();
+        if (showSug) {
+            pStroke.setColor(GREEN); pStroke.setStrokeWidth(dp(2.4f)); pStroke.setStrokeCap(Paint.Cap.ROUND); glow(pStroke, true);
+            cv.drawLine(rcx - dp(3), rcy - dp(6), rcx + dp(3), rcy, pStroke); cv.drawLine(rcx + dp(3), rcy, rcx - dp(3), rcy + dp(6), pStroke);
+            pStroke.clearShadowLayer(); pStroke.setStrokeCap(Paint.Cap.BUTT);
+        } else {
+            Bitmap b = skin.get("top_an.webp");
+            if (b != null) { float w = b.getWidth() * skSx, h = b.getHeight() * skSy; bmp(cv, "top_an.webp", new RectF(rcx - w / 2, rcy - h / 2, rcx + w / 2, rcy + h / 2), 255); }
+        }
+        float x0 = lang.r.right + dp(6), x1 = right.r.left - dp(6), top = lang.r.top, bot = lang.r.bottom;
+        if (showSug) {
+            int n = Math.min(3, suggestions.size());
+            float cw = (x1 - x0) / n;
+            for (int i = 0; i < n; i++) {
+                Chip c = new Chip(); c.r.set(x0 + i * cw, top, x0 + (i + 1) * cw, bot);
+                c.label = suggestions.get(i); c.action = A_SUGGEST; c.index = i; c.bold = i == suggestCenter; chips.add(c);
+                pText.setTextSize(dp(c.bold ? 18 : 16.5f)); pText.setTypeface(fontLex);
+                pText.setColor(c.bold ? GREEN : 0xFFB6F5CF); glow(pText, c.bold);
+                String str = ellipsize(c.label, c.r.width() - dp(8));
+                Paint.FontMetrics fm = pText.getFontMetrics();
+                cv.drawText(str, c.r.centerX(), c.r.centerY() - (fm.ascent + fm.descent) / 2, pText);
+                pText.clearShadowLayer();
+                if (i > 0) { pFill.setColor(0x5539FF8E); cv.drawRect(c.r.left, top + dp(12), c.r.left + dp(1), bot - dp(12), pFill); }
+            }
+            return;
+        }
+        String[] slots = {"top_1", "top_2", "top_3", "top_4"};
+        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_EMOJI, A_ADJUST, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_ADJUST, A_SETTINGS};
+        int start = 0;
+        if (clipPreview != null && updateLabel == null) {
+            RectF a = sbox("top_1"), b = sbox("top_2");
+            Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview; c.r.set(a.left - dp(10), a.top + dp(4), b.right + dp(10), a.bottom - dp(4)); chips.add(c);
+            pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(GREEN); pStroke.setAlpha(170); cv.drawRoundRect(c.r, dp(6), dp(6), pStroke); pStroke.setAlpha(255);
+            pText.setTextSize(dp(12)); pText.setTypeface(fontLex); pText.setColor(0xFFB6F5CF);
+            cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
+            start = 2; acts = new int[]{0, 0, A_ADJUST, A_SETTINGS};
+        }
+        for (int i = start; i < 4; i++) {
+            RectF b = sbox(slots[i]);
+            Chip c = new Chip(); c.action = acts[i]; c.r.set(b.left - dp(8), top, b.right + dp(8), bot); chips.add(c);
+            drawIcon(cv, acts[i], b.centerX(), b.centerY(), Math.min(b.width(), b.height()) * 0.78f, GREEN);
+        }
+    }
+
+    private void drawIntroSkin(Canvas cv, int W, int H, long t) {
+        Bitmap im = skin.intro();
+        if (im == null) { drawIntroCover(cv, W, H, t); return; }
+        float sw = im.getWidth(), sh = sw * H / W;
+        float sTop = Math.max(0, Math.min(im.getHeight() - sh, Skin.RING_Y - sh * 0.52f));
+        Rect src = new Rect(0, (int) sTop, (int) sw, (int) (sTop + sh));
+        float s = W / sw;
+        float cx = Skin.RING_X * s, cy = (Skin.RING_Y - sTop) * s, R = Skin.RING_R * s, seam = Skin.SEAM_X * s;
+        float open = t < 680 ? 0 : Fx.ease((t - 680) / 140f);
+        int BLUE = 0xFF2EA8FF, BCORE = 0xFFDDF4FF;
+        for (int side = 0; side < 2; side++) {
+            cv.save();
+            cv.translate((side == 0 ? -1 : 1) * open * W * 0.56f, 0);
+            cv.clipRect(side == 0 ? 0 : seam, 0, side == 0 ? seam : W, H);
+            tmpR.set(0, 0, W, H);
+            cv.drawBitmap(im, src, tmpR, pBmp);
+            float dark = t < 150 ? 0.6f : Math.max(0, 0.6f * (1 - (t - 150) / 250f));
+            if (dark > 0) { pFill.setColor(Fx.alpha(0xFF05070A, dark)); cv.drawRect(0, 0, W, H, pFill); }
+            float off = t < 150 ? 1 : Math.max(0, 1 - (t - 150) / 200f);
+            if (off > 0) { // vong con tat
+                pFill.setShader(new RadialGradient(cx, cy, R * 1.35f, new int[]{Fx.alpha(0xFF0A0D12, off), Fx.alpha(0xFF0A0D12, off), Fx.alpha(0xFF0A0D12, 0)}, new float[]{0, 0.75f, 1}, Shader.TileMode.CLAMP));
+                cv.drawCircle(cx, cy, R * 1.35f, pFill); pFill.setShader(null);
+            }
+            if (t >= 150) {
+                float a = Math.min(1, (t - 150) / 150f);
+                float amp = (t < 400 ? 1.5f : 3.2f) * d;
+                float pulse = 1 + 0.03f * (float) Math.sin(t / 40.0);
+                fxr.energyRing(cv, cx, cy, R * pulse, BLUE, a, amp, t);
+            }
+            cv.restore();
+        }
+        // hoi nuoc o hai voi
+        if (t >= 150 && t < 700) {
+            float f = (t - 150) / 550f;
+            float[][] vents = {{450, 235, -1}, {890, 235, 1}};
+            for (float[] v : vents) for (int i = 0; i < 5; i++) {
+                Random r = new Random((int) v[0] + i);
+                float prog = Math.min(1, f * 1.5f - i * 0.1f);
+                if (prog <= 0) continue;
+                float x = v[0] * s + v[2] * prog * 40 * d + (r.nextFloat() * 12 - 6) * d, y = (v[1] - sTop) * s - prog * 28 * d;
+                float rad = (6 + 18 * prog) * d * (0.7f + 0.5f * r.nextFloat());
+                fxr.steamPuff(cv, x, y, rad, 0.6f * (1 - prog));
+            }
+        }
+        // loe xanh luc cua mo
+        if (t >= 680 && t < 840) {
+            float a = 1 - (t - 680) / 160f;
+            pFill.setShader(new android.graphics.LinearGradient(seam - dp(30), 0, seam + dp(30), 0, new int[]{0x002EA8FF, Fx.alpha(BLUE, 0.8f * a), 0x002EA8FF}, null, Shader.TileMode.CLAMP));
+            cv.drawRect(seam - dp(30), 0, seam + dp(30), H, pFill); pFill.setShader(null);
+        }
     }
 
     // ================= che do chinh kich thuoc / noi =================
@@ -1027,6 +1273,7 @@ public class KeyboardView extends View {
     }
 
     private void drawToolbar(Canvas cv, int W) {
+        if (sk() && mode != M_EMOJI) { drawToolbarSkin(cv, W); return; }
         chips.clear();
         float top = dp(4), bot = toolbarH - dp(3), oh = bot - top;
         int ink = ink();

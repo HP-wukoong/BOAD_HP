@@ -20,7 +20,7 @@ public final class Prefs {
     public boolean glow = true;            // hieu ung phat sang khi nhan
     public boolean numberRow = false;
     public int heightLevel = 1;            // 0 thap 1 vua 2 cao
-    public int theme = 0;                  // 0 Black Shark nguyen ban, 1 toi don gian, 2 sang
+    public int theme = 0;                  // 0 bo phim anh HP, 1 Black Shark ve code, 2 toi don gian, 3 sang
     public int accent = 0;                 // 0 xanh BS, 1 cyan, 2 do, 3 tim, 4 cam
     public String recentEmoji = "";
     public boolean suggest = true;         // goi y tu

@@ -143,7 +143,7 @@ public class SettingsActivity extends Activity {
         k.addView(check("Bong bóng phóng to khi nhấn", "preview", false));
 
         LinearLayout e = card("Hiệu ứng & giao diện");
-        e.addView(choice("Giao diện", "theme", new String[]{"Black Shark (nguyên bản)", "Tối đơn giản", "Sáng"}, 0));
+        e.addView(choice("Giao diện", "theme", new String[]{"Bộ phím HP (ảnh)", "Black Shark (vẽ)", "Tối đơn giản", "Sáng"}, 0));
         e.addView(choice("Hiệu ứng khi nhấn", "effect", new String[]{"Tia điện + vòng sáng", "Vòng sáng", "Tia điện", "Tắt"}, 0));
         e.addView(choice("Màu nhấn", "accent", Prefs.ACCENT_NAMES, 0));
         e.addView(check("Bật hiệu ứng nhấn phím", "glow", true));

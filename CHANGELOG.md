@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v1.3.0 (code 4) – 2026-11-29
+- Đổi sang **bộ phím HP** (ảnh): nền bàn phím, khuôn phím, chữ phát sáng, nhãn chức năng (123, #+=, VI/EN, Gửi/Tìm/Đi/Tiếp/Xong, Tiếng Việt/English) lấy từ bộ BoPhim_HP, đặt đúng toạ độ `toa_do_phim.json`.
+- Phím nhấn: khuôn phím sáng xanh + chữ đổi vàng, giữ hiệu ứng vòng điện/tia sét.
+- **Màn mở bàn phím mới** theo ảnh HOAI PHUC: tối → lõi năng lượng xanh dương bật sáng, rung điện, hơi nước ở hai vòi → cửa tách đôi tại đường nối giữa → phím sáng dần.
+- Trang số/ký hiệu dùng khuôn phím của bộ HP; phông gợi ý Lexend.
+- Giao diện mới mặc định; vẫn chọn được Black Shark (vẽ), Tối đơn giản, Sáng.
+
 ## v1.2.0 (code 3) – 2026-11-29
 - Hiệu ứng **mở bàn phím** (~1 giây): nắp máy tối → lõi năng lượng sáng vàng, hơi nước phụt hai bên → chuyển xanh, vòng điện → nhiệt đỏ hai bên → cửa tách đôi mở → phím hiện vạch vàng, phím SPACE trượt lên → chữ sáng xanh. Chạm để bỏ qua.
 - Hiệu ứng nhấn làm lại theo từng khung hình video: mặt phím chuyển xanh + chữ vàng, hai cung xanh dương → vòng cyan → vòng điện, tia sét vàng chanh trong vòng, bức xạ ngang/dọc, hạt bụi tan (phím chữ); phím số/chức năng chỉ vòng sáng.
