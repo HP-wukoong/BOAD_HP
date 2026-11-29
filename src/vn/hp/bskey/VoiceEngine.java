@@ -111,4 +111,54 @@ final class VoiceEngine {
         return e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || e == SpeechRecognizer.ERROR_SERVER || e == SpeechRecognizer.ERROR_CLIENT
             || e == 11 || e == 12 || e == 13 || e == 10;
     }
+
+    // ---------- ban phim giong noi cua Google (giong Gboard) ----------
+    /** {imeId, subtype} cua ban phim co che do "voice" da bat; null neu khong co */
+    static Object[] voiceIme(Context c) {
+        try {
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+            for (android.view.inputmethod.InputMethodInfo imi : imm.getEnabledInputMethodList()) {
+                if (imi.getPackageName().equals(c.getPackageName())) continue;
+                for (android.view.inputmethod.InputMethodSubtype st : imm.getEnabledInputMethodSubtypeList(imi, true))
+                    if ("voice".equals(st.getMode())) return new Object[]{imi.getId(), st};
+                for (int i = 0; i < imi.getSubtypeCount(); i++) {
+                    android.view.inputmethod.InputMethodSubtype st = imi.getSubtypeAt(i);
+                    if ("voice".equals(st.getMode())) return new Object[]{imi.getId(), st};
+                }
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    /** co ban phim giong noi trong may (ke ca chua bat) -> ten hien thi; null neu khong co */
+    static String voiceImeLabel(Context c, boolean enabledOnly) {
+        try {
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+            java.util.List<android.view.inputmethod.InputMethodInfo> l = enabledOnly ? imm.getEnabledInputMethodList() : imm.getInputMethodList();
+            for (android.view.inputmethod.InputMethodInfo imi : l) {
+                if (imi.getPackageName().equals(c.getPackageName())) continue;
+                for (int i = 0; i < imi.getSubtypeCount(); i++) if ("voice".equals(imi.getSubtypeAt(i).getMode())) return String.valueOf(imi.loadLabel(c.getPackageManager()));
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    /** mo trang tai goi nhan dang ngoai tuyen (Google app / Gboard / Speech Services) */
+    static boolean openOfflinePacks(Context c) {
+        String[][] comps = {
+            {PKG_GOOGLE, "com.google.android.voicesearch.greco3.languagepack.InstallActivity"},
+            {PKG_SPEECH, "com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodSettingsActivity"},
+            {"com.google.android.inputmethod.latin", "com.google.android.apps.inputmethod.latin.preference.SettingsActivity"},
+        };
+        for (String[] cp : comps) {
+            try {
+                Intent i = new Intent(); i.setComponent(new ComponentName(cp[0], cp[1])); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (c.getPackageManager().resolveActivity(i, 0) == null) continue;
+                c.startActivity(i); return true;
+            } catch (Throwable ignored) { }
+        }
+        String[] acts = {"android.settings.VOICE_INPUT_SETTINGS", android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS};
+        for (String a : acts) { try { c.startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Throwable ignored) { } }
+        return false;
+    }
 }

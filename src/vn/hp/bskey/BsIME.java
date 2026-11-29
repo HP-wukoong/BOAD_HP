@@ -26,7 +26,8 @@ import java.util.Locale;
  * Dich vu ban phim: soan tu (Telex/VNI hoac tieng Anh) bang composing text,
  * goi y + tu sua loi + doan tu tiep theo kieu Gboard, hoc tu nguoi dung, emoji, clipboard, cap nhat.
  */
-public class BsIME extends InputMethodService implements KeyboardView.Listener, StickerPanel.Listener, VoicePanel.Listener {
+public class BsIME extends InputMethodService implements KeyboardView.Listener, StickerPanel.Listener, VoicePanel.Listener, OneHandBar.Listener {
+    private OneHandBar ohBar;
     /** ket qua tu VoiceActivity (hop thoai he thong) / da cap quyen micro */
     static volatile String pendingVoice;
     static volatile boolean voiceReady;
@@ -82,7 +83,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             // thiet lap khong lien quan giao dien: khong ve lai ban phim (tranh giat khi go trong Cai dat)
             if (key.startsWith("sc_") || key.startsWith("clip_") || key.startsWith("v") && !key.equals("vi") && !key.startsWith("vib") || key.equals("introsec") || key.equals("learn")
                 || key.equals("suggest") || key.equals("autocorrect") || key.equals("addtones") || key.equals("predict") || key.equals("autoupdate")) { if (kv != null) kv.setPrefsQuiet(p); return; }
-            if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow")) applyLayout(); }
+            if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow") || key.equals("onehand")) applyLayout(); }
             updateLangLabel(false);
         }
     };
@@ -121,6 +122,11 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         voice.setListener(this);
         voice.setVisibility(View.GONE);
         host.addView(voice, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        ohBar = new OneHandBar(this);
+        ohBar.setListener(this);
+        ohBar.setVisibility(View.GONE);
+        host.addView(ohBar, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        host.side = ohBar;
         applyLayout();
         return host;
     }
@@ -132,6 +138,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         host.fx = p.floatX; host.fy = p.floatY; host.widthPct = p.floatWidthPct;
         kv.setFloating(p.floating);
         kv.setHeightPct(p.heightPct);
+        host.oneHand = p.floating ? 0 : p.oneHand;
+        if (ohBar != null) { ohBar.setVisibility(host.oneHand != 0 ? View.VISIBLE : View.GONE); ohBar.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]); }
         host.requestLayout();
     }
 
@@ -199,7 +207,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(StickerPanel.TAB_STICKER);
         else if (!restarting) closeStickers();
         stickerReturnAt = 0;
-        if (!restarting) closeVoice();
+        if (!restarting) { closeVoice(); closeTranslate(); }
         else if (voice != null && voice.getVisibility() == View.VISIBLE) {
             // chu tam thoi da bi o nhap chot lai khi khoi dong lai -> xoa de ban chot khong bi lap
             InputConnection ic1 = getCurrentInputConnection();
@@ -242,6 +250,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (ud != null) ud.saveIfDirty();
         if (kv != null) kv.exitToolEdit();
         closeVoice();
+        closeTranslate();
         super.onFinishInputView(finishing);
     }
 
@@ -264,7 +273,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private boolean suggestOn() { return p.suggest && fieldSuggest; }
     private UserDict udIf() { return p.learn && fieldLearn ? ud : null; }
 
-    private void resetWord() { word = ""; raw.setLength(0); rawValid = true; noCorrectThisWord = false; }
+    private void resetWord() { word = ""; raw.setLength(0); rawValid = true; noCorrectThisWord = false; swipeAlts = null; }
 
     /** tu (chu cai) ngay truoc con tro, "" neu dau cau / dau dong */
     private String lastWordBefore(InputConnection ic) {
@@ -373,6 +382,14 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         List<String> labels = new ArrayList<String>();
         int center = -1;
         Lexicon lex = Lexicon.get();
+        if (word.length() > 0 && swipeAlts != null) {
+            showingPredictions = false;
+            if (swipeAlts.size() > 0) { sugValues.add(swipeAlts.get(0)); labels.add(swipeAlts.get(0)); }
+            sugValues.add(word); labels.add(word); center = sugValues.size() - 1;
+            if (swipeAlts.size() > 1) { sugValues.add(swipeAlts.get(1)); labels.add(swipeAlts.get(1)); }
+            kv.setSuggestions(labels, center);
+            return;
+        }
         if (word.length() > 0) {
             showingPredictions = false;
             if (!suggestOn()) { kv.setSuggestions(null, -1); return; }
@@ -495,6 +512,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     // ================= su kien phim =================
     @Override public void onChar(char c) {
+        if (trOn) { trChar(c); return; }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         boolean letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
@@ -513,6 +531,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                 word = n != null ? n : word + c;
             } else word = word + c;
             if (rawValid) raw.append(c);
+            swipeAlts = null;
             pickedSuggestion = false;
             if (word.length() > 30) commitWord(false); else ic.setComposingText(word, 1);
             updateToolbar();
@@ -557,6 +576,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onText(String s) {
+        if (trOn) { trFlushWord(); trBuf.append(s); trUpdate(); return; }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         commitWord(false);
@@ -582,8 +602,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     @Override public void onSpecial(int code) {
         InputConnection ic = getCurrentInputConnection();
         switch (code) {
-            case KeyboardView.K_DEL: if (ic != null) delete(ic); break;
-            case KeyboardView.K_ENTER: if (ic != null) enter(ic); break;
+            case KeyboardView.K_DEL: if (trOn) trDelete(); else if (ic != null) delete(ic); break;
+            case KeyboardView.K_ENTER: if (trOn) closeTranslate(); else if (ic != null) enter(ic); break;
             case KeyboardView.K_LANG: toggleLang(); break;
             case KeyboardView.K_PICKER: {
                 InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -624,8 +644,26 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     // ================= giong noi =================
+    /** chuyen sang ban phim giong noi cua Google (cach Gboard/AOSP lam), xong tu quay ve BS Viet */
+    private boolean switchToVoiceIme() {
+        Object[] v = VoiceEngine.voiceIme(this);
+        if (v == null) return false;
+        try {
+            commitWord(false);
+            if (Build.VERSION.SDK_INT >= 28) switchInputMethod((String) v[0], (android.view.inputmethod.InputMethodSubtype) v[1]);
+            else {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                android.os.IBinder tok = getWindow() != null && getWindow().getWindow() != null ? getWindow().getWindow().getAttributes().token : null;
+                imm.setInputMethodAndSubtype(tok, (String) v[0], (android.view.inputmethod.InputMethodSubtype) v[1]);
+            }
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
     private void openVoice() {
         if (voice == null) return;
+        int vm = Prefs.sp(this).getInt("vmode", 0);
+        if (vm == 1) { if (switchToVoiceIme()) return; toast("Chưa bật \"Nhập liệu bằng giọng nói của Google\" — dùng bảng giọng nói của BS Việt"); }
         commitWord(false);
         closeStickers();
         voiceFirst = true;
@@ -690,6 +728,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public void onVoiceFallback(String lang) {
         closeVoice();
+        if (Prefs.sp(this).getInt("vmode", 0) != 2 && switchToVoiceIme()) return;
         try {
             Intent i = new Intent(this, VoiceActivity.class).setAction(VoiceActivity.ACT_RECOGNIZE).putExtra("lang", lang);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
@@ -703,6 +742,153 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
             startActivity(i);
         } catch (Throwable t) { toast("Hãy cấp quyền micro trong Cài đặt ứng dụng"); }
+    }
+
+    @Override public void onOneHand(int action) {
+        p.oneHand = action == 0 ? (p.oneHand == 1 ? 2 : 1) : 0;
+        Prefs.sp(this).edit().putInt("onehand", p.oneHand).apply();
+        applyLayout();
+    }
+
+    // ================= dich nhanh (go o thanh dich -> chu da dich hien thang vao o nhap) =================
+    static final String[] TR_CODES = {"en", "vi", "zh-CN", "ko", "ja", "fr", "th", "de", "ru", "es"};
+    static final String[] TR_NAMES = {"Anh", "Việt", "Trung", "Hàn", "Nhật", "Pháp", "Thái", "Đức", "Nga", "T.Ban Nha"};
+    private boolean trOn;
+    private final StringBuilder trBuf = new StringBuilder();
+    private String trWord = "", trShown = "";
+    private int trTarget = 0, trSeq;
+    private final android.os.Handler trH = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable trRun = new Runnable() { public void run() { trFetch(); } };
+
+    private void openTranslate() {
+        commitWord(false);
+        closeStickers(); closeVoice();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) ic.finishComposingText();
+        trOn = true; trBuf.setLength(0); trWord = ""; trShown = "";
+        trTarget = Prefs.sp(this).getInt("trt", p.vietnamese ? 0 : 1);
+        if (kv != null) { kv.setMode(KeyboardView.M_LETTERS); kv.setTranslate("", TR_NAMES[trTarget], ""); }
+    }
+
+    private void closeTranslate() {
+        if (!trOn) return;
+        trOn = false; trH.removeCallbacks(trRun); trSeq++;
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) ic.finishComposingText();
+        if (kv != null) kv.setTranslate(null, null, null);
+        resetWord(); updateToolbar();
+    }
+
+    private void trFlushWord() { trBuf.append(trWord); trWord = ""; }
+
+    private void trChar(char c) {
+        boolean letter = Character.isLetter(c);
+        if (letter) {
+            if (p.vietnamese) { String n = eng.apply(trWord, c); trWord = n != null ? n : trWord + c; } else trWord += c;
+        } else { trFlushWord(); trBuf.append(c); }
+        if (kv != null && kv.getShift() == 1) kv.setShift(0);
+        trUpdate();
+    }
+
+    private void trSwipe(String w) {
+        trFlushWord();
+        if (trBuf.length() > 0 && trBuf.charAt(trBuf.length() - 1) != ' ') trBuf.append(' ');
+        trWord = w;
+        trUpdate();
+    }
+
+    private void trDelete() {
+        if (trWord.length() > 0) trWord = trWord.substring(0, trWord.length() - 1);
+        else if (trBuf.length() > 0) trBuf.setLength(trBuf.length() - 1);
+        trUpdate();
+    }
+
+    private String trSource() { return (trBuf.toString() + trWord); }
+
+    private void trUpdate() {
+        if (kv != null) kv.setTranslate(trSource(), TR_NAMES[trTarget], trShown.length() > 0 ? "" : null);
+        trH.removeCallbacks(trRun);
+        if (trSource().trim().length() == 0) { setTrResult(""); return; }
+        trH.postDelayed(trRun, 380);
+    }
+
+    private void setTrResult(String t) {
+        trShown = t;
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) ic.setComposingText(t, 1);
+    }
+
+    private void trNextLang() {
+        trTarget = (trTarget + 1) % TR_CODES.length;
+        Prefs.sp(this).edit().putInt("trt", trTarget).apply();
+        if (kv != null) kv.setTranslate(trSource(), TR_NAMES[trTarget], "");
+        trH.removeCallbacks(trRun); trH.post(trRun);
+    }
+
+    /** Google Dich (giao dien web mien phi, can Internet) */
+    private void trFetch() {
+        final String src = trSource().trim();
+        if (src.length() == 0) return;
+        final int seq = ++trSeq;
+        final String tl = TR_CODES[trTarget];
+        if (kv != null) kv.setTranslate(trSource(), TR_NAMES[trTarget], "…");
+        new Thread(new Runnable() { public void run() {
+            String out = null, err = null;
+            try {
+                java.net.URL u = new java.net.URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" + tl + "&dt=t&q=" + java.net.URLEncoder.encode(src, "UTF-8"));
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
+                c.setConnectTimeout(6000); c.setReadTimeout(8000);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15)");
+                if (c.getResponseCode() / 100 != 2) throw new java.io.IOException("HTTP " + c.getResponseCode());
+                String js = new String(StickerStore.readAll(c.getInputStream()), "UTF-8");
+                org.json.JSONArray a = new org.json.JSONArray(js).getJSONArray(0);
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < a.length(); i++) { org.json.JSONArray seg = a.optJSONArray(i); if (seg != null && !seg.isNull(0)) sb.append(seg.getString(0)); }
+                out = sb.toString();
+            } catch (Throwable t) { err = t instanceof java.net.UnknownHostException ? "Không có mạng" : "Lỗi dịch"; }
+            final String o = out, e = err;
+            trH.post(new Runnable() { public void run() {
+                if (!trOn || seq != trSeq) return;
+                if (o != null) { setTrResult(o); if (kv != null) kv.setTranslate(trSource(), TR_NAMES[trTarget], ""); }
+                else if (kv != null) kv.setTranslate(trSource(), TR_NAMES[trTarget], "⚠ " + e);
+            }});
+        }}, "bskey-translate").start();
+    }
+
+    // ================= go vuot =================
+    private List<String> swipeAlts;
+
+    @Override public void onGesture(List<float[]> pts, float[][] centers, float keyW) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        Lexicon lex = Lexicon.get();
+        if (lex == null) { toast("Đang nạp từ điển…"); return; }
+        boolean vi = trOn ? p.vietnamese : vnActive();
+        String prev = word.length() > 0 ? word.toLowerCase(Locale.ROOT) : (trOn ? "" : lastWordBefore(ic));
+        List<String> c = SwipeDecoder.decode(pts, centers, keyW, vi, prev, lex, udIf(), 5);
+        if (c.isEmpty()) return;
+        String pick = c.get(0);
+        boolean cap = kv != null && kv.getShift() > 0;
+        if (kv != null && kv.getShift() == 2) pick = pick.toUpperCase(Locale.ROOT);
+        else if (cap) pick = Character.toUpperCase(pick.charAt(0)) + pick.substring(1);
+        if (trOn) { trSwipe(pick); return; }
+        // tu truoc (dang soan) chot lai; tu moi tu dong cach ra
+        commitWord(false);
+        CharSequence bc = null;
+        try { bc = ic.getTextBeforeCursor(1, 0); } catch (Throwable ignored) { }
+        if (bc != null && bc.length() == 1 && (Character.isLetterOrDigit(bc.charAt(0)) || ".,!?;:".indexOf(bc.charAt(0)) >= 0)) ic.commitText(" ", 1);
+        ctxPrev = lastWordBefore(ic);
+        word = pick; raw.setLength(0); rawValid = false; noCorrectThisWord = true; acOrig = null;
+        ic.setComposingText(word, 1);
+        swipeAlts = new ArrayList<String>();
+        for (int i = 1; i < c.size(); i++) {
+            String a = c.get(i);
+            if (cap) a = Character.toUpperCase(a.charAt(0)) + a.substring(1);
+            if (!a.equals(pick)) swipeAlts.add(a);
+        }
+        pickedSuggestion = false;
+        if (kv != null && kv.getShift() == 1) kv.setShift(0);
+        updateToolbar();
     }
 
     @Override public void onStickerClose() { if (stickers != null && stickers.getTab() != StickerPanel.TAB_CLIP) lastPanelTab = stickers.getTab(); closeStickers(); }
@@ -835,6 +1021,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onDeleteWord() {
+        if (trOn) { trWord = ""; int i = trBuf.length(); while (i > 0 && trBuf.charAt(i - 1) == ' ') i--; while (i > 0 && trBuf.charAt(i - 1) != ' ') i--; trBuf.setLength(i); trUpdate(); return; }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         acOrig = null;
@@ -898,7 +1085,11 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             case KeyboardView.A_HIDE: commitWord(false); requestHideSelf(0); break;
             case KeyboardView.A_OFFER_ADD: offerDismissed = true; if (kv != null) kv.setOffer(null); onStickerImport(0); break;
             case KeyboardView.A_OFFER_NO: offerDismissed = true; clipChangedAt = 0; refreshClip(); break;
-            case KeyboardView.A_VOICE: openVoice(); break;
+            case KeyboardView.A_VOICE: closeTranslate(); openVoice(); break;
+            case KeyboardView.A_TRANSLATE: if (trOn) closeTranslate(); else openTranslate(); break;
+            case KeyboardView.A_TR_LANG: trNextLang(); break;
+            case KeyboardView.A_TR_CLOSE: closeTranslate(); break;
+            case KeyboardView.A_ONEHAND: { int v = p.oneHand == 0 ? 2 : 0; p.oneHand = v; Prefs.sp(this).edit().putInt("onehand", v).apply(); applyLayout(); break; }
             case KeyboardView.A_FLOAT: commitWord(false); onLayoutChange(KeyboardView.L_FLOAT, 0, 0); break;
             case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openPanel(lastPanelTab); } break;
             case KeyboardView.A_ADJUST: if (kv != null) { commitWord(false); kv.setAdjustMode(!kv.isAdjustMode()); } break;

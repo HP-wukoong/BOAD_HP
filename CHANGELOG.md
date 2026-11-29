@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## v2.1.0 (code 14) – 2026-11-30
+- **Gõ vuốt** (gesture typing): vuốt qua các chữ không dấu, từ điển trả về từ có dấu (k-h-o-n-g → **không**, d-u-o-c → **được**, n-g-u-o-i → **người**); tiếng Anh cũng được. Vệt vuốt phát sáng nhọn dần; thanh gợi ý hiện 2 từ thay thế; vuốt tiếp tự cách ra; gõ thêm phím dấu Telex ngay sau từ vuốt để sửa dấu (viết + j → việt). Bật/tắt trong Cài đặt.
+- **Chế độ một tay**: bàn phím thu 80% sang trái/phải (giữ chiều cao), thanh bên có nút ⇆ đổi bên và ⤢ trở lại bình thường. Nút trên thanh công cụ (khay) + lựa chọn trong Cài đặt.
+- **Dịch nhanh** 文A: gõ vào thanh dịch (Telex, gõ vuốt được), bản dịch hiện thẳng vào ô chat; tự nhận ngôn ngữ nguồn; chạm "→ Anh ⇆" đổi đích (Anh, Việt, Trung, Hàn, Nhật, Pháp, Thái, Đức, Nga, Tây Ban Nha); Enter/✕ để xong. Dùng Google Dịch, cần Internet.
+- **Giọng nói như Gboard**: tuỳ chọn *Cách nhận giọng* — Tự động (bảng BS Việt, lỗi thì chuyển sang **Google voice typing**), Luôn Google voice typing, Chỉ bảng BS Việt. Google voice typing là cùng bộ nhận giọng của Gboard; nói xong tự quay về BS Việt. Cài đặt hiển thị đã bật chưa + nút bật.
+- **Tải gói ngôn ngữ**: nút ⬇ mở thẳng trang *Nhận dạng giọng nói ngoại tuyến* của Google (hoặc cài đặt Gboard / Speech Services) kèm hướng dẫn chọn Tiếng Việt.
+- Công cụ mặc định trên thanh: Bảng ghim · Emoji/Nhãn dán · Micro · Dịch · Nổi · Cài đặt; khay: Chỉnh cỡ · Một tay · ← →.
+
 ## v2.0.0 (code 13) – 2026-11-29
 **Sửa lỗi nghiêm trọng**
 - Giọng nói tự tắt ngay sau khi chèn chữ ở Messenger/Zalo/Facebook/Chrome (các app này "khởi động lại ô nhập" mỗi lần có chữ mới → bàn phím đóng bảng giọng nói). Nay giữ nguyên bảng giọng nói & nhãn dán khi ô nhập khởi động lại, không chèn trùng chữ.

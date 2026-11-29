@@ -1,7 +1,7 @@
 {
-  "versionCode": 13,
-  "versionName": "2.0.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v2.0.0.apk",
-  "sha256": "ac66261a5c2058f292f63184024ed1549da887a8bf3692430baad3f1637e53b4",
-  "notes": "Sửa lỗi giọng nói bị tắt khi app chat khởi động lại ô nhập; tự chọn/đổi dịch vụ nhận giọng; mục Cấp quyền có công tắc; mục Giọng nói: kiểm tra & tải gói ngôn ngữ, thử nói; Gõ tắt; bảo mật bảng ghim."
+  "versionCode": 14,
+  "versionName": "2.1.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v2.1.0.apk",
+  "sha256": "e949f86396d64276eb6c3ba9cbc8b3927a03f213f911757d848005adad18760a",
+  "notes": "Gõ vuốt (tiếng Việt có dấu từ vuốt không dấu); chế độ một tay; dịch nhanh trên bàn phím; giọng nói chuyển sang Google voice typing như Gboard khi cần; mở đúng trang tải gói ngôn ngữ ngoại tuyến."
 }

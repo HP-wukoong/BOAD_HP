@@ -32,6 +32,8 @@ public final class Prefs {
     public int fxLetter = 0, fxFunc = 1;   // hieu ung phim chu / phim chuc nang + space (chi so FX_NAMES)                 // 0 tia dien + vong sang, 1 vong sang, 2 tia dien, 3 tat
     public boolean autoUpdate = true;
     public boolean intro = true;           // hieu ung mo ban phim
+    public boolean swipe = true, swipeTrail = true;   // go vuot, hien vet vuot
+    public int oneHand = 0;                // 0 tat, 1 trai, 2 phai
     public String tools = "";            // thu tu cong cu tren thanh (ma hanh dong, cach nhau dau phay)
     public float introSec = 0.005f;        // thoi luong hieu ung mo (giay), nguoi dung tu nhap
     public int heightPct = 100;            // chieu cao ban phim (70-140%)
@@ -76,6 +78,8 @@ public final class Prefs {
         r.autoUpdate = p.getBoolean("autoupdate", true);
         r.intro = p.getBoolean("intro", true);
         r.tools = p.getString("tools", "");
+        r.swipe = p.getBoolean("swipe", true); r.swipeTrail = p.getBoolean("swipetrail", true);
+        r.oneHand = p.getInt("onehand", 0);
         r.introSec = clampSec(p.getFloat("introsec", 0.005f));
         r.heightPct = p.getInt("hpct", 100);
         r.floating = p.getBoolean("floating", false);

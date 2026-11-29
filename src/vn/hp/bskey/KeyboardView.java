@@ -45,15 +45,17 @@ public class KeyboardView extends View {
         void onFeedback(int code);
         /** what: L_HEIGHT (a = % chieu cao), L_FLOAT (bat/tat noi), L_RESET, L_DRAG (a,b = dx,dy), L_DONE */
         void onLayoutChange(int what, float a, float b);
+        /** vet go vuot (toa do phim), tam phim a-z, be rong phim */
+        void onGesture(java.util.List<float[]> pts, float[][] centers, float keyW);
     }
 
     public static final int K_TOOL = -30;
     public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
         K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
-        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21, A_VOICE = 22;
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21, A_VOICE = 22, A_ONEHAND = 23, A_TRANSLATE = 24, A_TR_LANG = 25, A_TR_CLOSE = 26;
     /** tat ca cong cu co the sap xep; 6 cai dau hien tren thanh, phan con lai nam trong khay */
-    static final int[] ALL_TOOLS = {A_CLIP, A_STICKER, A_VOICE, A_FLOAT, A_ADJUST, A_SETTINGS, A_KNUM, A_KSYM, A_LEFT, A_RIGHT};
+    static final int[] ALL_TOOLS = {A_CLIP, A_STICKER, A_VOICE, A_TRANSLATE, A_FLOAT, A_SETTINGS, A_KNUM, A_KSYM, A_ADJUST, A_ONEHAND, A_LEFT, A_RIGHT};
     /** vi tri 0-5: thanh cong cu, 6-7: o phim ?123 va #+= o hang duoi, con lai: khay */
     static final int SLOT_KEYS = 6, TRAY_START = 8;
     static final int VISIBLE_TOOLS = 6;
@@ -72,7 +74,8 @@ public class KeyboardView extends View {
     static final class Chip { final RectF r = new RectF(); String label; int action; int index; boolean bold; }
 
     static final class Ptr {
-        Key key; float x0, y0, cx; long t0; boolean longFired, cursorMode, delSwipe, toolbar; Chip chip;
+        Key key; float x0, y0, cx; long t0; boolean longFired, cursorMode, delSwipe, toolbar, gesture; Chip chip;
+        final ArrayList<float[]> trail = new ArrayList<float[]>();
     }
 
     static final class PressFx { float x, y, kh; long t0; boolean letter; long seed; int kind; }
@@ -232,7 +235,9 @@ public class KeyboardView extends View {
         floatBarH = floating ? dp(18) : 0;
         base = base * heightPct / 100f;
         if (sk()) {
-            skSx = w / Skin.BW; skSy = skSx * heightPct / 100f;
+            skSx = w / Skin.BW;
+            float refW = prefs.oneHand != 0 && !floating ? Math.max(w, getResources().getDisplayMetrics().widthPixels) : w;   // mot tay: giu chieu cao
+            skSy = refW / Skin.BW * heightPct / 100f;
             toolbarH = Skin.TOOLBAR * skSy; plateH = 0;
             setMeasuredDimension(w, (int) (floatBarH + Skin.BH * skSy));
             return;
@@ -656,6 +661,7 @@ public class KeyboardView extends View {
             if (sp) cv.restore();
         }
         anim |= drawFx(cv, now);
+        anim |= drawTrail(cv, now);
         drawPreview(cv);
         drawAlts(cv);
         if (it >= 0 && it < 840) { if (sk()) drawIntroSkin(cv, W, H, it); else drawIntroCover(cv, W, H, it); }
@@ -956,6 +962,7 @@ public class KeyboardView extends View {
 
     private void drawToolbarSkin(Canvas cv, int W) {
         chips.clear();
+        if (trSrc != null) { pFill.setColor(0xF00B0D10); cv.drawRect(0, 0, W, toolbarH, pFill); drawTranslateBar(cv, dp(6), W - dp(6), dp(6), toolbarH - dp(6), GREEN); return; }
         Chip lang = new Chip(); lang.action = A_LANG; lang.r.set(sbox("top_logo")); chips.add(lang);
         centerText(cv, prefs.vietnamese ? "VI" : "EN", lang.r.centerX(), lang.r.centerY(), lang.r.height() * 0.3f, fontLex, GREEN, true);
         boolean showSug = suggestions != null && !suggestions.isEmpty() && !toolsForced;
@@ -1326,6 +1333,7 @@ public class KeyboardView extends View {
         chips.clear();
         float top = dp(4), bot = toolbarH - dp(3), oh = bot - top;
         int ink = ink();
+        if (trSrc != null) { drawTranslateBar(cv, dp(5), W - dp(5), top, bot, bs() ? GREEN : cAccent); return; }
         if (mode == M_EMOJI) {
             pText.setTextSize(dp(13)); pText.setColor(cHint); pText.setTypeface(font);
             String name = emojiTab == 0 ? "Gần đây" : "Biểu cảm";
@@ -1395,6 +1403,100 @@ public class KeyboardView extends View {
             Chip c = new Chip(); c.action = acts[i]; c.r.set(x0 + i * iw, top, x0 + (i + 1) * iw, bot); chips.add(c);
             drawTool(cv, acts[i], c.r.centerX(), c.r.centerY(), Math.min(oh * 0.62f, iw * 0.78f), ink);
         }
+    }
+
+    // ================= thanh dich nhanh =================
+    private String trSrc, trLang, trStatus;
+    /** src null = tat che do dich */
+    public void setTranslate(String src, String lang, String status) { trSrc = src; trLang = lang; if (status != null) trStatus = status; invalidate(); }
+
+    private void drawTranslateBar(Canvas cv, float x0, float x1, float top, float bot, int ink) {
+        float h = bot - top, rr = h / 2;
+        Chip lang = new Chip(); lang.action = A_TR_LANG; lang.r.set(x0, top, x0 + Math.max(dp(86), h * 2.1f), bot); chips.add(lang);
+        Chip close = new Chip(); close.action = A_TR_CLOSE; close.r.set(x1 - h, top, x1, bot); chips.add(close);
+        pFill.setShader(new LinearGradient(lang.r.left, 0, lang.r.right, 0, 0xFF00E5FF, ink, Shader.TileMode.CLAMP));
+        cv.drawRoundRect(lang.r, rr, rr, pFill); pFill.setShader(null);
+        centerText(cv, "→ " + (trLang == null ? "" : trLang) + " ⇆", lang.r.centerX(), lang.r.centerY(), dp(12.5f), fontBold, 0xFF06121A, false);
+        RectF box = new RectF(lang.r.right + dp(6), top, close.r.left - dp(6), bot);
+        pFill.setColor(0x22FFFFFF); cv.drawRoundRect(box, rr, rr, pFill);
+        pStroke.setColor(Fx.alpha(ink, 0.7f)); pStroke.setStrokeWidth(dp(1.2f)); cv.drawRoundRect(box, rr, rr, pStroke);
+        pText.setTypeface(fontLex); pText.setTextSize(dp(14)); pText.setTextAlign(Paint.Align.LEFT);
+        String t = trSrc == null ? "" : trSrc;
+        boolean empty = t.length() == 0;
+        float maxW = box.width() - dp(24) - (trStatus != null && trStatus.length() > 0 ? pText.measureText(trStatus) * 0.8f + dp(6) : 0);
+        String shown = t;
+        while (shown.length() > 1 && pText.measureText(shown) > maxW) shown = shown.substring(1);
+        if (!shown.equals(t)) shown = "…" + shown.substring(Math.min(1, shown.length()));
+        Paint.FontMetrics fm = pText.getFontMetrics();
+        float ty = box.centerY() - (fm.ascent + fm.descent) / 2;
+        pText.setColor(empty ? 0x88FFFFFF : 0xFFF2FBFF);
+        cv.drawText(empty ? "Gõ để dịch (tự nhận ngôn ngữ)…" : shown, box.left + dp(12), ty, pText);
+        if (!empty && (SystemClock.uptimeMillis() / 500) % 2 == 0) {
+            float cx = box.left + dp(12) + pText.measureText(shown) + dp(1);
+            pStroke.setColor(ink); pStroke.setStrokeWidth(dp(1.6f)); cv.drawLine(cx, box.centerY() - dp(9), cx, box.centerY() + dp(9), pStroke);
+        }
+        postInvalidateDelayed(500);
+        if (trStatus != null && trStatus.length() > 0) {
+            pText.setTextSize(dp(11)); pText.setTextAlign(Paint.Align.RIGHT); pText.setColor(trStatus.startsWith("⚠") ? 0xFFFF8A8A : 0xAAFFFFFF);
+            cv.drawText(trStatus, box.right - dp(10), ty, pText);
+        }
+        pText.setTextAlign(Paint.Align.CENTER);
+        centerText(cv, "✕", close.r.centerX(), close.r.centerY(), dp(15), fontBold, 0xDDFFFFFF, false);
+    }
+
+    // ================= go vuot =================
+    private Ptr gesturePtr;
+    private ArrayList<float[]> fadeTrail;
+    private long trailFade;
+    private final Path trailPath = new Path();
+
+    private boolean swipeKey(Key k) {
+        return prefs.swipe && mode == M_LETTERS && !k.func && k.code >= 'a' && k.code <= 'z' && !toolEdit && !adjustMode;
+    }
+
+    private void addTrail(Ptr p, float x, float y) {
+        float[] l = p.trail.get(p.trail.size() - 1);
+        if (Math.abs(l[0] - x) + Math.abs(l[1] - y) > dp(2)) { p.trail.add(new float[]{x, y}); invalidate(); }
+    }
+
+    float[][] keyCenters() {
+        float[][] c = new float[26][];
+        for (Key k : keys) if (k.code >= 'a' && k.code <= 'z' && !k.func) c[k.code - 'a'] = new float[]{k.r.centerX(), k.r.centerY()};
+        return c;
+    }
+
+    private float avgKeyW() {
+        float s = 0; int n = 0;
+        for (Key k : keys) if (k.code >= 'a' && k.code <= 'z' && !k.func) { s += k.r.width(); n++; }
+        return n == 0 ? dp(32) : s / n * 1.08f;
+    }
+
+    /** ve vet vuot phat sang, nhon dan ve phia duoi */
+    private boolean drawTrail(Canvas cv, long now) {
+        List<float[]> t; float a;
+        if (gesturePtr != null) { t = gesturePtr.trail; a = 1; }
+        else if (fadeTrail != null && now - trailFade < 260) { t = fadeTrail; a = 1 - (now - trailFade) / 260f; }
+        else { fadeTrail = null; return false; }
+        if (!prefs.swipeTrail || t.size() < 2) return true;
+        int n = t.size(), start = Math.max(0, n - 60);
+        int col = sk() || bs() ? 0xFF3CFF8E : cAccent;
+        pFx.setStyle(Paint.Style.STROKE); pFx.setStrokeCap(Paint.Cap.ROUND); pFx.setStrokeJoin(Paint.Join.ROUND);
+        for (int i = start + 1; i < n; i++) {
+            float u = (i - start) / (float) (n - start);
+            float[] p0 = t.get(i - 1), p1 = t.get(i);
+            pFx.setStrokeWidth(dp(1.5f) + dp(6.5f) * u);
+            pFx.setColor(Fx.alpha(col, a * (0.15f + 0.45f * u)));
+            cv.drawLine(p0[0], p0[1], p1[0], p1[1], pFx);
+        }
+        for (int i = start + 1; i < n; i++) {
+            float u = (i - start) / (float) (n - start);
+            float[] p0 = t.get(i - 1), p1 = t.get(i);
+            pFx.setStrokeWidth(dp(0.8f) + dp(2.2f) * u);
+            pFx.setColor(Fx.alpha(0xFFFFFFFF, a * u * 0.9f));
+            cv.drawLine(p0[0], p0[1], p1[0], p1[1], pFx);
+        }
+        pFx.setStyle(Paint.Style.FILL);
+        return true;
     }
 
     // ================= sap xep cong cu (nhan giu & keo) =================
@@ -1712,6 +1814,19 @@ public class KeyboardView extends View {
                 cv.drawArc(new RectF(cx - 1.8f * u, cy - 0.8f * u, cx + 0.6f * u, cy + 1.4f * u), 30, 120, false, pStroke);
                 break;
             }
+            case A_TRANSLATE: { // "A" va "文" chong cheo
+                pStroke.clearShadowLayer();
+                centerText(cv, "文", cx - 1.2f * u, cy - 0.9f * u, s * 0.42f, fontBold, ink, true);
+                centerText(cv, "A", cx + 1.8f * u, cy + 1.6f * u, s * 0.38f, fontTech, ink, true);
+                break;
+            }
+            case A_ONEHAND: { // dien thoai + mui ten sang ben
+                cv.drawRoundRect(new RectF(cx - 1.2f * u, cy - 3.6f * u, cx + 2.8f * u, cy + 3.6f * u), 0.8f * u, 0.8f * u, pStroke);
+                cv.drawLine(cx + 0.2f * u, cy + 1.6f * u, cx + 2.8f * u, cy + 1.6f * u, pStroke);
+                cv.drawLine(cx - 3.6f * u, cy, cx - 1.8f * u, cy, pStroke);
+                cv.drawLine(cx - 3.6f * u, cy, cx - 2.6f * u, cy - 1f * u, pStroke); cv.drawLine(cx - 3.6f * u, cy, cx - 2.6f * u, cy + 1f * u, pStroke);
+                break;
+            }
             case A_VOICE: { // micro: than vien chu nhat bo goc, khe sang, gia do chu U, chan de
                 cv.drawRoundRect(new RectF(cx - 1.5f * u, cy - 4.2f * u, cx + 1.5f * u, cy + 1.2f * u), 0.7f * u, 0.7f * u, pStroke);
                 cv.drawLine(cx + 0.4f * u, cy - 0.6f * u, cx + 0.4f * u, cy + 0.2f * u, pStroke);
@@ -1896,6 +2011,7 @@ public class KeyboardView extends View {
         Key kk = keyAt(x, y);
         if (kk == null) return;
         press(p, kk, x, y);
+        if (swipeKey(kk)) p.trail.add(new float[]{x, y});
         if (kk.code == K_DEL) {
             if (listener != null) listener.onSpecial(K_DEL);
             h.postDelayed(new Repeat(p), 400);
@@ -1962,6 +2078,16 @@ public class KeyboardView extends View {
             return;
         }
         Key kk = p.key;
+        // ---- go vuot: bat dau khi keo du xa tu mot phim chu ----
+        if (p.gesture) { addTrail(p, x, y); return; }
+        if (kk != null && swipeKey(kk) && !p.longFired && !p.trail.isEmpty()) {
+            p.trail.add(new float[]{x, y});
+            if (Math.hypot(x - p.x0, y - p.y0) > Math.max(kk.r.width() * 0.85f, dp(24)) && gesturePtr == null) {
+                p.gesture = true; p.longFired = true; unpress(kk); p.key = null; gesturePtr = p;
+                trailFade = 0; invalidate();
+                return;
+            }
+        }
         if (mode == M_EMOJI && kk != null && kk.emojiIndex >= 0) return;
         if (kk != null && kk.code == K_SPACE) {
             float dx = x - p.x0;
@@ -1990,6 +2116,13 @@ public class KeyboardView extends View {
                 else if (c.action == A_KNUM || c.action == A_KSYM) runTool(c.action);
                 else listener.onChip(c.action, c.index);
             }
+            return;
+        }
+        if (p.gesture) {
+            gesturePtr = null;
+            fadeTrail = new ArrayList<float[]>(p.trail); trailFade = SystemClock.uptimeMillis();
+            if (listener != null && p.trail.size() > 2) listener.onGesture(new ArrayList<float[]>(p.trail), keyCenters(), avgKeyW());
+            invalidate();
             return;
         }
         Key kk = p.key;

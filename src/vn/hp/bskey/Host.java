@@ -9,6 +9,8 @@ final class Host extends FrameLayout {
     boolean floating;
     int fx = -1, fy = -1;
     int widthPct = 88;
+    /** che do mot tay: 0 tat, 1 ban phim ben trai, 2 ben phai; side = thanh nut o phan con lai */
+    int oneHand; int ohPct = 80; View side;
 
     Host(Context c) { super(c); setClipChildren(false); }
 
@@ -17,7 +19,7 @@ final class Host extends FrameLayout {
         View k = getChildAt(0);
         for (int i = 1; i < getChildCount(); i++) {
             View o = getChildAt(i);
-            if (o.getVisibility() == GONE) continue;
+            if (o.getVisibility() == GONE || o == side) continue;
             o.measure(MeasureSpec.makeMeasureSpec(k.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(k.getMeasuredHeight(), MeasureSpec.EXACTLY));
         }
     }
@@ -25,7 +27,7 @@ final class Host extends FrameLayout {
         View k = getChildAt(0);
         for (int i = 1; i < getChildCount(); i++) {
             View o = getChildAt(i);
-            if (o.getVisibility() == GONE) continue;
+            if (o.getVisibility() == GONE || o == side) continue;
             o.layout(k.getLeft(), k.getTop(), k.getRight(), k.getBottom());
         }
     }
@@ -35,8 +37,10 @@ final class Host extends FrameLayout {
         if (!floating) {
             View k = getChildAt(0);
             int W = MeasureSpec.getSize(wSpec);
-            k.measure(MeasureSpec.makeMeasureSpec(W, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(hSpec), MeasureSpec.getMode(hSpec) == MeasureSpec.UNSPECIFIED ? MeasureSpec.UNSPECIFIED : MeasureSpec.AT_MOST));
+            int kw = oneHand != 0 ? W * ohPct / 100 : W;
+            k.measure(MeasureSpec.makeMeasureSpec(kw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(hSpec), MeasureSpec.getMode(hSpec) == MeasureSpec.UNSPECIFIED ? MeasureSpec.UNSPECIFIED : MeasureSpec.AT_MOST));
             measureOverlay();
+            if (side != null && side.getVisibility() != GONE) side.measure(MeasureSpec.makeMeasureSpec(W - kw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(k.getMeasuredHeight(), MeasureSpec.EXACTLY));
             setMeasuredDimension(W, k.getMeasuredHeight());
             return;
         }
@@ -52,7 +56,15 @@ final class Host extends FrameLayout {
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         if (getChildCount() == 0) return;
-        if (!floating) { View k = getChildAt(0); k.layout(0, 0, r - l, k.getMeasuredHeight()); layoutOverlay(); return; }
+        if (!floating) {
+            View k = getChildAt(0);
+            int W = r - l, kw = k.getMeasuredWidth(), kh = k.getMeasuredHeight();
+            int kx = oneHand == 2 ? W - kw : 0;
+            k.layout(kx, 0, kx + kw, kh);
+            if (side != null && side.getVisibility() != GONE) { int sx = oneHand == 2 ? 0 : kw; side.layout(sx, 0, sx + side.getMeasuredWidth(), kh); }
+            layoutOverlay();
+            return;
+        }
         View k = getChildAt(0);
         int W = r - l, H = b - t, kw = k.getMeasuredWidth(), kh = k.getMeasuredHeight();
         if (fx < 0) fx = (W - kw) / 2;

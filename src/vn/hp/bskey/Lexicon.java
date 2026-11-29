@@ -140,7 +140,7 @@ public final class Lexicon {
     }
     private static List<String> words(ArrayList<Cand> l) { List<String> r = new ArrayList<String>(); for (Cand c : l) r.add(c.w); return r; }
 
-    private float nextBoost(String prev, String w, boolean vietnamese, UserDict ud) {
+    float nextBoost(String prev, String w, boolean vietnamese, UserDict ud) {
         if (prev == null || prev.length() == 0) return 0;
         float b = 0;
         if (ud != null) b += Math.min(6, ud.bigram(prev, w) * 2f);

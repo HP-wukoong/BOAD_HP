@@ -238,6 +238,10 @@ public class SettingsActivity extends Activity {
 
         // ---- ban phim ----
         LinearLayout k = card("Bàn phím", "⌨");
+        k.addView(toggle("Gõ vuốt (vuốt qua các chữ: k-h-o-n-g → không)", "swipe", true));
+        k.addView(toggle("Hiện vệt vuốt phát sáng", "swipetrail", true));
+        k.addView(choice("Chế độ một tay", "onehand", new String[]{"Tắt", "Bên trái", "Bên phải"}, 0));
+        k.addView(tv("Dịch nhanh: nút 文A trên thanh công cụ (hoặc kéo từ khay) → gõ tiếng Việt, chữ đã dịch hiện thẳng vào ô chat; chạm \"→ Anh ⇆\" để đổi ngôn ngữ đích, Enter/✕ để xong. Cần Internet.", 12, SUB, false));
         k.addView(toggle("Hàng số riêng", "numrow", false));
         k.addView(choice("Chiều cao", "height", new String[]{"Thấp", "Vừa", "Cao"}, 1));
         k.addView(toggle("Bàn phím nổi (nút ⧉ trên bàn phím để bật nhanh)", "floating", false));
@@ -372,7 +376,7 @@ public class SettingsActivity extends Activity {
     private VoiceEngine.Svc firstSvc() { java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this); for (VoiceEngine.Svc s : l) if (!s.onDevice) return s; return l.isEmpty() ? null : l.get(0); }
 
     // ================= giong noi: dich vu, goi ngon ngu, thu =================
-    private TextView vStatus, vPack, vTest;
+    private TextView vStatus, vPack, vTest, vIme;
     private boolean pendingTest;
     private android.speech.SpeechRecognizer testSr, checkSr;
 
@@ -396,6 +400,12 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
         r.addView(b, lp);
         v.addView(r);
+        v.addView(choice("Cách nhận giọng", "vmode", new String[]{"Tự động (BS Việt → Google)", "Google voice typing (như Gboard)", "Chỉ bảng BS Việt"}, 0));
+        vIme = tv("", 12, SUB, false); v.addView(vIme);
+        v.addView(secondary("Bật \"Nhập liệu bằng giọng nói của Google\"", new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
+            try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); } catch (Throwable ignored) { }
+            android.widget.Toast.makeText(SettingsActivity.this, "Bật \"Nhập liệu bằng giọng nói của Google\" (Google voice typing) trong danh sách bàn phím", android.widget.Toast.LENGTH_LONG).show();
+        }}), wrap(4));
         v.addView(toggle("Ưu tiên nhận dạng ngoại tuyến (cần gói ngôn ngữ đã tải)", "voffline", false));
         vStatus = tv("", 12, SUB, false); v.addView(vStatus);
         vPack = tv("", 13, TXT, false); v.addView(vPack);
@@ -425,6 +435,12 @@ public class SettingsActivity extends Activity {
         }
         if (!VoicePanel.hasMic(this)) s.append("\n⚠ Bàn phím chưa có quyền micro.");
         vStatus.setText(s.toString());
+        if (vIme != null) {
+            String en = VoiceEngine.voiceImeLabel(this, true), any = VoiceEngine.voiceImeLabel(this, false);
+            vIme.setText(en != null ? "✓ Google voice typing: \"" + en + "\" đã bật — bàn phím sẽ chuyển sang khi cần, nói xong tự quay về BS Việt."
+                : any != null ? "⚠ Có \"" + any + "\" nhưng chưa bật. Bấm nút dưới, bật nó trong danh sách bàn phím (không cần đặt làm mặc định)."
+                : "⚠ Máy chưa có Google voice typing. Cài/cập nhật ứng dụng Google hoặc Gboard rồi bật nó.");
+        }
         checkPacks();
     }
 
@@ -456,6 +472,17 @@ public class SettingsActivity extends Activity {
     }
 
     private void downloadPack(String lang) {
+        // mo thang trang "Nhan dang giong noi ngoai tuyen" cua Google (giong Gboard), roi moi thu API he thong
+        if (VoiceEngine.openOfflinePacks(this)) {
+            android.widget.Toast.makeText(this, "Chọn Nhận dạng giọng nói ngoại tuyến (Offline speech recognition) → Tất cả → " + (lang.startsWith("vi") ? "Tiếng Việt" : "English (US)") + " → Tải xuống", android.widget.Toast.LENGTH_LONG).show();
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                try {
+                    java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this);
+                    if (!l.isEmpty()) { final android.speech.SpeechRecognizer s = VoiceEngine.create(this, l.get(0)); s.triggerModelDownload(VoiceEngine.intent(this, lang, false)); vPack.postDelayed(new Runnable() { public void run() { try { s.destroy(); } catch (Throwable ignored) { } } }, 5000); }
+                } catch (Throwable ignored) { }
+            }
+            return;
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this);
             if (!l.isEmpty()) {
