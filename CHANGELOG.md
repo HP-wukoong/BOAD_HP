@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## v2.2.0 (code 15) – 2026-11-30
+- **Đổi tên ứng dụng thành GBOAD HP** (tên trên màn hình, Cài đặt, file APK `GBOAD_HP_v*.apk`). Vẫn cập nhật đè được từ bản cũ.
+- **Sửa giọng nói "Dịch vụ đang bận"**: trang Cài đặt giữ kết nối tới dịch vụ nhận giọng (kiểm tra gói ngôn ngữ) làm bàn phím bị từ chối → nay trả kết nối ngay; bàn phím chờ rồi thử lại 3 lần, đổi dịch vụ, cuối cùng tự chuyển sang Google.
+- **Chế độ "Google (như Gboard)"**: nếu máy không có bàn phím Google voice typing thì mở thẳng **hộp thoại giọng nói của Google** (cùng bộ nhận giọng với Gboard), nói xong chữ tự chèn vào ô chat.
+- **Tải gói ngôn ngữ**: mở cài đặt Gboard thay cho trang "Thêm ngôn ngữ" trống của ứng dụng Google.
+- **Chọn kiểu danh sách sổ xuống** cho mọi mục chọn trong Cài đặt (giao diện, hiệu ứng, dịch vụ giọng nói, độ rung…), mục đang chọn có dấu ●.
+- **Chữ dài tự chạy** từ phải sang trái (dừng 1 giây ở đầu rồi chạy lặp): nút trong Cài đặt, thông báo trên màn ghi âm, ô xem nhanh bộ nhớ tạm, thanh mời thêm nhãn dán, hướng dẫn trong bảng nhãn dán.
+
 ## v2.1.0 (code 14) – 2026-11-30
 - **Gõ vuốt** (gesture typing): vuốt qua các chữ không dấu, từ điển trả về từ có dấu (k-h-o-n-g → **không**, d-u-o-c → **được**, n-g-u-o-i → **người**); tiếng Anh cũng được. Vệt vuốt phát sáng nhọn dần; thanh gợi ý hiện 2 từ thay thế; vuốt tiếp tự cách ra; gõ thêm phím dấu Telex ngay sau từ vuốt để sửa dấu (viết + j → việt). Bật/tắt trong Cài đặt.
 - **Chế độ một tay**: bàn phím thu 80% sang trái/phải (giữ chiều cao), thanh bên có nút ⇆ đổi bên và ⤢ trở lại bình thường. Nút trên thanh công cụ (khay) + lựa chọn trong Cài đặt.

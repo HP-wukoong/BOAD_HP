@@ -46,7 +46,7 @@ final class VoicePanel extends View {
     private int state = ST_IDLE;
     private String partial = "", status = "", lang = "vi-VN";
     private float level, levelT;
-    private int misses;
+    private int misses, busy;
     private boolean active;
     private int accent = 0xFF3DDC84;
     private final Paint pF = new Paint(Paint.ANTI_ALIAS_FLAG), pS = new Paint(Paint.ANTI_ALIAS_FLAG), pT = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -123,7 +123,7 @@ final class VoicePanel extends View {
     }
 
     private final RecognitionListener rl = new RecognitionListener() {
-        public void onReadyForSpeech(Bundle b) { state = ST_LISTEN; misses = Math.min(misses, 1); status = lang.startsWith("vi") ? "Mời nói tiếng Việt…" : "Speak English…"; invalidate(); }
+        public void onReadyForSpeech(Bundle b) { busy = 0; state = ST_LISTEN; misses = Math.min(misses, 1); status = lang.startsWith("vi") ? "Mời nói tiếng Việt…" : "Speak English…"; invalidate(); }
         public void onBeginningOfSpeech() { state = ST_SPEAK; status = "Đang nghe…"; invalidate(); }
         public void onRmsChanged(float db) { levelT = Math.max(0, Math.min(1, (db + 2) / 12f)); }
         public void onBufferReceived(byte[] b) { }
@@ -142,7 +142,12 @@ final class VoicePanel extends View {
             }
             if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
                 destroySr();
-                if (++misses < 3) { postDelayed(new Runnable() { public void run() { if (active) listen(); } }, 350); return; }
+                if (++busy <= 3) { status = "Dịch vụ đang bận — thử lại (" + busy + "/3)…"; invalidate(); postDelayed(new Runnable() { public void run() { if (active) listen(); } }, 700L * busy); return; }
+                busy = 0;
+                if (nextService("Dịch vụ đang bận")) return;
+                state = ST_ERR; status = "Dịch vụ đang bận — chuyển sang Google";
+                if (listener != null) listener.onVoiceFallback(lang);
+                invalidate(); return;
             }
             String why = VoiceEngine.errText(e);
             if (VoiceEngine.failover(e) && nextService(why)) return;
@@ -160,8 +165,8 @@ final class VoicePanel extends View {
             ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
             String t = r != null && !r.isEmpty() ? r.get(0) : partial;
             partial = "";
-            if (t != null && t.trim().length() > 0) { misses = 0; if (listener != null) listener.onVoiceFinal(t.trim()); }
-            if (active) listen();
+            if (t != null && t.trim().length() > 0) { misses = 0; busy = 0; if (listener != null) listener.onVoiceFinal(t.trim()); }
+            if (active) { state = ST_WORK; postDelayed(new Runnable() { public void run() { if (active) listen(); } }, 250); }
         }
         public void onPartialResults(Bundle b) {
             ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -253,14 +258,11 @@ final class VoicePanel extends View {
         String msg = partial.length() > 0 ? partial : status;
         if (msg.length() > 0) {
             pT.setTypeface(font); pT.setTextSize(Math.max(13 * d, 30 * sc));
-            float maxW = W - 40 * d;
-            String m2 = msg;
-            while (m2.length() > 1 && pT.measureText("…" + m2) > maxW) m2 = m2.substring(1);
-            if (!m2.equals(msg)) m2 = "…" + m2;
-            float tw = pT.measureText(m2), cy = Y(745);
+            float maxW = W - 56 * d;
+            float tw = Math.min(maxW, pT.measureText(msg)), cy = Y(745);
             pF.setColor(0xB30A0B0D); c.drawRoundRect(new RectF(W / 2f - tw / 2 - 14 * d, cy - 18 * d, W / 2f + tw / 2 + 14 * d, cy + 14 * d), 10 * d, 10 * d, pF);
             pT.setColor(partial.length() > 0 ? 0xFFFFFFFF : state == ST_ERR ? 0xFFFF8A8A : 0xFFFFD24A);
-            c.drawText(m2, W / 2f, cy + 5 * d, pT);
+            SkUi.marquee(c, msg, pT, W / 2f - tw / 2, W / 2f + tw / 2, cy + 5 * d, d, true);
         }
         postInvalidateOnAnimation();   // chi chay khi bang dang hien
     }

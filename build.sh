@@ -25,5 +25,5 @@ ni=zipfile.ZipInfo('classes.dex',date_time=(2026,1,1,0,0,0)); ni.compress_type=z
 zout.writestr(ni,open('build/classes.dex','rb').read()); zout.close()
 PY
 java -jar $T/uber.jar -a build/unsigned.apk -o build/out --ks "$KEYSTORE" --ksAlias vnkey --ksPass "$KS_PASS" --ksKeyPass "$KS_PASS"
-cp build/out/unsigned-aligned-signed.apk "build/BanPhim_BS_Viet_v$VER.apk"
-echo "OK -> build/BanPhim_BS_Viet_v$VER.apk"
+cp build/out/unsigned-aligned-signed.apk "build/GBOAD_HP_v$VER.apk"
+echo "OK -> build/GBOAD_HP_v$VER.apk"

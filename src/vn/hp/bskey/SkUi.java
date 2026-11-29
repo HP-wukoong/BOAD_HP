@@ -21,6 +21,34 @@ import android.view.View;
 final class SkUi {
     static final int FILL = Sakuga.FILL, SHADE = Sakuga.SHADE, LINE = Sakuga.LINE, ACC = Sakuga.ACCENT, INK = Sakuga.INK;
 
+    /**
+     * Chu chay: neu chu dai hon khung thi cuon tu phai sang trai (lap lai) de doc het noi dung.
+     * @return true neu dang chay (can ve lai)
+     */
+    static boolean marquee(Canvas c, String s, Paint p, float left, float right, float baseline, float d, boolean center) {
+        Paint.Align old = p.getTextAlign();
+        p.setTextAlign(Paint.Align.LEFT);
+        float w = p.measureText(s), box = right - left;
+        if (w <= box) {
+            c.drawText(s, center ? left + (box - w) / 2 : left, baseline, p);
+            p.setTextAlign(old);
+            return false;
+        }
+        float gap = 40 * d, period = w + gap;
+        long t = SystemClock.uptimeMillis();
+        float pause = 1200, speed = 38 * d / 1000f;            // dung 1.2s o dau roi chay
+        float cycle = pause + period / speed;
+        float ph = t % (long) cycle;
+        float off = ph < pause ? 0 : (ph - pause) * speed;
+        c.save();
+        c.clipRect(left, baseline - p.getTextSize() * 1.3f, right, baseline + p.getTextSize() * 0.5f);
+        c.drawText(s, left - off, baseline, p);
+        if (off > 0) c.drawText(s, left - off + period, baseline, p);
+        c.restore();
+        p.setTextAlign(old);
+        return true;
+    }
+
     /** Lop phu ve hieu ung tren toan man (khong nhan cham). */
     static final class FxLayer extends View {
         final Sakuga fx;
@@ -107,7 +135,9 @@ final class SkUi {
 
         @Override protected void onMeasure(int w, int h) {
             pt.setTextSize(d * (primary ? 17 : 14.5f));
-            int W = View.MeasureSpec.getMode(w) == View.MeasureSpec.EXACTLY ? View.MeasureSpec.getSize(w) : (int) (pt.measureText(text) + d * (primary ? 64 : 40));
+            int want = (int) (pt.measureText(text) + d * (primary ? 64 : 40));
+            int mode = View.MeasureSpec.getMode(w), size = View.MeasureSpec.getSize(w);
+            int W = mode == View.MeasureSpec.EXACTLY ? size : mode == View.MeasureSpec.AT_MOST ? Math.min(want, size) : want;
             setMeasuredDimension(W, (int) (d * (primary ? 58 : 46)));
         }
 
@@ -170,9 +200,9 @@ final class SkUi {
             pf.setStyle(Paint.Style.STROKE); pf.setStrokeWidth(bw); pf.setColor(primary ? LINE : 0xFF8A80E8); c.drawRoundRect(r, rad, rad, pf);
             pt.setColor(inv ? FILL : INK);
             Paint.FontMetrics fm = pt.getFontMetrics();
-            c.drawText(text, r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2, pt);
+            boolean run = marquee(c, text, pt, r.left + rad * 0.7f, r.right - rad * 0.7f, r.centerY() - (fm.ascent + fm.descent) / 2, d, true);
             c.restore();
-            if (!still) postInvalidateOnAnimation(); else last = 0;
+            if (!still) postInvalidateOnAnimation(); else { last = 0; if (run) postInvalidateDelayed(16); }
         }
     }
 

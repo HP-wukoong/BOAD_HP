@@ -27,13 +27,13 @@
             </intent-filter>
         </activity>
         <receiver android:name="vn.hp.bskey.InstallReceiver" android:exported="false"/>
-        <activity android:name="vn.hp.bskey.StickerActivity" android:exported="true" android:label="Lưu nhãn dán BS" android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" android:excludeFromRecents="true" android:taskAffinity="vn.hp.bskey.sticker" android:windowSoftInputMode="adjustResize">
-            <intent-filter android:label="Lưu nhãn dán BS">
+        <activity android:name="vn.hp.bskey.StickerActivity" android:exported="true" android:label="Lưu nhãn dán GBOAD HP" android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar" android:excludeFromRecents="true" android:taskAffinity="vn.hp.bskey.sticker" android:windowSoftInputMode="adjustResize">
+            <intent-filter android:label="Lưu nhãn dán GBOAD HP">
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="image/*"/>
             </intent-filter>
-            <intent-filter android:label="Lưu nhãn dán BS">
+            <intent-filter android:label="Lưu nhãn dán GBOAD HP">
                 <action android:name="android.intent.action.SEND_MULTIPLE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="image/*"/>

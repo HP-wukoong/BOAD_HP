@@ -254,6 +254,16 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         super.onFinishInputView(finishing);
     }
 
+    @Override public void onStartInput(EditorInfo attr, boolean restarting) {
+        super.onStartInput(attr, restarting);
+        // ket qua hop thoai giong noi cua Google: chen ngay ca khi ban phim chua hien lai
+        String pv = pendingVoice;
+        if (pv != null) {
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) { pendingVoice = null; ic.commitText(voiceText(pv), 1); }
+        }
+    }
+
     @Override public void onFinishInput() { resetWord(); super.onFinishInput(); }
 
     @Override public void onUpdateSelection(int os, int oe, int ns, int ne, int cs, int ce) {
@@ -663,7 +673,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private void openVoice() {
         if (voice == null) return;
         int vm = Prefs.sp(this).getInt("vmode", 0);
-        if (vm == 1) { if (switchToVoiceIme()) return; toast("Chưa bật \"Nhập liệu bằng giọng nói của Google\" — dùng bảng giọng nói của BS Việt"); }
+        if (vm == 1) { if (switchToVoiceIme()) return; openGoogleVoiceDialog(p.vietnamese ? "vi-VN" : "en-US"); return; }
         commitWord(false);
         closeStickers();
         voiceFirst = true;
@@ -729,6 +739,11 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     @Override public void onVoiceFallback(String lang) {
         closeVoice();
         if (Prefs.sp(this).getInt("vmode", 0) != 2 && switchToVoiceIme()) return;
+        openGoogleVoiceDialog(lang);
+    }
+
+    /** hop thoai "Noi ngay" cua Google (cung bo nhan giong voi Gboard), ket qua chen vao o nhap khi quay lai */
+    private void openGoogleVoiceDialog(String lang) {
         try {
             Intent i = new Intent(this, VoiceActivity.class).setAction(VoiceActivity.ACT_RECOGNIZE).putExtra("lang", lang);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);

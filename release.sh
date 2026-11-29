@@ -13,7 +13,7 @@ KS=$(mktemp --suffix=.jks)
 trap 'rm -f "$KS"' EXIT
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/release.jks.enc -out "$KS" -pass pass:"$KS_FILE_PASS"
 KEYSTORE="$KS" KS_PASS=vnkey123 ./build.sh
-APK="BanPhim_BS_Viet_v$NAME.apk"
+APK="GBOAD_HP_v$NAME.apk"
 cp "build/$APK" releases/
 SHA=$(sha256sum "releases/$APK" | cut -d' ' -f1)
 python3 - "$CODE" "$NAME" "$APK" "$SHA" "$NOTES" <<'PY'

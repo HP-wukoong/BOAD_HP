@@ -17,7 +17,7 @@ public class InstallReceiver extends BroadcastReceiver {
                 try { c.startActivity(confirm); } catch (Throwable t) { Toast.makeText(c, "Mở cài đặt bàn phím để xác nhận cập nhật", Toast.LENGTH_LONG).show(); }
             }
         } else if (st == PackageInstaller.STATUS_SUCCESS) {
-            Toast.makeText(c, "Đã cập nhật Bàn phím BS Việt", Toast.LENGTH_SHORT).show();
+            Toast.makeText(c, "Đã cập nhật GBOAD HP", Toast.LENGTH_SHORT).show();
         } else {
             String m = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             Toast.makeText(c, "Cập nhật thất bại: " + (m == null ? st : m), Toast.LENGTH_LONG).show();

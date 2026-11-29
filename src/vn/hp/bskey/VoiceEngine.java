@@ -146,9 +146,8 @@ final class VoiceEngine {
     /** mo trang tai goi nhan dang ngoai tuyen (Google app / Gboard / Speech Services) */
     static boolean openOfflinePacks(Context c) {
         String[][] comps = {
-            {PKG_GOOGLE, "com.google.android.voicesearch.greco3.languagepack.InstallActivity"},
-            {PKG_SPEECH, "com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodSettingsActivity"},
             {"com.google.android.inputmethod.latin", "com.google.android.apps.inputmethod.latin.preference.SettingsActivity"},
+            {PKG_SPEECH, "com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodSettingsActivity"},
         };
         for (String[] cp : comps) {
             try {

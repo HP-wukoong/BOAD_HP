@@ -1,4 +1,4 @@
-# BOAD_HP – Bàn phím BS Việt
+# BOAD_HP – GBOAD HP
 
 Bàn phím Android **tiếng Việt + tiếng Anh** theo phong cách **Black Shark**, viết bằng Java thuần (không có thư viện native) nên chạy được trên máy chỉ hỗ trợ 64-bit như **vivo X200 Pro mini / OriginOS**.
 
@@ -20,10 +20,10 @@ Bàn phím Android **tiếng Việt + tiếng Anh** theo phong cách **Black Sha
 | Cập nhật | Tự kiểm tra bản mới trên GitHub, tải & cài trong app |
 
 ## Cài đặt
-1. Cài APK, mở app **Bàn phím BS Việt**.
-2. Nhấn *1. Bật bàn phím trong Cài đặt* → bật **Bàn phím BS Việt**.
+1. Cài APK, mở app **GBOAD HP**.
+2. Nhấn *1. Bật bàn phím trong Cài đặt* → bật **GBOAD HP**.
 3. Nhấn *2. Chọn làm bàn phím đang dùng*.
-4. Lần đầu cập nhật trong app: cho phép *Cài ứng dụng không rõ nguồn* cho Bàn phím BS Việt.
+4. Lần đầu cập nhật trong app: cho phép *Cài ứng dụng không rõ nguồn* cho GBOAD HP.
 
 ## Cập nhật tự động hoạt động thế nào
 - Bàn phím đọc `update.json` (tối đa 6 giờ/lần). Nếu `versionCode` lớn hơn bản đang cài, thanh công cụ hiện nút **⬆ vX.Y.Z**.

@@ -36,7 +36,7 @@ public class VoiceActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) {
         boolean ok = r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        Toast.makeText(this, ok ? "Đã cho phép micro — quay lại chạm 🎤 để nói" : "Chưa có quyền micro: vào Cài đặt > Ứng dụng > Bàn phím BS Việt > Quyền", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, ok ? "Đã cho phép micro — quay lại chạm 🎤 để nói" : "Chưa có quyền micro: vào Cài đặt > Ứng dụng > GBOAD HP > Quyền", Toast.LENGTH_LONG).show();
         BsIME.voiceReady = ok;
         finish();
     }

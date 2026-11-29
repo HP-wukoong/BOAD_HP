@@ -1003,7 +1003,7 @@ public class KeyboardView extends View {
             Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview; c.r.set(L, s1.top + dp(4), L + slot * 2, s1.bottom - dp(4)); chips.add(c);
             pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(GREEN); pStroke.setAlpha(170); cv.drawRoundRect(c.r, dp(6), dp(6), pStroke); pStroke.setAlpha(255);
             pText.setTextSize(dp(12)); pText.setTypeface(fontLex); pText.setColor(0xFFB6F5CF);
-            cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
+            if (SkUi.marquee(cv, "📋 " + c.label.replace('\n', ' '), pText, c.r.left + dp(8), c.r.right - dp(8), c.r.centerY() + dp(4), d, true)) postInvalidateDelayed(16);
             start = 2;
         }
         for (int i = 0; i < acts.length && start + i < 6; i++) {
@@ -1395,7 +1395,7 @@ public class KeyboardView extends View {
             pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(ink); pStroke.setAlpha(170);
             cv.drawRoundRect(c.r, dp(6), dp(6), pStroke); pStroke.setAlpha(255);
             pText.setTextSize(dp(12)); pText.setTypeface(font); pText.setColor(bs() ? 0xFFB6F5CF : cText);
-            cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
+            if (SkUi.marquee(cv, "📋 " + c.label.replace('\n', ' '), pText, c.r.left + dp(8), c.r.right - dp(8), c.r.centerY() + dp(4), d, true)) postInvalidateDelayed(16);
             x0 = c.r.right + dp(4); avail = x1 - x0;
         }
         float iw = avail / acts.length;
@@ -1757,11 +1757,8 @@ public class KeyboardView extends View {
         drawIcon(cv, A_STICKER, icx + dp(2), icy, bar.height() * 0.62f, ink);
         pText.setTypeface(fontLex); pText.setTextSize(dp(12)); pText.setColor(0xFFE8F6FF);
         float tl = icx + rr * 0.9f, tr = add.r.left - dp(6);
-        String t = ellipsize(offerLabel, tr - tl);
-        pText.setTextAlign(Paint.Align.LEFT);
         Paint.FontMetrics fm = pText.getFontMetrics();
-        cv.drawText(t, tl, icy - (fm.ascent + fm.descent) / 2, pText);
-        pText.setTextAlign(Paint.Align.CENTER);
+        if (SkUi.marquee(cv, offerLabel, pText, tl, tr, icy - (fm.ascent + fm.descent) / 2, d, false)) postInvalidateDelayed(16);
         Chip whole = new Chip(); whole.action = A_OFFER_ADD; whole.r.set(bar.left, bar.top, add.r.left, bar.bottom); chips.add(whole);
     }
 

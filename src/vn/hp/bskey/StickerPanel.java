@@ -294,7 +294,9 @@ final class StickerPanel extends View {
     private void empty(Canvas c, int W, float top, float H, String[] ls) {
         pT.setTextSize(d * 12.5f); pT.setColor(0xAAFFFFFF);
         float yy = top + (H - top) / 2 - ls.length * d * 10 + d * 10;
-        for (String l : ls) { c.drawText(l, W / 2f, yy, pT); yy += d * 20; }
+        boolean run = false;
+        for (String l : ls) { run |= SkUi.marquee(c, l, pT, d * 12, W - d * 12, yy, d, true); yy += d * 20; }
+        if (run) postInvalidateDelayed(16);
     }
 
     // ---- emoji ----
@@ -327,7 +329,7 @@ final class StickerPanel extends View {
 
     // ---- nhan dan ----
     private void drawStickers(Canvas c, int W, int H) {
-        if (items.isEmpty()) empty(c, W, headerH, H, new String[]{"Chưa có nhãn dán nào.", "Chép ảnh / GIF / link ảnh từ bình luận → nút Dán", "Nút ảnh: chọn trong máy · nút lục giác: tạo nhãn có chữ", "Hoặc Chia sẻ ảnh → \"Lưu nhãn dán BS\""});
+        if (items.isEmpty()) empty(c, W, headerH, H, new String[]{"Chưa có nhãn dán nào.", "Chép ảnh / GIF / link ảnh từ bình luận → nút Dán", "Nút ảnh: chọn trong máy · nút lục giác: tạo nhãn có chữ", "Hoặc Chia sẻ ảnh → \"Lưu nhãn dán GBOAD HP\""});
         float top = headerH + d * 4 - scroll[TAB_STICKER];
         for (int i = 0; i < items.size(); i++) {
             int r = i / cols, col = i % cols;

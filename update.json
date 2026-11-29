@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "2.1.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v2.1.0.apk",
-  "sha256": "e949f86396d64276eb6c3ba9cbc8b3927a03f213f911757d848005adad18760a",
-  "notes": "Gõ vuốt (tiếng Việt có dấu từ vuốt không dấu); chế độ một tay; dịch nhanh trên bàn phím; giọng nói chuyển sang Google voice typing như Gboard khi cần; mở đúng trang tải gói ngôn ngữ ngoại tuyến."
+  "versionCode": 15,
+  "versionName": "2.2.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.2.0.apk",
+  "sha256": "ccc37662c6c4488525e7261bb4f254047a48f6731cd0ed955b5ffb8a8be35324",
+  "notes": "Đổi tên GBOAD HP; sửa giọng nói báo 'dịch vụ đang bận'; chế độ Google như Gboard mở hộp thoại giọng nói Google; chọn dạng danh sách sổ xuống; chữ dài tự chạy."
 }

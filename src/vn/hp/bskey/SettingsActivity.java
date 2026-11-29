@@ -78,7 +78,7 @@ public class SettingsActivity extends Activity {
         if (downloading) return;
         if (updInfo == null) { checkUpdate(true); return; }
         if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-            updStatus.setText("Hãy cho phép \"Cài ứng dụng không rõ nguồn\" cho Bàn phím BS Việt, rồi quay lại nhấn Tải & cài.");
+            updStatus.setText("Hãy cho phép \"Cài ứng dụng không rõ nguồn\" cho GBOAD HP, rồi quay lại nhấn Tải & cài.");
             try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName()))); } catch (Throwable ignored) { }
             return;
         }
@@ -120,7 +120,7 @@ public class SettingsActivity extends Activity {
 
         // ---- dau trang ----
         TextView logo = new TextView(this);
-        logo.setText("BS·VIỆT"); logo.setTextSize(34); logo.setTypeface(tech, Typeface.BOLD); logo.setLetterSpacing(0.08f);
+        logo.setText("GBOAD HP"); logo.setTextSize(34); logo.setTypeface(tech, Typeface.BOLD); logo.setLetterSpacing(0.08f);
         logo.getPaint().setShader(new LinearGradient(0, 0, dp(260), 0, new int[]{0xFF00E5FF, 0xFFB14BFF, 0xFFFF3DAA}, null, Shader.TileMode.CLAMP));
         logo.setShadowLayer(dp(14), 0, 0, 0x8800E5FF);
         root.addView(logo);
@@ -177,7 +177,7 @@ public class SettingsActivity extends Activity {
         pm.addView(permRow("Bàn phím đã bật", "Bật trong Cài đặt › Bàn phím", new Check() { public boolean ok() { return imeEnabled(); } }, new Runnable() { public void run() {
             try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); } catch (Throwable ignored) { }
         }}));
-        pm.addView(permRow("Là bàn phím mặc định", "Chọn BS Việt khi gõ", new Check() { public boolean ok() { return imeSelected(); } }, new Runnable() { public void run() {
+        pm.addView(permRow("Là bàn phím mặc định", "Chọn GBOAD HP khi gõ", new Check() { public boolean ok() { return imeSelected(); } }, new Runnable() { public void run() {
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE); if (imm != null) imm.showInputMethodPicker();
         }}));
 
@@ -212,7 +212,7 @@ public class SettingsActivity extends Activity {
         sc.addView(toggle("Dùng bộ có sẵn: ko→không, dc→được, bn→bạn, ntn→như thế nào…", "sc_builtin", true));
         sc.addView(tv("Gõ tắt của tôi — mỗi dòng: tắt = đầy đủ", 13, TXT, false));
         final EditText scEt = new EditText(this);
-        scEt.setText(sp.getString("sc_user", "")); scEt.setHint("vd:\nbsv = Bàn phím BS Việt\nđcv = địa chỉ của tôi…");
+        scEt.setText(sp.getString("sc_user", "")); scEt.setHint("vd:\nbsv = GBOAD HP\nđcv = địa chỉ của tôi…");
         scEt.setTextColor(TXT); scEt.setHintTextColor(SUB); scEt.setTypeface(lex); scEt.setMinLines(3); scEt.setGravity(Gravity.TOP);
         scEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         scEt.setBackground(glass(dp(14), 0x22FFFFFF, 0x10FFFFFF)); scEt.setPadding(dp(14), dp(10), dp(14), dp(10));
@@ -234,7 +234,7 @@ public class SettingsActivity extends Activity {
         sk.addView(r2, full(4));
         SkUi.Button create = primary("Tạo nhãn dán có chữ", "kachi", stickerTap(StickerActivity.ACT_CREATE));
         sk.addView(create, full(10));
-        sk.addView(tv("Lấy sticker từ bình luận Facebook/Zalo/Messenger: nhấn giữ ảnh → Sao chép (hoặc Sao chép liên kết ảnh) → 📋; hoặc Chia sẻ ảnh → \"Lưu nhãn dán BS\". GIF/WebP động giữ nguyên chuyển động.", 12, SUB, false));
+        sk.addView(tv("Lấy sticker từ bình luận Facebook/Zalo/Messenger: nhấn giữ ảnh → Sao chép (hoặc Sao chép liên kết ảnh) → 📋; hoặc Chia sẻ ảnh → \"Lưu nhãn dán GBOAD HP\". GIF/WebP động giữ nguyên chuyển động.", 12, SUB, false));
 
         // ---- ban phim ----
         LinearLayout k = card("Bàn phím", "⌨");
@@ -310,15 +310,19 @@ public class SettingsActivity extends Activity {
         r.setPadding(0, dp(6), 0, dp(6));
         r.addView(tv(label, 15, TXT, false), new LinearLayout.LayoutParams(0, -2, 1));
         final int[] cur = {Prefs.clampFx(sp.getInt(key, def))};
-        final SkUi.Button b = secondary(Prefs.FX_NAMES[cur[0]] + "  ›", null);
-        b.onTap = new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
+        final SkUi.Button b = secondary(Prefs.FX_NAMES[cur[0]] + "  ▾", null);
+        final String lab = label;
+        b.onTap = new SkUi.Button.OnTap() { public void tap(final SkUi.Button bb) {
+            final String[] names = new String[Prefs.FX_ORDER.length];
             int pos = 0;
-            for (int i = 0; i < Prefs.FX_ORDER.length; i++) if (Prefs.FX_ORDER[i] == cur[0]) pos = i;
-            cur[0] = Prefs.FX_ORDER[(pos + 1) % Prefs.FX_ORDER.length];
-            sp.edit().putInt(key, cur[0]).commit();
-            bb.setText(Prefs.FX_NAMES[cur[0]] + "  ›");
-            bb.requestLayout();
-            if (fxPad != null) fxPad.demo(letter);
+            for (int i = 0; i < names.length; i++) { names[i] = Prefs.FX_NAMES[Prefs.FX_ORDER[i]]; if (Prefs.FX_ORDER[i] == cur[0]) pos = i; }
+            pickList(lab, names, pos, new OnPick() { public void pick(int i) {
+                cur[0] = Prefs.FX_ORDER[i];
+                sp.edit().putInt(key, cur[0]).commit();
+                bb.setText(Prefs.FX_NAMES[cur[0]] + "  ▾");
+                bb.requestLayout();
+                if (fxPad != null) fxPad.demo(letter);
+            }});
         }};
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
         r.addView(b, lp);
@@ -392,15 +396,17 @@ public class SettingsActivity extends Activity {
         LinearLayout r = hrow(); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(6), 0, dp(6));
         r.addView(tv("Dịch vụ nhận giọng", 15, TXT, false), new LinearLayout.LayoutParams(0, -2, 1));
         final int[] ci = {cur};
-        final SkUi.Button b = secondary(names[cur] + "  ›", null);
-        b.onTap = new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
-            ci[0] = (ci[0] + 1) % names.length; sp.edit().putString("vsvc", ids[ci[0]]).apply();
-            bb.setText(names[ci[0]] + "  ›"); bb.requestLayout(); refreshPerms();
+        final SkUi.Button b = secondary(names[cur] + "  ▾", null);
+        b.onTap = new SkUi.Button.OnTap() { public void tap(final SkUi.Button bb) {
+            pickList("Dịch vụ nhận giọng", names, ci[0], new OnPick() { public void pick(int i) {
+                ci[0] = i; sp.edit().putString("vsvc", ids[ci[0]]).apply();
+                bb.setText(names[ci[0]] + "  ▾"); bb.requestLayout(); refreshPerms();
+            }});
         }};
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
         r.addView(b, lp);
         v.addView(r);
-        v.addView(choice("Cách nhận giọng", "vmode", new String[]{"Tự động (BS Việt → Google)", "Google voice typing (như Gboard)", "Chỉ bảng BS Việt"}, 0));
+        v.addView(choice("Cách nhận giọng", "vmode", new String[]{"Tự động (GBOAD HP → Google)", "Google (như Gboard)", "Chỉ bảng GBOAD HP"}, 0));
         vIme = tv("", 12, SUB, false); v.addView(vIme);
         v.addView(secondary("Bật \"Nhập liệu bằng giọng nói của Google\"", new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
             try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); } catch (Throwable ignored) { }
@@ -437,7 +443,7 @@ public class SettingsActivity extends Activity {
         vStatus.setText(s.toString());
         if (vIme != null) {
             String en = VoiceEngine.voiceImeLabel(this, true), any = VoiceEngine.voiceImeLabel(this, false);
-            vIme.setText(en != null ? "✓ Google voice typing: \"" + en + "\" đã bật — bàn phím sẽ chuyển sang khi cần, nói xong tự quay về BS Việt."
+            vIme.setText(en != null ? "✓ Google voice typing: \"" + en + "\" đã bật — bàn phím sẽ chuyển sang khi cần, nói xong tự quay về GBOAD HP."
                 : any != null ? "⚠ Có \"" + any + "\" nhưng chưa bật. Bấm nút dưới, bật nó trong danh sách bàn phím (không cần đặt làm mặc định)."
                 : "⚠ Máy chưa có Google voice typing. Cài/cập nhật ứng dụng Google hoặc Gboard rồi bật nó.");
         }
@@ -455,10 +461,19 @@ public class SettingsActivity extends Activity {
             checkSr = VoiceEngine.create(this, l.get(0));
             vPack.setText("Đang kiểm tra gói ngôn ngữ…");
             checkSr.checkRecognitionSupport(VoiceEngine.intent(this, "vi-VN", false), getMainExecutor(), new android.speech.RecognitionSupportCallback() {
-                public void onSupportResult(android.speech.RecognitionSupport rs) { vPack.setText("Tiếng Việt: " + packState(rs, "vi") + "\nEnglish: " + packState(rs, "en")); }
-                public void onError(int e) { vPack.setText("Gói ngôn ngữ: dịch vụ không cho kiểm tra (" + VoiceEngine.errText(e) + "). Tiếng Việt trực tuyến vẫn dùng được khi có mạng."); }
+                public void onSupportResult(android.speech.RecognitionSupport rs) { vPack.setText("Tiếng Việt: " + packState(rs, "vi") + "\nEnglish: " + packState(rs, "en")); releaseCheck(); }
+                public void onError(int e) { releaseCheck(); vPack.setText("Gói ngôn ngữ: dịch vụ không cho kiểm tra (" + VoiceEngine.errText(e) + "). Tiếng Việt trực tuyến vẫn dùng được khi có mạng."); }
             });
         } catch (Throwable t) { vPack.setText("Gói ngôn ngữ: không kiểm tra được trên dịch vụ này."); }
+    }
+
+    /** tra ket noi dich vu ngay (giu lai se lam ban phim bao "Dich vu dang ban") */
+    private void releaseCheck() { if (checkSr != null) { try { checkSr.destroy(); } catch (Throwable ignored) { } checkSr = null; } }
+
+    @Override protected void onPause() {
+        super.onPause();
+        releaseCheck();
+        if (testSr != null) { try { testSr.destroy(); } catch (Throwable ignored) { } testSr = null; }
     }
 
     private static boolean has(java.util.List<String> l, String p) { if (l == null) return false; for (String s : l) if (s != null && s.toLowerCase(java.util.Locale.ROOT).startsWith(p)) return true; return false; }
@@ -474,7 +489,7 @@ public class SettingsActivity extends Activity {
     private void downloadPack(String lang) {
         // mo thang trang "Nhan dang giong noi ngoai tuyen" cua Google (giong Gboard), roi moi thu API he thong
         if (VoiceEngine.openOfflinePacks(this)) {
-            android.widget.Toast.makeText(this, "Chọn Nhận dạng giọng nói ngoại tuyến (Offline speech recognition) → Tất cả → " + (lang.startsWith("vi") ? "Tiếng Việt" : "English (US)") + " → Tải xuống", android.widget.Toast.LENGTH_LONG).show();
+            android.widget.Toast.makeText(this, "Gboard: Nhập liệu bằng giọng nói → Nhận dạng giọng nói ngoại tuyến (nếu có) → " + (lang.startsWith("vi") ? "Tiếng Việt" : "English (US)") + " → Tải xuống", android.widget.Toast.LENGTH_LONG).show();
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 try {
                     java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this);
@@ -545,6 +560,7 @@ public class SettingsActivity extends Activity {
                         java.util.ArrayList<String> r = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
                         vTest.setTextColor(0xFF3DFFB0);
                         vTest.setText(r != null && !r.isEmpty() ? "✓ [" + s.label + "] \"" + r.get(0) + "\" — giọng nói hoạt động tốt!" : "✓ Không nghe thấy gì, thử lại");
+                        vTest.post(new Runnable() { public void run() { if (testSr != null) { try { testSr.destroy(); } catch (Throwable ignored) { } testSr = null; } } });
                     }
                     public void onPartialResults(Bundle b) {
                         java.util.ArrayList<String> r = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
@@ -718,15 +734,59 @@ public class SettingsActivity extends Activity {
         r.addView(tv(label, 15, TXT, false), new LinearLayout.LayoutParams(0, -2, 1));
         final int[] cur = {Math.max(0, Math.min(items.length - 1, sp.getInt(key, def)))};
         final SkUi.Button b = secondary(items[cur[0]] + "  ›", null);
-        b.onTap = new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
-            cur[0] = (cur[0] + 1) % items.length;
-            sp.edit().putInt(key, cur[0]).apply();
-            bb.setText(items[cur[0]] + "  ›");
-            bb.requestLayout();
-            if (key.equals("accent")) bb.postDelayed(new Runnable() { public void run() { recreate(); } }, 350);
+        b.setText(items[cur[0]] + "  ▾");
+        b.onTap = new SkUi.Button.OnTap() { public void tap(final SkUi.Button bb) {
+            pickList(label, items, cur[0], new OnPick() { public void pick(int i) {
+                cur[0] = i;
+                sp.edit().putInt(key, cur[0]).apply();
+                bb.setText(items[cur[0]] + "  ▾");
+                bb.requestLayout();
+                if (key.equals("accent")) bb.postDelayed(new Runnable() { public void run() { recreate(); } }, 350);
+            }});
         }};
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
         r.addView(b, lp);
         return r;
+    }
+
+    // ================= danh sach chon (so xuong) =================
+    interface OnPick { void pick(int i); }
+
+    private void pickList(String title, final String[] items, int cur, final OnPick cb) {
+        final android.app.Dialog dlg = new android.app.Dialog(this);
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(6), dp(14), dp(6), dp(10));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xF2121634, 0xF20B0E1A, 0xF2101A22});
+        bg.setCornerRadius(dp(24)); bg.setStroke(dp(1), 0x5500E5FF);
+        box.setBackground(bg);
+        TextView t = tv(title.toUpperCase(java.util.Locale.ROOT), 14, 0xFFFFFFFF, true); t.setTypeface(tech, Typeface.BOLD); t.setPadding(dp(16), 0, dp(16), dp(8));
+        box.addView(t);
+        LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < items.length; i++) {
+            final int idx = i;
+            LinearLayout row = hrow(); row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(16), dp(13), dp(16), dp(13));
+            TextView l = tv(items[i], 15, i == cur ? acc : TXT, i == cur);
+            row.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView mk = tv(i == cur ? "●" : "○", 15, i == cur ? acc : 0x66FFFFFF, false);
+            row.addView(mk);
+            if (i == cur) { GradientDrawable sel = new GradientDrawable(); sel.setColor((acc & 0x00FFFFFF) | 0x1F000000); sel.setCornerRadius(dp(14)); row.setBackground(sel); }
+            row.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                dlg.dismiss(); cb.pick(idx);
+            }});
+            list.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        ScrollView sv = new ScrollView(this); sv.addView(list);
+        box.addView(sv, new LinearLayout.LayoutParams(-1, -2));
+        dlg.setContentView(box);
+        android.view.Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.86f), -2);
+            w.setDimAmount(0.55f);
+        }
+        dlg.show();
     }
 }
