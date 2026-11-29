@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.ImageDecoder;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Animatable;
@@ -148,18 +149,10 @@ final class StickerPanel extends View {
         // thanh tieu de: ABC | Nhan dan | Dan | +
         float bh = headerH - d * 10, y0 = d * 5;
         btn[0].set(d * 6, y0, d * 6 + 64 * d, y0 + bh);
-        btn[3].set(W - d * 6 - 46 * d, y0, W - d * 6, y0 + bh);
-        btn[2].set(btn[3].left - d * 6 - 46 * d, y0, btn[3].left - d * 6, y0 + bh);
-        btn[1].set(btn[2].left - d * 6 - 46 * d, y0, btn[2].left - d * 6, y0 + bh);
-        String[] lab = {"ABC", "📋", "🖼", "＋"};
-        for (int i = 0; i < 4; i++) {
-            boolean dn = downBtn == i;
-            pF.setColor(dn ? (accent & 0x00FFFFFF) | 0x55000000 : 0x22FFFFFF); c.drawRoundRect(btn[i], d * 10, d * 10, pF);
-            pS.setColor((accent & 0x00FFFFFF) | 0xAA000000); pS.setStrokeWidth(d); c.drawRoundRect(btn[i], d * 10, d * 10, pS);
-            pT.setTextSize(d * (i == 0 ? 13 : 16)); pT.setColor(i == 0 ? accent : 0xFFFFFFFF);
-            Paint.FontMetrics fm = pT.getFontMetrics();
-            c.drawText(lab[i], btn[i].centerX(), btn[i].centerY() - (fm.ascent + fm.descent) / 2, pT);
-        }
+        btn[3].set(W - d * 6 - 52 * d, y0, W - d * 6, y0 + bh);
+        btn[2].set(btn[3].left - d * 8 - 52 * d, y0, btn[3].left - d * 8, y0 + bh);
+        btn[1].set(btn[2].left - d * 8 - 52 * d, y0, btn[2].left - d * 8, y0 + bh);
+        for (int i = 0; i < 4; i++) drawButton(c, i, downBtn == i);
         pT.setTextSize(d * 13); pT.setColor(0xCCFFFFFF);
         float tx = (btn[0].right + btn[1].left) / 2;
         c.drawText("Nhãn dán · " + items.size(), tx, headerH / 2 + d * 4.5f, pT);
@@ -169,7 +162,7 @@ final class StickerPanel extends View {
         c.clipRect(0, headerH, W, H);
         if (items.isEmpty()) {
             pT.setTextSize(d * 12.5f); pT.setColor(0xAAFFFFFF);
-            String[] ls = {"Chưa có nhãn dán nào.", "📋  Chép ảnh / GIF / link ảnh từ bình luận rồi nhấn 📋", "🖼  Chọn ảnh, GIF trong máy · ＋ tạo nhãn dán có chữ", "↗  Hoặc Chia sẻ ảnh → \"Lưu nhãn dán BS\""};
+            String[] ls = {"Chưa có nhãn dán nào.", "Chép ảnh / GIF / link ảnh từ bình luận → nút Dán (thứ 2)", "Nút ảnh: chọn trong máy · nút lục giác: tạo nhãn có chữ", "Hoặc Chia sẻ ảnh → \"Lưu nhãn dán BS\""};
             float yy = headerH + (H - headerH) / 2 - d * 30;
             for (String l : ls) { c.drawText(l, W / 2f, yy, pT); yy += d * 20; }
         }
@@ -211,6 +204,85 @@ final class StickerPanel extends View {
             }
         }
         c.restore();
+    }
+
+    // ---------- nut tieu de kieu tuong lai: khung vat goc, vien neon gradient, bieu tuong net phat sang ----------
+    private static final int CYAN = 0xFF00E5FF;
+    private final Paint pG = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private Path chamfer(RectF r, float k) {
+        Path p = new Path();
+        p.moveTo(r.left + k, r.top); p.lineTo(r.right - k, r.top); p.lineTo(r.right, r.top + k); p.lineTo(r.right, r.bottom - k);
+        p.lineTo(r.right - k, r.bottom); p.lineTo(r.left + k, r.bottom); p.lineTo(r.left, r.bottom - k); p.lineTo(r.left, r.top + k); p.close();
+        return p;
+    }
+
+    private void neon(Canvas c, Path p, float w) {
+        pG.setStyle(Paint.Style.STROKE); pG.setStrokeCap(Paint.Cap.ROUND); pG.setStrokeJoin(Paint.Join.ROUND);
+        pG.setStrokeWidth(w * 3.2f); pG.setColor(0x4000E5FF);
+        if (Build.VERSION.SDK_INT >= 28) pG.setMaskFilter(new android.graphics.BlurMaskFilter(w * 2.2f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        c.drawPath(p, pG); pG.setMaskFilter(null);
+        pG.setStrokeWidth(w); pG.setColor(0xFFE9FCFF); c.drawPath(p, pG);
+    }
+
+    private void drawButton(Canvas c, int i, boolean dn) {
+        RectF r = btn[i];
+        float k = r.height() * 0.28f;
+        Path frame = chamfer(r, k);
+        pF.setShader(new android.graphics.LinearGradient(r.left, r.top, r.right, r.bottom, dn ? new int[]{0x6600E5FF, (accent & 0x00FFFFFF) | 0x66000000} : new int[]{0x2600E5FF, 0x0DFFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
+        c.drawPath(frame, pF); pF.setShader(null);
+        pS.setShader(new android.graphics.LinearGradient(r.left, r.top, r.right, r.bottom, CYAN, accent, android.graphics.Shader.TileMode.CLAMP));
+        pS.setStrokeWidth(d * 1.3f); c.drawPath(frame, pS); pS.setShader(null);
+        // vach sang goc tren trai + diem nut goc duoi phai
+        pS.setColor(0xCCFFFFFF); pS.setStrokeWidth(d * 1.6f);
+        c.drawLine(r.left + k, r.top + d * 1.5f, r.left + k + r.width() * 0.22f, r.top + d * 1.5f, pS);
+        pF.setColor(accent); c.drawCircle(r.right - k * 0.55f, r.bottom - k * 0.55f, d * 1.4f, pF);
+        float cx = r.centerX(), cy = r.centerY(), u = r.height() * 0.085f, w = d * 1.7f;
+        Path p = new Path();
+        switch (i) {
+            case 0: {
+                pT.setTypeface(Typeface.create(font, Typeface.BOLD)); pT.setTextSize(d * 13); pT.setLetterSpacing(0.12f);
+                pT.setShader(new android.graphics.LinearGradient(r.left, 0, r.right, 0, CYAN, accent, android.graphics.Shader.TileMode.CLAMP));
+                Paint.FontMetrics fm = pT.getFontMetrics();
+                c.drawText("ABC", cx, cy - (fm.ascent + fm.descent) / 2, pT);
+                pT.setShader(null); pT.setLetterSpacing(0); pT.setTypeface(font);
+                return;
+            }
+            case 1: { // dan tu bo nho tam: bang ky so + mui ten nap vao
+                p.addRoundRect(new RectF(cx - 3.4f * u, cy - 3.6f * u, cx + 3.4f * u, cy + 4f * u), u, u, Path.Direction.CW);
+                p.moveTo(cx - 1.6f * u, cy - 3.6f * u); p.lineTo(cx - 1.2f * u, cy - 4.8f * u); p.lineTo(cx + 1.2f * u, cy - 4.8f * u); p.lineTo(cx + 1.6f * u, cy - 3.6f * u);
+                p.moveTo(cx, cy - 1.8f * u); p.lineTo(cx, cy + 1.8f * u);
+                p.moveTo(cx - 1.5f * u, cy + 0.4f * u); p.lineTo(cx, cy + 1.9f * u); p.lineTo(cx + 1.5f * u, cy + 0.4f * u);
+                neon(c, p, w);
+                pF.setColor(CYAN); c.drawCircle(cx - 2.2f * u, cy + 2.9f * u, d * 1.3f, pF); c.drawCircle(cx + 2.2f * u, cy + 2.9f * u, d * 1.3f, pF);
+                break;
+            }
+            case 2: { // thu vien: khung anh + nui + mat troi + tia lap lanh
+                p.addRoundRect(new RectF(cx - 4.2f * u, cy - 3.2f * u, cx + 4.2f * u, cy + 3.2f * u), u * 0.8f, u * 0.8f, Path.Direction.CW);
+                p.moveTo(cx - 4.2f * u, cy + 2.2f * u); p.lineTo(cx - 1.4f * u, cy - 0.6f * u); p.lineTo(cx + 0.6f * u, cy + 1.2f * u); p.lineTo(cx + 1.8f * u, cy + 0.2f * u); p.lineTo(cx + 4.2f * u, cy + 2.4f * u);
+                p.addCircle(cx + 2f * u, cy - 1.5f * u, 0.8f * u, Path.Direction.CW);
+                neon(c, p, w);
+                sparkle(c, r.right - k * 1.25f, r.top + k * 1.15f, u * 1.3f);
+                break;
+            }
+            case 3: { // tao moi: dau cong trong luc giac + tia lap lanh
+                for (int q = 0; q < 6; q++) {
+                    double a = Math.PI / 6 + q * Math.PI / 3; float x = cx + (float) Math.cos(a) * 4.4f * u, y = cy + (float) Math.sin(a) * 4.4f * u;
+                    if (q == 0) p.moveTo(x, y); else p.lineTo(x, y);
+                }
+                p.close();
+                p.moveTo(cx, cy - 2f * u); p.lineTo(cx, cy + 2f * u); p.moveTo(cx - 2f * u, cy); p.lineTo(cx + 2f * u, cy);
+                neon(c, p, w);
+                sparkle(c, r.right - k * 1.2f, r.top + k * 1.1f, u * 1.2f);
+                break;
+            }
+        }
+    }
+
+    private void sparkle(Canvas c, float x, float y, float s) {
+        Path p = new Path(); float q = s * 0.18f;
+        p.moveTo(x, y - s); p.quadTo(x + q, y - q, x + s, y); p.quadTo(x + q, y + q, x, y + s); p.quadTo(x - q, y + q, x - s, y); p.quadTo(x - q, y - q, x, y - s);
+        pF.setColor(accent); c.drawPath(p, pF);
     }
 
     private static void fit(float w, float h, RectF box) {

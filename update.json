@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.4.0.apk",
-  "sha256": "ac756a041375ac2483bb6f9b6e0760c87026d086746ca113acb75ebec91181e7",
-  "notes": "Gõ bù dấu Telex/VNI sau khi lỡ cách; ký tự đặc biệt nhấn giữ kiểu Gboard; chỉnh tốc độ hiệu ứng mở; nút bàn phím nổi nhanh; nhãn dán & ảnh động (GIF/WebP) lưu từ bình luận; 5 hiệu ứng nhấn mới (sấm sét, đầu lâu, lửa, ma pháp trận, glitch, Sakuga); Cài đặt giao diện liquid + nút Sakuga."
+  "versionCode": 6,
+  "versionName": "1.5.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.5.0.apk",
+  "sha256": "6c65e0f1173b02ef607bec62cb3caaa3f849fd8942065daac5f17b03fdd283e0",
+  "notes": "Kéo-thả sắp xếp/thay thế công cụ trên thanh; biểu tượng nhãn dán kiểu tương lai; Telex với chữ đầu z/w/f/j (zaayx→zẫy, was→wá); tự nhận ảnh/ảnh động vừa chép và hỏi thêm vào nhãn dán."
 }

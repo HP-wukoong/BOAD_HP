@@ -61,7 +61,7 @@ public final class VnEngine {
         return new int[]{s, e};
     }
 
-    private static final String[] INITIALS = {"", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh", "nh", "p", "ph", "q", "qu", "r", "s", "t", "th", "tr", "v", "x"};
+    private static final String[] INITIALS = {"", "b", "c", "ch", "d", "đ", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh", "nh", "p", "ph", "q", "qu", "r", "s", "t", "th", "tr", "v", "x", "z", "w", "f", "j", "dz"};
     private static final String[] FINALS = {"", "c", "ch", "m", "n", "ng", "nh", "p", "t"};
     // cum nguyen am (da bo dau thanh), gom ca dang trung gian khi dang go
     private static final String[] CLUSTERS = {
@@ -208,7 +208,7 @@ public final class VnEngine {
         }
         if (sp == null) {
             if (method == TELEX && act == 11 && !checkSpelling) { r.append(key == 'W' ? 'Ư' : 'ư'); return r.toString(); }
-            if (method == TELEX && act == 11 && plausible(r)) { r.append(key == 'W' ? 'Ư' : 'ư'); return r.toString(); }
+            if (method == TELEX && act == 11 && plausible(r) && r.toString().toLowerCase().indexOf('w') < 0) { r.append(key == 'W' ? 'Ư' : 'ư'); return r.toString(); }
             return null;
         }
         int s = sp[0], e = sp[1];

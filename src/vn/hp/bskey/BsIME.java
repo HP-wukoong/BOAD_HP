@@ -58,11 +58,12 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private AudioManager am;
     private ClipboardManager cm;
     private long clipChangedAt;
+    private boolean offerDismissed;
     private Updater.Info pendingUpdate;
     private final ClipboardManager.OnPrimaryClipChangedListener clipL = new ClipboardManager.OnPrimaryClipChangedListener() {
         public void onPrimaryClipChanged() {
             try { ClipData cd = cm.getPrimaryClip(); if (cd != null && cd.getDescription() != null && "Nhãn dán".equals(String.valueOf(cd.getDescription().getLabel()))) return; } catch (Throwable ignored) { }
-            clipChangedAt = SystemClock.uptimeMillis(); refreshClip();
+            clipChangedAt = SystemClock.uptimeMillis(); offerDismissed = false; refreshClip();
         }
     };
 
@@ -195,6 +196,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     @Override public void onFinishInputView(boolean finishing) {
         commitWord(false);
         if (ud != null) ud.saveIfDirty();
+        if (kv != null) kv.exitToolEdit();
         super.onFinishInputView(finishing);
     }
 
@@ -265,7 +267,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         Lexicon lex = Lexicon.get();
         if (lex == null) return null;
         // go tieng Anh khi dang o che do Viet: "text" bi Telex thanh "tẽt" -> tra lai "text"
-        if (vnActive() && rawValid && raw.length() > 1) {
+        if (vnActive() && rawValid && raw.length() > 1 && "zwfjZWFJ".indexOf(raw.charAt(0)) < 0) {
             String r = raw.toString();
             if (!r.equals(w) && lex.en.containsKey(r.toLowerCase(Locale.ROOT)) && !lex.vi.containsKey(w.toLowerCase(Locale.ROOT))) return r;
         }
@@ -371,6 +373,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     private void refreshClip() {
         if (kv == null || cm == null) return;
+        int img = 0;
+        if (!offerDismissed && clipChangedAt != 0 && SystemClock.uptimeMillis() - clipChangedAt < 5 * 60 * 1000) img = imageClipKind();
+        kv.setOffer(img == 0 ? null : img == 2 ? "Ảnh động vừa chép · thêm vào nhãn dán?" : "Ảnh vừa chép · thêm vào nhãn dán?");
+        if (img != 0) { kv.setClip(null); return; }
         String txt = null;
         try {
             if (clipChangedAt != 0 && SystemClock.uptimeMillis() - clipChangedAt < 5 * 60 * 1000 && cm.hasPrimaryClip()) {
@@ -382,6 +388,41 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             }
         } catch (Throwable ignored) { }
         kv.setClip(txt == null || txt.length() == 0 ? null : (txt.length() > 40 ? txt.substring(0, 40) : txt));
+    }
+
+    /** 0 = khong phai anh, 1 = anh tinh, 2 = anh dong (GIF/WebP) trong bo nho tam */
+    private int imageClipKind() {
+        try {
+            if (!cm.hasPrimaryClip()) return 0;
+            android.content.ClipDescription ds = cm.getPrimaryClipDescription();
+            if (ds != null && "Nhãn dán".equals(String.valueOf(ds.getLabel()))) return 0;
+            if (ds != null) {
+                if (ds.hasMimeType("image/gif") || ds.hasMimeType("image/webp")) return 2;
+                if (ds.hasMimeType("image/*")) return 1;
+            }
+            ClipData cd = cm.getPrimaryClip();
+            if (cd == null || cd.getItemCount() == 0) return 0;
+            ClipData.Item it = cd.getItemAt(0);
+            if (it.getUri() != null) {
+                String t = null;
+                try { t = getContentResolver().getType(it.getUri()); } catch (Throwable ignored) { }
+                String u = it.getUri().toString().toLowerCase(Locale.ROOT);
+                if (t != null && (t.equals("image/gif") || t.equals("image/webp")) || u.contains(".gif") || u.contains(".webp")) return 2;
+                if (t != null && t.startsWith("image/")) return 1;
+            }
+            String txt = it.getText() != null ? it.getText().toString().trim() : null;
+            if (txt == null && it.getHtmlText() != null) txt = StickerActivity.imgFromHtml(it.getHtmlText());
+            return urlImageKind(txt);
+        } catch (Throwable t) { return 0; }
+    }
+
+    static int urlImageKind(String s) {
+        if (s == null || !StickerActivity.isUrl(s)) return 0;
+        String u = s.toLowerCase(Locale.ROOT);
+        int q = u.indexOf('?'); String path = q > 0 ? u.substring(0, q) : u;
+        if (path.endsWith(".gif") || path.endsWith(".webp") || u.contains("giphy.com/media") || u.contains("media.tenor.com") || u.contains("format=gif")) return 2;
+        if (path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") || u.contains("fbcdn.net") && (u.contains(".png") || u.contains(".jpg"))) return 1;
+        return 0;
     }
 
     private String clipText() {
@@ -681,6 +722,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             case KeyboardView.A_SETTINGS: openSettings(false); break;
             case KeyboardView.A_UPDATE: openSettings(true); break;
             case KeyboardView.A_HIDE: commitWord(false); requestHideSelf(0); break;
+            case KeyboardView.A_OFFER_ADD: offerDismissed = true; if (kv != null) kv.setOffer(null); onStickerImport(0); break;
+            case KeyboardView.A_OFFER_NO: offerDismissed = true; clipChangedAt = 0; refreshClip(); break;
             case KeyboardView.A_FLOAT: commitWord(false); onLayoutChange(KeyboardView.L_FLOAT, 0, 0); break;
             case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openStickers(); } break;
             case KeyboardView.A_ADJUST: if (kv != null) { commitWord(false); kv.setAdjustMode(!kv.isAdjustMode()); } break;

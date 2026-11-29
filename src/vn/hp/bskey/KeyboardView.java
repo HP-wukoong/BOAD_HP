@@ -50,7 +50,10 @@ public class KeyboardView extends View {
     public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
         K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
-        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14;
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16;
+    /** tat ca cong cu co the sap xep; 6 cai dau hien tren thanh, phan con lai nam trong khay */
+    static final int[] ALL_TOOLS = {A_CLIP, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS, A_LEFT, A_RIGHT};
+    static final int VISIBLE_TOOLS = 6;
     public static final int L_HEIGHT = 1, L_FLOAT = 2, L_RESET = 3, L_DRAG = 4, L_DONE = 5;
     public static final int M_LETTERS = 0, M_SYM1 = 1, M_SYM2 = 2, M_EMOJI = 3, M_NUM = 4;
 
@@ -641,6 +644,7 @@ public class KeyboardView extends View {
         drawAlts(cv);
         if (it >= 0 && it < 840) { if (sk()) drawIntroSkin(cv, W, H, it); else drawIntroCover(cv, W, H, it); }
         if (adjustMode) drawAdjust(cv, W, H);
+        if (toolEdit) drawToolEdit(cv, W, H);
         if (floating) cv.restore();
         if (now - langFlashAt < 1200) anim = true;
         if (anim) postInvalidateOnAnimation();
@@ -965,22 +969,24 @@ public class KeyboardView extends View {
             }
             return;
         }
-        // 6 o deu nhau giua logo va nut an (vung giua cua thanh tren de trong)
         RectF s1 = sbox("top_1"), s4 = sbox("top_4");
-        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS};
         float L = s1.left - dp(6), Rr = s4.right + dp(6), slot = (Rr - L) / 6f, ic = Math.min(s1.width(), s1.height()) * 0.74f;
+        if (offerLabel != null && !toolEdit) { drawOffer(cv, L, Rr, top, bot, GREEN); return; }
+        boolean clip = clipPreview != null && updateLabel == null && !toolEdit;
+        int[] acts = visibleTools(clip);
         int start = 0;
-        if (clipPreview != null && updateLabel == null) {
+        if (clip) {
             Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview; c.r.set(L, s1.top + dp(4), L + slot * 2, s1.bottom - dp(4)); chips.add(c);
             pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(GREEN); pStroke.setAlpha(170); cv.drawRoundRect(c.r, dp(6), dp(6), pStroke); pStroke.setAlpha(255);
             pText.setTextSize(dp(12)); pText.setTypeface(fontLex); pText.setColor(0xFFB6F5CF);
             cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
             start = 2;
         }
-        for (int i = start; i < 6; i++) {
-            float cx = L + slot * (i + 0.5f);
-            Chip c = new Chip(); c.action = acts[i]; c.r.set(L + slot * i, top, L + slot * (i + 1), bot); chips.add(c);
-            drawIcon(cv, acts[i], cx, s1.centerY(), acts[i] == A_UPDATE ? ic * 1.1f : ic, acts[i] == A_FLOAT && prefs.floating ? 0xFFFFD23C : GREEN);
+        for (int i = 0; i < acts.length && start + i < 6; i++) {
+            int a = acts[i];
+            float cx = L + slot * (start + i + 0.5f);
+            Chip c = new Chip(); c.action = a; c.r.set(L + slot * (start + i), top, L + slot * (start + i + 1), bot); chips.add(c);
+            drawTool(cv, a, cx, s1.centerY(), a == A_UPDATE ? ic * 1.1f : ic, GREEN);
         }
     }
 
@@ -1353,9 +1359,11 @@ public class KeyboardView extends View {
             return;
         }
         // cac bieu tuong cong cu
-        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_CLIP, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_STICKER, A_LEFT, A_RIGHT, A_FLOAT, A_ADJUST, A_SETTINGS};
+        if (offerLabel != null && !toolEdit) { drawOffer(cv, x0, x1, top, bot, ink); return; }
+        boolean clip = clipPreview != null && updateLabel == null && !toolEdit;
+        int[] acts = visibleTools(clip);
         float avail = x1 - x0;
-        if (clipPreview != null && updateLabel == null) {
+        if (clip) {
             Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview;
             c.r.set(x0, top + dp(5), x0 + avail * 0.42f, bot - dp(5)); chips.add(c);
             pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(ink); pStroke.setAlpha(170);
@@ -1363,13 +1371,203 @@ public class KeyboardView extends View {
             pText.setTextSize(dp(12)); pText.setTypeface(font); pText.setColor(bs() ? 0xFFB6F5CF : cText);
             cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
             x0 = c.r.right + dp(4); avail = x1 - x0;
-            acts = new int[]{A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS};
         }
         float iw = avail / acts.length;
         for (int i = 0; i < acts.length; i++) {
             Chip c = new Chip(); c.action = acts[i]; c.r.set(x0 + i * iw, top, x0 + (i + 1) * iw, bot); chips.add(c);
-            drawIcon(cv, acts[i], c.r.centerX(), c.r.centerY(), Math.min(oh * 0.62f, iw * 0.78f), acts[i] == A_FLOAT && prefs.floating ? cAccent : ink);
+            drawTool(cv, acts[i], c.r.centerX(), c.r.centerY(), Math.min(oh * 0.62f, iw * 0.78f), ink);
         }
+    }
+
+    // ================= sap xep cong cu (nhan giu & keo) =================
+    private boolean toolEdit, toolDragging;
+    private int dragAct;
+    private float dragX, dragY;
+    private final List<Chip> tray = new ArrayList<Chip>();
+    private final RectF toolDone = new RectF(), toolReset = new RectF();
+    private String offerLabel;
+
+    /** loi moi them anh vua chep vao nhan dan (null = an) */
+    public void setOffer(String label) { offerLabel = label; invalidate(); }
+
+    static boolean isTool(int a) { for (int t : ALL_TOOLS) if (t == a) return true; return false; }
+
+    int[] toolOrder() {
+        int[] r = new int[ALL_TOOLS.length];
+        String[] ps = prefs.tools == null ? new String[0] : prefs.tools.split(",");
+        int n = 0;
+        try {
+            for (String q : ps) { if (q.trim().length() == 0) continue; int a = Integer.parseInt(q.trim()); if (isTool(a) && indexOf(r, n, a) < 0 && n < r.length) r[n++] = a; }
+        } catch (Throwable t) { n = 0; }
+        for (int a : ALL_TOOLS) if (indexOf(r, n, a) < 0) r[n++] = a;   // cong cu moi / chuoi hong -> bo sung cuoi
+        return r;
+    }
+    private static int indexOf(int[] a, int n, int v) { for (int i = 0; i < n; i++) if (a[i] == v) return i; return -1; }
+
+    private int[] visibleTools(boolean clip) {
+        int[] o = toolOrder();
+        List<Integer> v = new ArrayList<Integer>();
+        for (int i = 0; i < VISIBLE_TOOLS; i++) if (!(clip && o[i] == A_CLIP)) v.add(o[i]);
+        if (clip) while (v.size() > VISIBLE_TOOLS - 2) v.remove(v.size() - 1);
+        if (updateLabel != null && !toolEdit) { v.add(0, A_UPDATE); v.remove(v.size() - 1); }
+        int[] r = new int[v.size()];
+        for (int i = 0; i < r.length; i++) r[i] = v.get(i);
+        return r;
+    }
+
+    private void saveOrder(int[] o) {
+        StringBuilder b = new StringBuilder();
+        for (int a : o) { if (b.length() > 0) b.append(','); b.append(a); }
+        prefs.tools = b.toString();
+        try { Prefs.sp(getContext()).edit().putString("tools", prefs.tools).apply(); } catch (Throwable ignored) { }
+    }
+
+    /** doi cho hai cong cu (tren thanh <-> thanh, thanh <-> khay) */
+    private void swapTools(int a, int b) {
+        if (a == b || !isTool(a) || !isTool(b)) return;
+        int[] o = toolOrder();
+        int i = indexOf(o, o.length, a), j = indexOf(o, o.length, b);
+        if (i < 0 || j < 0) return;
+        o[i] = b; o[j] = a;
+        saveOrder(o);
+    }
+
+    public void exitToolEdit() { if (toolEdit) { toolEdit = false; toolDragging = false; invalidate(); } }
+
+    private final class ToolLong implements Runnable {
+        final Ptr p; ToolLong(Ptr p) { this.p = p; }
+        public void run() {
+            if (p.chip == null || ptrs.indexOfValue(p) < 0) return;
+            toolEdit = true; toolDragging = true; dragAct = p.chip.action;
+            dragX = p.chip.r.centerX(); dragY = p.chip.r.centerY();
+            ptrs.clear();
+            if (listener != null) listener.onFeedback(2);
+            invalidate();
+        }
+    }
+
+    private void drawTool(Canvas cv, int a, float cx, float cy, float s, int ink) {
+        if (toolEdit && toolDragging && a == dragAct) {   // cho trong dang cho tha
+            pStroke.setColor(Fx.alpha(ink, 0.45f)); pStroke.setStrokeWidth(dp(1.4f));
+            pStroke.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(4), dp(3)}, 0));
+            cv.drawRoundRect(new RectF(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2), dp(6), dp(6), pStroke);
+            pStroke.setPathEffect(null);
+            return;
+        }
+        if (toolEdit) { // rung nhe bao hieu dang sua
+            float w = (float) Math.sin(SystemClock.uptimeMillis() / 55.0 + cx) * 4f;
+            cv.save(); cv.rotate(w, cx, cy);
+            drawIcon(cv, a, cx, cy, s, ink);
+            cv.restore();
+            postInvalidateOnAnimation();
+            return;
+        }
+        drawIcon(cv, a, cx, cy, s, a == A_FLOAT && prefs.floating ? (sk() ? 0xFFFFD23C : cAccent) : ink);
+    }
+
+    private void drawToolEdit(Canvas cv, int W, int H) {
+        int ink = sk() || bs() ? GREEN : cAccent;
+        float top = toolbarH + dp(2);
+        pFill.setColor(0xE60A0C10); cv.drawRect(0, top, W, H, pFill);
+        pStroke.setColor(Fx.alpha(ink, 0.6f)); pStroke.setStrokeWidth(dp(1)); cv.drawLine(0, top, W, top, pStroke);
+        pText.setTypeface(fontLex); pText.setTextSize(dp(13)); pText.setColor(0xFFE6ECF2);
+        cv.drawText("Kéo biểu tượng để đổi chỗ · kéo xuống khay để thay thế", W / 2f, top + dp(24), pText);
+        // khay: cac cong cu dang an
+        int[] o = toolOrder();
+        tray.clear();
+        int n = o.length - VISIBLE_TOOLS;
+        float sz = dp(52), gap = dp(16), tw = n * sz + (n - 1) * gap, tx = (W - tw) / 2f, ty = top + dp(40);
+        for (int i = 0; i < n; i++) {
+            Chip c = new Chip(); c.action = o[VISIBLE_TOOLS + i]; c.r.set(tx + i * (sz + gap), ty, tx + i * (sz + gap) + sz, ty + sz); tray.add(c);
+            boolean hover = toolDragging && c.r.contains(dragX, dragY);
+            pFill.setColor(hover ? Fx.alpha(ink, 0.25f) : 0x22FFFFFF); cv.drawRoundRect(c.r, dp(14), dp(14), pFill);
+            pStroke.setColor(Fx.alpha(ink, hover ? 1f : 0.5f)); pStroke.setStrokeWidth(dp(1.2f)); cv.drawRoundRect(c.r, dp(14), dp(14), pStroke);
+            drawTool(cv, c.action, c.r.centerX(), c.r.centerY(), sz * 0.6f, ink);
+        }
+        pText.setTextSize(dp(11)); pText.setColor(0x99FFFFFF);
+        cv.drawText("Khay (đang ẩn)", W / 2f, ty + sz + dp(18), pText);
+        // nut Mac dinh / Xong
+        float bw = dp(120), bh = dp(40), by = H - bh - dp(14);
+        toolReset.set(W / 2f - bw - dp(8), by, W / 2f - dp(8), by + bh);
+        toolDone.set(W / 2f + dp(8), by, W / 2f + bw + dp(8), by + bh);
+        pFill.setColor(0x26FFFFFF); cv.drawRoundRect(toolReset, bh / 2, bh / 2, pFill);
+        pFill.setColor(ink); cv.drawRoundRect(toolDone, bh / 2, bh / 2, pFill);
+        centerText(cv, "Mặc định", toolReset.centerX(), toolReset.centerY(), dp(14), fontLex, 0xFFFFFFFF, false);
+        centerText(cv, "Xong", toolDone.centerX(), toolDone.centerY(), dp(14), fontBold, 0xFF0B0D10, false);
+        // bieu tuong dang keo theo ngon tay
+        if (toolDragging) {
+            float s = dp(46);
+            pFill.setColor(Fx.alpha(ink, 0.22f)); cv.drawCircle(dragX, dragY, s * 0.75f, pFill);
+            drawIcon(cv, dragAct, dragX, dragY, s, ink);
+        }
+    }
+
+    private Chip toolTarget(float x, float y) {
+        if (y < toolbarH + dp(10)) {
+            Chip best = null; float bd = Float.MAX_VALUE;
+            for (Chip c : chips) if (isTool(c.action)) { float dd = Math.abs(c.r.centerX() - x); if (dd < bd && dd < c.r.width()) { bd = dd; best = c; } }
+            return best;
+        }
+        for (Chip c : tray) if (new RectF(c.r.left - dp(10), c.r.top - dp(10), c.r.right + dp(10), c.r.bottom + dp(10)).contains(x, y)) return c;
+        return null;
+    }
+
+    private boolean toolEditTouch(MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                if (toolDone.contains(x, y)) { exitToolEdit(); if (listener != null) listener.onFeedback(0); return true; }
+                if (toolReset.contains(x, y)) { saveOrder(ALL_TOOLS.clone()); if (listener != null) listener.onFeedback(0); invalidate(); return true; }
+                Chip c = toolTarget(x, y);
+                if (c != null) {
+                    toolDragging = true; dragAct = c.action; dragX = x; dragY = y;
+                    if (listener != null) listener.onFeedback(0);
+                } else if (y < toolbarH && x > W0() * 0.85f) exitToolEdit();
+                invalidate();
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE:
+                if (toolDragging) { dragX = x; dragY = y; invalidate(); }
+                return true;
+            case MotionEvent.ACTION_UP: {
+                if (toolDragging) {
+                    Chip t = toolTarget(x, y);
+                    if (t != null && t.action != dragAct) { swapTools(dragAct, t.action); if (listener != null) listener.onFeedback(2); }
+                }
+                toolDragging = false; invalidate();
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL: toolDragging = false; invalidate(); return true;
+        }
+        return true;
+    }
+    private int W0() { return getWidth(); }
+
+    /** thanh moi: "Anh dong vua chep - them vao nhan dan?" [Them] [x] */
+    private void drawOffer(Canvas cv, float x0, float x1, float top, float bot, int ink) {
+        float h = bot - top, pad = dp(4);
+        RectF bar = new RectF(x0, top + pad, x1, bot - pad);
+        float rr = bar.height() / 2;
+        pFill.setShader(new LinearGradient(bar.left, 0, bar.right, 0, new int[]{0x3300E5FF, Fx.alpha(ink, 0.25f)}, null, Shader.TileMode.CLAMP));
+        cv.drawRoundRect(bar, rr, rr, pFill); pFill.setShader(null);
+        pStroke.setColor(Fx.alpha(ink, 0.8f)); pStroke.setStrokeWidth(dp(1.2f)); cv.drawRoundRect(bar, rr, rr, pStroke);
+        float bw = Math.min(dp(64), bar.width() * 0.22f), cw = bar.height();
+        Chip no = new Chip(); no.action = A_OFFER_NO; no.r.set(bar.right - cw, bar.top, bar.right, bar.bottom); chips.add(no);
+        Chip add = new Chip(); add.action = A_OFFER_ADD; add.r.set(no.r.left - bw - dp(4), bar.top + dp(3), no.r.left - dp(4), bar.bottom - dp(3)); chips.add(add);
+        pFill.setColor(ink); cv.drawRoundRect(add.r, add.r.height() / 2, add.r.height() / 2, pFill);
+        centerText(cv, "＋ Thêm", add.r.centerX(), add.r.centerY(), dp(12.5f), fontBold, 0xFF0B0D10, false);
+        centerText(cv, "✕", no.r.centerX(), no.r.centerY(), dp(14), fontBold, 0xCCFFFFFF, false);
+        // bieu tuong anh + chu
+        float icx = bar.left + rr, icy = bar.centerY();
+        drawIcon(cv, A_STICKER, icx + dp(2), icy, bar.height() * 0.62f, ink);
+        pText.setTypeface(fontLex); pText.setTextSize(dp(12)); pText.setColor(0xFFE8F6FF);
+        float tl = icx + rr * 0.9f, tr = add.r.left - dp(6);
+        String t = ellipsize(offerLabel, tr - tl);
+        pText.setTextAlign(Paint.Align.LEFT);
+        Paint.FontMetrics fm = pText.getFontMetrics();
+        cv.drawText(t, tl, icy - (fm.ascent + fm.descent) / 2, pText);
+        pText.setTextAlign(Paint.Align.CENTER);
+        Chip whole = new Chip(); whole.action = A_OFFER_ADD; whole.r.set(bar.left, bar.top, add.r.left, bar.bottom); chips.add(whole);
     }
 
     private void drawIcon(Canvas cv, int act, float cx, float cy, float s, int ink) {
@@ -1544,6 +1742,7 @@ public class KeyboardView extends View {
         }
         if (adjustMode) return adjustTouch(e);
         if (floatBarH > 0) e.offsetLocation(0, -floatBarH);
+        if (toolEdit) return toolEditTouch(e);
         int idx = e.getActionIndex();
         lastTouch = SystemClock.uptimeMillis();
         switch (act) {
@@ -1583,6 +1782,7 @@ public class KeyboardView extends View {
         if (y < toolbarH && mode != M_EMOJI) {
             p.toolbar = true; p.chip = chipAt(x, y);
             if (p.chip != null && listener != null) listener.onFeedback(0);
+            if (p.chip != null && isTool(p.chip.action)) h.postDelayed(new ToolLong(p), 450);
             return;
         }
         Key kk = keyAt(x, y);
@@ -1644,7 +1844,8 @@ public class KeyboardView extends View {
 
     private void move(int id, float x, float y) {
         Ptr p = ptrs.get(id);
-        if (p == null || p.toolbar) return;
+        if (p == null) return;
+        if (p.toolbar) { if (p.chip != null && Math.hypot(x - p.x0, y - p.y0) > dp(16)) p.chip = null; return; }
         p.cx = x;
         if (altItems != null && altPtr == p) {
             int s = (int) Math.floor((x - altRect.left) / altCellW);

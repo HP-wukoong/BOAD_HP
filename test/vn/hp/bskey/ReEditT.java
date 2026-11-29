@@ -16,6 +16,8 @@ public class ReEditT {
     eq(type(e,"duong","d"),"đuong"); eq(type(e,"đuong","w"),"đương"); eq(type(e,"đương","f"),"đường");
     eq(type(e,"Viet","ej"),"Việt"); eq(type(e,"tan","a"),"tân"); eq(type(e,"tan","w"),"tăn"); eq(type(e,"co","o"),"cô"); eq(type(e,"tu","w"),"tư");
     eq(type(e,"Huế","s"),"Huês");
+    eq(type(e,"","zaayx"),"zẫy"); eq(type(e,"","was"),"wá"); eq(type(e,"","Zui"),"Zui"); eq(type(e,"","zuis"),"zúi"); eq(type(e,"","fanf"),"fàn");
+    eq(type(e,"","tw"),"tư"); eq(type(e,"","truwowngf"),"trường"); eq(type(e,"","text"),"tẽt"); eq(type(e,"","windows"),"windows");
     System.out.println("fail="+fail);
   }
 }

@@ -190,6 +190,7 @@ public class SettingsActivity extends Activity {
         k.addView(toggle("Tự viết hoa đầu câu", "autocap", true));
         k.addView(toggle("Nhấn đúp dấu cách → dấu chấm", "dsp", true));
         k.addView(toggle("Bong bóng phóng to khi nhấn", "preview", false));
+        k.addView(tv("Nhấn giữ một biểu tượng trên thanh công cụ rồi kéo để đổi chỗ, hoặc kéo xuống khay để thay bằng công cụ khác.", 12, SUB, false));
         k.addView(tv("Giữ phím chữ để lấy ký tự đặc biệt kiểu Gboard (q→%  a→@  z→* …) hoặc dấu tiếng Việt.", 12, SUB, false));
 
         // ---- hieu ung ----

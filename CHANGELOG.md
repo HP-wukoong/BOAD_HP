@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## v1.5.0 (code 6) – 2026-11-29
+- **Sắp xếp thanh công cụ**: nhấn giữ một biểu tượng → kéo sang vị trí khác để đổi chỗ, hoặc kéo xuống **khay** để thay bằng công cụ đang ẩn (← →…). Có nút Mặc định / Xong. Lưu tự động.
+- **Biểu tượng bảng nhãn dán mới** kiểu tương lai: khung vát góc viền neon cyan→xanh, nét sáng phát quang (Dán, Thư viện, Tạo mới) thay cho emoji.
+- **Telex với chữ đầu z, w, f, j, dz** (tiếng lóng / phiên âm): zaayx → zẫy, was → wá, zuis → zúi; không còn bị trả về chữ tiếng Anh.
+- **Tự nhận ảnh vừa chép**: khi chép ảnh / GIF / WebP / link ảnh từ bình luận, thanh trên bàn phím hỏi "Ảnh động vừa chép · thêm vào nhãn dán?" với nút ＋ Thêm / ✕.
+
 ## v1.4.0 (code 5) – 2026-11-29
 - **Gõ bù dấu**: lỡ nhấn cách/di chuyển con trỏ giữa chừng, quay lại ngay sau chữ rồi gõ tiếp vẫn biến đổi được (Hue → e → Huê → s → Huế; d→đ, aw/aa/ee/oo/ow/uw, các dấu thanh; cả VNI).
 - **Ký tự đặc biệt nhấn giữ kiểu Gboard**: q% w\ e| r= t[ y] u< i> o{ p} · a@ s# dđ f– g& h- j+ k( l) · z* x" c' v: b; n! m? (hiện gợi ý nhỏ trên phím).

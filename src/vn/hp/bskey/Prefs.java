@@ -31,6 +31,7 @@ public final class Prefs {
     public int effect = 0;                 // 0 tia dien + vong sang, 1 vong sang, 2 tia dien, 3 tat
     public boolean autoUpdate = true;
     public boolean intro = true;           // hieu ung mo ban phim
+    public String tools = "";            // thu tu cong cu tren thanh (ma hanh dong, cach nhau dau phay)
     public float introSec = 0.005f;        // thoi luong hieu ung mo (giay), nguoi dung tu nhap
     public int heightPct = 100;            // chieu cao ban phim (70-140%)
     public boolean floating = false;       // ban phim noi
@@ -67,6 +68,7 @@ public final class Prefs {
         r.effect = p.getInt("effect", 0);
         r.autoUpdate = p.getBoolean("autoupdate", true);
         r.intro = p.getBoolean("intro", true);
+        r.tools = p.getString("tools", "");
         r.introSec = clampSec(p.getFloat("introsec", 0.005f));
         r.heightPct = p.getInt("hpct", 100);
         r.floating = p.getBoolean("floating", false);
