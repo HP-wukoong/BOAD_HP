@@ -1,0 +1,1145 @@
+package vn.hp.bskey;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.SparseArray;
+import android.view.MotionEvent;
+import android.view.View;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Ban phim ve tay theo phong cach Black Shark:
+ * nen co khi (banh rang, vong tron trung tam, khung kim loai, vach canh bao),
+ * phim vat goc vien kim loai, chu xanh phat sang, hieu ung tia dien / vong sang khi nhan.
+ */
+public class KeyboardView extends View {
+
+    public interface Listener {
+        void onChar(char c);
+        void onText(String s);
+        void onSpecial(int code);
+        void onDeleteWord();
+        void onCursor(int dir);
+        void onChip(int action, int index);
+        void onFeedback(int code);
+    }
+
+    public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
+        K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
+    public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11;
+    public static final int M_LETTERS = 0, M_SYM1 = 1, M_SYM2 = 2, M_EMOJI = 3, M_NUM = 4;
+
+    static final class Key {
+        String label; int code; String[] alts; String hint; boolean func; float wu;
+        final RectF r = new RectF();
+        long downAt, upAt; boolean down; float tx, ty;
+        int emojiIndex = -1; int tab = -1;
+        Path shape, inner; Shader border, fill, borderOn;
+        Key(String l, int c, float w) { label = l; code = c; wu = w; }
+    }
+
+    static final class Chip { final RectF r = new RectF(); String label; int action; int index; boolean bold; }
+
+    static final class Ptr {
+        Key key; float x0, y0, cx; long t0; boolean longFired, cursorMode, delSwipe, toolbar; Chip chip;
+    }
+
+    static final class Fx { float x, y, size; long t0; int type; long seed; }
+
+    private Listener listener;
+    private Prefs prefs = new Prefs();
+    private final float d;
+    private int mode = M_LETTERS;
+    private int shift = 0;
+    private long lastShiftTap;
+    private String enterLabel = "↵";
+    private String langLabel = "Tiếng Việt";
+    private long langFlashAt;
+
+    private final List<Key> keys = new ArrayList<Key>();
+    private final List<Chip> chips = new ArrayList<Chip>();
+    private List<String> suggestions;
+    private int suggestCenter = -1;
+    private boolean toolsForced;
+    private String clipPreview, updateLabel;
+    private String[] recent = new String[0];
+    private int emojiTab = 1, emojiPage = 0, emojiPages = 1;
+
+    private final SparseArray<Ptr> ptrs = new SparseArray<Ptr>();
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final ArrayList<Fx> fx = new ArrayList<Fx>();
+    private final Random rnd = new Random();
+
+    private String[] altItems; private int altSel; private final RectF altRect = new RectF(); private float altCellW; private Ptr altPtr;
+    private Key previewKey;
+
+    private float toolbarH, plateH, keysTop;
+    private long lastTouch;
+    private Bitmap bg;
+
+    private final Paint pFill = new Paint(Paint.ANTI_ALIAS_FLAG), pText = new Paint(Paint.ANTI_ALIAS_FLAG),
+        pSmall = new Paint(Paint.ANTI_ALIAS_FLAG), pStroke = new Paint(Paint.ANTI_ALIAS_FLAG), pFx = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Typeface font, fontBold;
+
+    // mau
+    private int cBg, cKey, cFunc, cText, cHint, cAccent, cPress, cBubble;
+    static final int GREEN = 0xFF3CFF8E, GREEN_DIM = 0xFF1E9E5A, AMBER = 0xFFFFB020, CYAN = 0xFF3CF5D2;
+
+    public KeyboardView(Context c) {
+        super(c);
+        d = c.getResources().getDisplayMetrics().density;
+        pText.setTextAlign(Paint.Align.CENTER);
+        pSmall.setTextAlign(Paint.Align.CENTER);
+        pStroke.setStyle(Paint.Style.STROKE);
+        pFx.setStrokeCap(Paint.Cap.ROUND);
+        setHapticFeedbackEnabled(false);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                font = new Typeface.Builder(c.getAssets(), "Quicksand.ttf").setFontVariationSettings("'wght' 600").build();
+                fontBold = new Typeface.Builder(c.getAssets(), "Quicksand.ttf").setFontVariationSettings("'wght' 700").build();
+            } else { font = Typeface.createFromAsset(c.getAssets(), "Quicksand.ttf"); fontBold = font; }
+        } catch (Throwable t) { font = Typeface.DEFAULT; fontBold = Typeface.DEFAULT_BOLD; }
+        if (font == null) font = Typeface.DEFAULT;
+        if (fontBold == null) fontBold = Typeface.DEFAULT_BOLD;
+        applyTheme();
+    }
+
+    float dp(float v) { return v * d; }
+    boolean bs() { return prefs.theme == 0; }
+
+    public void setListener(Listener l) { listener = l; }
+
+    public void setPrefs(Prefs p) {
+        prefs = p;
+        applyTheme();
+        requestLayout();
+        rebuild();
+    }
+
+    private void applyTheme() {
+        cAccent = Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, prefs.accent))];
+        if (prefs.theme == 2) {
+            cBg = 0xFFE3E6EA; cKey = 0xFFFFFFFF; cFunc = 0xFFC7CCD4; cText = 0xFF15181C; cHint = 0xFF6B7280; cPress = 0xFFD9DDE3; cBubble = 0xFFFFFFFF;
+        } else if (prefs.theme == 1) {
+            cBg = 0xFF0B0D10; cKey = 0xFF1C2027; cFunc = 0xFF2B3039; cText = 0xFFF1F4F7; cHint = 0xFF8C95A3; cPress = 0xFF3A414C; cBubble = 0xFF2E343D;
+        } else {
+            cBg = 0xFF0C0E11; cKey = 0xFF141821; cFunc = 0xFF141821; cText = cAccent; cHint = 0xFF7E8894; cPress = 0xFF22303A; cBubble = 0xFF161B22;
+        }
+        bg = null;
+        invalidate();
+    }
+
+    public void setMode(int m) { mode = m; if (m == M_EMOJI) { emojiTab = recent.length > 0 ? 0 : 1; emojiPage = 0; } rebuild(); }
+    public int getMode() { return mode; }
+    public void setShift(int s) { if (shift != s) { shift = s; invalidate(); } }
+    public int getShift() { return shift; }
+    public void setEnter(String label) { enterLabel = label; invalidate(); }
+    public void setLang(String label, boolean flash) { langLabel = label; if (flash) langFlashAt = SystemClock.uptimeMillis(); invalidate(); }
+    /** center: chi so goi y duoc in dam (mac dinh khi nhan cach) */
+    public void setSuggestions(List<String> s, int center) { suggestions = s; suggestCenter = center; toolsForced = false; invalidate(); }
+    public void setClip(String c) { clipPreview = c; invalidate(); }
+    public void setUpdate(String label) { updateLabel = label; invalidate(); }
+    public void setRecent(String[] r) { recent = r == null ? new String[0] : r; }
+
+    // ================= bo cuc =================
+    @Override protected void onMeasure(int wSpec, int hSpec) {
+        int w = MeasureSpec.getSize(wSpec);
+        boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        float base = prefs.heightLevel == 0 ? 52 : prefs.heightLevel == 2 ? 64 : 58;
+        if (land) base *= 0.75f;
+        toolbarH = dp(land ? 38 : 46);
+        plateH = bs() ? dp(land ? 10 : 16) : dp(2);
+        int rows = prefs.numberRow ? 5 : 4;
+        setMeasuredDimension(w, (int) (toolbarH + plateH + dp(base) * rows + dp(8)));
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) { bg = null; rebuild(); }
+
+    private Key k(String l, int c, float w) { return new Key(l, c, w); }
+    private Key f(String l, int c, float w) { Key x = new Key(l, c, w); x.func = true; return x; }
+
+    private static String acc(char c) {
+        switch (c) {
+            case 'a': return "á à ả ã ạ ă â";
+            case 'e': return "é è ẻ ẽ ẹ ê";
+            case 'i': return "í ì ỉ ĩ ị";
+            case 'o': return "ó ò ỏ õ ọ ô ơ";
+            case 'u': return "ú ù ủ ũ ụ ư";
+            case 'y': return "ý ỳ ỷ ỹ ỵ";
+            case 'd': return "đ";
+            case 'c': return "ç";
+            case 'n': return "ñ";
+            case 's': return "ß $";
+        }
+        return null;
+    }
+
+    private List<Key> row(String chars, String[] alts) {
+        List<Key> r = new ArrayList<Key>();
+        for (int i = 0; i < chars.length(); i++) {
+            Key kk = k(String.valueOf(chars.charAt(i)), chars.charAt(i), 1);
+            if (alts != null && i < alts.length && alts[i] != null) kk.alts = alts[i].split(" ");
+            r.add(kk);
+        }
+        return r;
+    }
+
+    void rebuild() {
+        keys.clear();
+        int W = getWidth(), H = getHeight();
+        if (W == 0 || H == 0) return;
+        keysTop = toolbarH + plateH;
+        float avail = H - keysTop - dp(6);
+        int rows = prefs.numberRow ? 5 : 4;
+        if (mode == M_EMOJI) { buildEmoji(W, avail, rows); return; }
+        List<List<Key>> rs = new ArrayList<List<Key>>();
+        String[] digAlt = {"¹ ½ ⅓", "² ⅔", "³ ¾", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹", "⁰ ° ∅"};
+        if (mode == M_LETTERS) {
+            if (prefs.numberRow) rs.add(row("1234567890", digAlt));
+            String top = "qwertyuiop", dig = "1234567890";
+            List<Key> r1 = new ArrayList<Key>();
+            for (int i = 0; i < 10; i++) {
+                char c = top.charAt(i);
+                Key kk = k(String.valueOf(c), c, 1);
+                String a = acc(c);
+                if (!prefs.numberRow) { kk.hint = String.valueOf(dig.charAt(i)); a = a == null ? kk.hint : kk.hint + " " + a; }
+                if (a != null) kk.alts = a.split(" ");
+                r1.add(kk);
+            }
+            rs.add(r1);
+            List<Key> r2 = new ArrayList<Key>();
+            for (char c : "asdfghjkl".toCharArray()) { Key kk = k(String.valueOf(c), c, 1); String a = acc(c); if (a != null) kk.alts = a.split(" "); r2.add(kk); }
+            rs.add(r2);
+            List<Key> r3 = new ArrayList<Key>();
+            r3.add(f("shift", K_SHIFT, 1.5f));
+            for (char c : "zxcvbnm".toCharArray()) { Key kk = k(String.valueOf(c), c, 1); String a = acc(c); if (a != null) kk.alts = a.split(" "); r3.add(kk); }
+            r3.add(f("del", K_DEL, 1.5f));
+            rs.add(r3);
+            List<Key> b = new ArrayList<Key>();
+            b.add(f("?123", K_NUM, 1.2f));
+            b.add(f("#+=", K_SYM, 1.1f));
+            Key comma = f(",", ',', 0.95f); comma.alts = new String[]{"😊", "⚙", ";", "'", "\""}; b.add(comma);
+            b.add(f("space", K_SPACE, 3.5f));
+            Key dot = f(".", '.', 0.95f); dot.alts = new String[]{"?", "!", ",", ";", ":", "…", "-", "/", "@"}; b.add(dot);
+            b.add(f("lang", K_LANG, 1.1f));
+            b.add(f("enter", K_ENTER, 1.2f));
+            rs.add(b);
+        } else if (mode == M_SYM1 || mode == M_SYM2) {
+            if (prefs.numberRow) rs.add(row("1234567890", digAlt));
+            if (mode == M_SYM1) {
+                if (!prefs.numberRow) rs.add(row("1234567890", digAlt));
+                rs.add(row("@#₫_&-+()/", new String[]{null, "№", "$ € £ ¥ ¢", null, null, "– — ·", "±", "[ {", "] }", "\\"}));
+                List<Key> r = new ArrayList<Key>();
+                r.add(f("=\\<", K_SYM2, 1.5f));
+                String cs = "*\"':;!?"; String[] al = {"★ †", "“ ” „ « »", "‘ ’ ‚ ‹ ›", null, null, "¡", "¿"};
+                for (int i = 0; i < cs.length(); i++) { Key kk = k(String.valueOf(cs.charAt(i)), cs.charAt(i), 1); if (al[i] != null) kk.alts = al[i].split(" "); r.add(kk); }
+                r.add(f("del", K_DEL, 1.5f));
+                rs.add(r);
+            } else {
+                if (!prefs.numberRow) rs.add(row("~`|•√π÷×¶∆", null));
+                rs.add(row("£€$¥^°={}\\", null));
+                List<Key> r = new ArrayList<Key>();
+                r.add(f("#+=", K_SYM, 1.5f));
+                for (char c : "%✓[]<>…".toCharArray()) r.add(k(String.valueOf(c), c, 1));
+                r.add(f("del", K_DEL, 1.5f));
+                rs.add(r);
+            }
+            List<Key> b = new ArrayList<Key>();
+            b.add(f("ABC", K_ABC, 1.2f));
+            b.add(f("?123", K_NUM, 1.1f));
+            b.add(f(",", ',', 0.95f));
+            b.add(f("space", K_SPACE, 3.5f));
+            b.add(f(".", '.', 0.95f));
+            b.add(f("emoji", K_EMOJI, 1.1f));
+            b.add(f("enter", K_ENTER, 1.2f));
+            rs.add(b);
+        } else if (mode == M_NUM) {
+            // ban phim so kieu Black Shark: cot ky hieu trai, so 3x3 o giua, chuc nang ben phai
+            String[] left = {"+", "-", "/"};
+            String[][] dg = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}};
+            int[] rc = {K_DEL, K_SPACE, K_ENTER};
+            String[] ra = {"* = %", "– _", "\\ |"};
+            for (int i = 0; i < 3; i++) {
+                List<Key> r = new ArrayList<Key>();
+                Key lk = f(left[i], left[i].charAt(0), 1.6f); lk.alts = ra[i].split(" "); r.add(lk);
+                for (String s : dg[i]) r.add(k(s, s.charAt(0), 2.2f));
+                r.add(f(rc[i] == K_DEL ? "del" : rc[i] == K_SPACE ? "space" : "enter", rc[i], 1.8f));
+                rs.add(r);
+            }
+            List<Key> r = new ArrayList<Key>();
+            r.add(f("ABC", K_ABC, 1.6f));
+            r.add(f("#+=", K_SYM, 2.2f));
+            Key z = k("0", '0', 2.2f); z.alts = new String[]{"00", "000"}; r.add(z);
+            Key dt = k(".", '.', 2.2f); dt.alts = new String[]{",", ":", "("}; r.add(dt);
+            Key at = f("@", '@', 1.8f); at.alts = new String[]{"#", "(", ")", "₫"}; r.add(at);
+            rs.add(r);
+        }
+        float rh = avail / rs.size();
+        float side = dp(bs() ? 5 : 3), gapX = dp(bs() ? 3.2f : 3), gapY = dp(bs() ? 5 : 4.5f);
+        float unit = (W - 2 * side) / 10f;
+        for (int ri = 0; ri < rs.size(); ri++) {
+            List<Key> rw = rs.get(ri);
+            float tw = 0; for (Key kk : rw) tw += kk.wu;
+            float x = side + (10 - tw) * unit / 2f;
+            float y = keysTop + ri * rh;
+            for (Key kk : rw) {
+                float w = kk.wu * unit;
+                kk.r.set(x + gapX, y + gapY, x + w - gapX, y + rh - gapY);
+                x += w;
+                prepareShape(kk);
+                keys.add(kk);
+            }
+        }
+        invalidate();
+    }
+
+    private String[] emojiList() { return emojiTab == 0 ? recent : Emoji.CATS[emojiTab]; }
+
+    private void buildEmoji(int W, float avail, int rows) {
+        float rh = avail / rows, side = dp(4), gap = dp(3);
+        int gridRows = rows - 1, cols = 8;
+        String[] list = emojiList();
+        int per = gridRows * cols;
+        emojiPages = Math.max(1, (list.length + per - 1) / per);
+        if (emojiPage >= emojiPages) emojiPage = emojiPages - 1;
+        float cw = (W - 2 * side) / cols;
+        for (int i = 0; i < per; i++) {
+            int idx = emojiPage * per + i;
+            if (idx >= list.length) break;
+            Key kk = k(list[idx], 0, 1); kk.emojiIndex = idx;
+            float x = side + (i % cols) * cw, y = keysTop + (i / cols) * rh;
+            kk.r.set(x + gap, y + gap, x + cw - gap, y + rh - gap);
+            keys.add(kk);
+        }
+        float y = keysTop + gridRows * rh;
+        float unit = (W - 2 * side) / 12f;
+        Key abc = f("ABC", K_ABC, 1.5f);
+        abc.r.set(side + gap, y + gap, side + 1.5f * unit - gap, y + rh - gap); prepareShape(abc); keys.add(abc);
+        float x = side + 1.5f * unit;
+        float tw = 9f * unit / Emoji.TAB_ICONS.length;
+        for (int t = 0; t < Emoji.TAB_ICONS.length; t++) {
+            Key tk = k(Emoji.TAB_ICONS[t], 0, 1); tk.tab = t; tk.func = true;
+            tk.r.set(x + dp(1), y + gap, x + tw - dp(1), y + rh - gap); keys.add(tk); x += tw;
+        }
+        Key del = f("del", K_DEL, 1.5f);
+        del.r.set(x + gap, y + gap, W - side - gap, y + rh - gap); prepareShape(del); keys.add(del);
+        invalidate();
+    }
+
+    /** Hinh phim vat goc + gradient kim loai (tinh truoc de ve nhanh) */
+    private void prepareShape(Key kk) {
+        if (!bs()) return;
+        RectF r = kk.r;
+        float cut = Math.min(r.width(), r.height()) * 0.16f;
+        kk.shape = chamfer(r, cut);
+        float b = dp(2.2f);
+        kk.inner = chamfer(new RectF(r.left + b, r.top + b, r.right - b, r.bottom - b), cut * 0.8f);
+        kk.border = new LinearGradient(0, r.top, 0, r.bottom, new int[]{0xFFB9C1CA, 0xFF6A727C, 0xFF353B43, 0xFF575F69}, new float[]{0, 0.35f, 0.8f, 1}, Shader.TileMode.CLAMP);
+        kk.borderOn = new LinearGradient(0, r.top, 0, r.bottom, new int[]{0xFFB8FFD8, GREEN, 0xFF0F6B3A}, null, Shader.TileMode.CLAMP);
+        kk.fill = new LinearGradient(0, r.top, 0, r.bottom, new int[]{0xFF1D222C, 0xFF12151C, 0xFF0B0D12}, null, Shader.TileMode.CLAMP);
+    }
+
+    static Path chamfer(RectF r, float c) {
+        Path p = new Path();
+        p.moveTo(r.left + c, r.top);
+        p.lineTo(r.right - c * 0.4f, r.top);
+        p.lineTo(r.right, r.top + c * 0.4f);
+        p.lineTo(r.right, r.bottom - c);
+        p.lineTo(r.right - c, r.bottom);
+        p.lineTo(r.left + c * 0.4f, r.bottom);
+        p.lineTo(r.left, r.bottom - c * 0.4f);
+        p.lineTo(r.left, r.top + c);
+        p.close();
+        return p;
+    }
+
+    // ================= nen Black Shark =================
+    private Bitmap makeBg(int W, int H) {
+        Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(0, 0, 0, H, new int[]{0xFF15181D, 0xFF0E1014, 0xFF0A0B0E}, null, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, W, H, p);
+        p.setShader(null);
+        float kh = H - keysTop;
+        // banh rang mo phia tren
+        c.save(); c.clipRect(0, 0, W, keysTop + dp(10));
+        gear(c, W * 0.2f, toolbarH * 0.55f, toolbarH * 1.05f, 0xFF1B1F25);
+        gear(c, W * 0.42f, toolbarH * 0.2f, toolbarH * 0.6f, 0xFF181C21);
+        gear(c, W * 0.8f, toolbarH * 0.6f, toolbarH * 0.95f, 0xFF1B1F25);
+        c.restore();
+        // vong tron trung tam phia sau phim
+        float cx = W / 2f, cy = keysTop + kh * 0.5f, R = Math.min(W * 0.3f, kh * 0.46f);
+        p.setShader(new RadialGradient(cx, cy, R * 1.1f, new int[]{0xFF191D23, 0xFF111317, 0x000E1014}, new float[]{0, 0.8f, 1}, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, R * 1.1f, p); p.setShader(null);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(dp(9)); p.setColor(0xFF20242B); c.drawCircle(cx, cy, R, p);
+        p.setStrokeWidth(dp(2)); p.setColor(0xFF3B424B); c.drawCircle(cx, cy, R * 0.86f, p);
+        p.setStrokeWidth(dp(3)); p.setColor(0xFF262B32); p.setPathEffect(new DashPathEffect(new float[]{dp(6), dp(5)}, 0));
+        c.drawCircle(cx, cy, R * 0.72f, p); p.setPathEffect(null);
+        p.setStrokeWidth(dp(2)); p.setColor(GREEN); p.setAlpha(45); c.drawCircle(cx, cy, R * 0.58f, p); p.setAlpha(255);
+        for (int i = 0; i < 4; i++) { // vach xanh quanh tam
+            double a = Math.PI / 4 + i * Math.PI / 2;
+            float r1 = R * 0.38f, r2 = R * 0.48f;
+            p.setColor(GREEN_DIM); p.setStrokeWidth(dp(3)); p.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, cx + (float) Math.cos(a) * r2, cy + (float) Math.sin(a) * r2, p);
+        }
+        p.setStrokeCap(Paint.Cap.BUTT);
+        // tam khung kim loai hai ben
+        p.setStyle(Paint.Style.FILL);
+        float unit = (W - dp(10)) / 10f, rowH = kh / (prefs.numberRow ? 5 : 4);
+        float y3 = keysTop + rowH * (prefs.numberRow ? 3 : 2);
+        for (int side = 0; side < 2; side++) {
+            Path pn = new Path();
+            float x0 = side == 0 ? 0 : W, sx = side == 0 ? 1 : -1;
+            pn.moveTo(x0, y3 - dp(6));
+            pn.lineTo(x0 + sx * unit * 1.25f, y3 - dp(6));
+            pn.lineTo(x0 + sx * unit * 1.75f, y3 + dp(10));
+            pn.lineTo(x0 + sx * unit * 1.75f, H);
+            pn.lineTo(x0, H);
+            pn.close();
+            p.setColor(0xFF1A1E24); c.drawPath(pn, p);
+            // van ngut trang (camo)
+            c.save(); c.clipPath(pn);
+            Random r = new Random(7 + side);
+            for (int i = 0; i < 9; i++) {
+                p.setColor(r.nextBoolean() ? 0xFF232932 : 0xFF151920);
+                float bx = x0 + sx * r.nextFloat() * unit * 1.8f, by = y3 + r.nextFloat() * (H - y3);
+                c.drawOval(new RectF(bx - dp(14), by - dp(8), bx + dp(18), by + dp(10)), p);
+            }
+            c.restore();
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.5f)); p.setColor(0xFF4A525C); c.drawPath(pn, p); p.setStyle(Paint.Style.FILL);
+            // thanh kim loai doc sat mep
+            p.setShader(new LinearGradient(0, keysTop, 0, H, new int[]{0xFF8E969F, 0xFF4B525B, 0xFF6C747E}, null, Shader.TileMode.CLAMP));
+            float bx = side == 0 ? 0 : W - dp(4);
+            c.drawRect(bx, keysTop - dp(4), bx + dp(4), H, p); p.setShader(null);
+            p.setColor(0xFFD0342C);
+            for (int i = 0; i < 3; i++) c.drawRect(side == 0 ? dp(5) : W - dp(9), y3 + dp(24) + i * rowH * 0.6f, side == 0 ? dp(9) : W - dp(5), y3 + dp(30) + i * rowH * 0.6f, p);
+        }
+        // tem do canh bao
+        p.setColor(0xFFC8102E);
+        RectF tag = new RectF(unit * 1.2f, keysTop + rowH * 0.96f, unit * 1.2f + dp(26), keysTop + rowH * 0.96f + dp(10));
+        c.drawRect(tag, p);
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG); tp.setColor(Color.WHITE); tp.setTextSize(dp(6)); tp.setTypeface(Typeface.DEFAULT_BOLD);
+        c.drawText("! WARN", tag.left + dp(2), tag.bottom - dp(2.5f), tp);
+        // vien tren + den trang thai
+        p.setShader(new LinearGradient(0, 0, W, 0, new int[]{0xFF5B636D, 0xFF9AA2AB, 0xFF5B636D}, null, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, W, dp(2), p); p.setShader(null);
+        p.setColor(GREEN); c.drawRoundRect(new RectF(W * 0.14f, dp(1), W * 0.21f, dp(5)), dp(2), dp(2), p);
+        p.setColor(AMBER); c.drawRoundRect(new RectF(W * 0.215f, dp(1), W * 0.24f, dp(5)), dp(2), dp(2), p);
+        hazard(c, new RectF(W * 0.77f, dp(1), W * 0.86f, dp(5)));
+        // bang ten BLACK SHARK
+        float pw = W * 0.44f, py0 = toolbarH - dp(3), py1 = keysTop + dp(2);
+        p.setColor(0xFF2A3038); p.setStrokeWidth(dp(1.5f));
+        c.drawRect(dp(6), (py0 + py1) / 2 - dp(1), W - dp(6), (py0 + py1) / 2 + dp(1), p);
+        Path plate = new Path();
+        plate.moveTo(W / 2f - pw / 2, py0); plate.lineTo(W / 2f + pw / 2, py0);
+        plate.lineTo(W / 2f + pw / 2 - dp(10), py1); plate.lineTo(W / 2f - pw / 2 + dp(10), py1); plate.close();
+        p.setColor(0xFF1C2027); c.drawPath(plate, p);
+        p.setStyle(Paint.Style.STROKE); p.setColor(0xFF59616B); p.setStrokeWidth(dp(1.2f)); c.drawPath(plate, p); p.setStyle(Paint.Style.FILL);
+        tp.setColor(0xFFC9D0D8); tp.setTextSize(dp(10.5f)); tp.setTypeface(fontBold); tp.setTextAlign(Paint.Align.CENTER);
+        if (Build.VERSION.SDK_INT >= 21) tp.setLetterSpacing(0.18f);
+        c.drawText("BLACK SHARK", W / 2f, (py0 + py1) / 2 + dp(3.8f), tp);
+        tp.setLetterSpacing(0); tp.setTextSize(dp(6)); tp.setColor(0xFF6E7781); tp.setTypeface(Typeface.DEFAULT); tp.setTextAlign(Paint.Align.LEFT);
+        c.drawText("SYSTEM READY", W * 0.75f, (py0 + py1) / 2 + dp(2), tp);
+        hazard(c, new RectF(W * 0.88f, (py0 + py1) / 2 - dp(3), W * 0.96f, (py0 + py1) / 2 + dp(3)));
+        hazard(c, new RectF(W * 0.04f, (py0 + py1) / 2 - dp(3), W * 0.12f, (py0 + py1) / 2 + dp(3)));
+        // chu ky thuat mo
+        tp.setTextSize(dp(7)); tp.setColor(0xFF3C434C);
+        c.drawText("TITAN-X  03", dp(8), H - dp(3), tp);
+        return b;
+    }
+
+    private void gear(Canvas c, float cx, float cy, float r, int col) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(col); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(4));
+        c.drawCircle(cx, cy, r * 0.78f, p);
+        p.setStrokeWidth(dp(2)); c.drawCircle(cx, cy, r * 0.42f, p);
+        p.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 14; i++) {
+            c.save(); c.rotate(i * 360f / 14, cx, cy);
+            c.drawRect(cx - r * 0.07f, cy - r, cx + r * 0.07f, cy - r * 0.8f, p);
+            c.restore();
+        }
+    }
+
+    private void hazard(Canvas c, RectF r) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        c.save(); c.clipRect(r);
+        p.setColor(0xFF111111); c.drawRect(r, p);
+        p.setColor(0xFFE8B923); p.setStrokeWidth(r.height() * 0.6f);
+        for (float x = r.left - r.height(); x < r.right + r.height(); x += r.height() * 1.4f) c.drawLine(x, r.bottom, x + r.height(), r.top, p);
+        c.restore();
+    }
+
+    // ================= ve =================
+    @Override protected void onDraw(Canvas cv) {
+        long now = SystemClock.uptimeMillis();
+        boolean anim = false;
+        int W = getWidth(), H = getHeight();
+        if (bs()) {
+            if (bg == null || bg.getWidth() != W || bg.getHeight() != H) { try { bg = makeBg(W, H); } catch (Throwable t) { bg = null; } }
+            if (bg != null) cv.drawBitmap(bg, 0, 0, null); else cv.drawColor(cBg);
+        } else cv.drawColor(cBg);
+        if (prefs.rgb) anim |= drawRgb(cv, W, now);
+        drawToolbar(cv, W);
+        for (Key kk : keys) {
+            float t = kk.down ? 1f : Math.max(0f, 1f - (now - kk.upAt) / 220f);
+            if (t > 0 && !kk.down) anim = true;
+            if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
+        }
+        anim |= drawFx(cv, now);
+        drawPreview(cv);
+        drawAlts(cv);
+        if (now - langFlashAt < 1200) anim = true;
+        if (anim) postInvalidateOnAnimation();
+    }
+
+    private boolean drawRgb(Canvas cv, int W, long now) {
+        boolean live = now - lastTouch < 2500;
+        float phase = (now % 3000) / 3000f;
+        int[] cols = new int[7];
+        for (int i = 0; i < 7; i++) cols[i] = Color.HSVToColor(new float[]{((phase + i / 6f) % 1f) * 360f, 0.85f, 1f});
+        pFill.setShader(new LinearGradient(0, 0, W, 0, cols, null, Shader.TileMode.CLAMP));
+        pFill.setAlpha(live ? 255 : 0);
+        if (live) cv.drawRect(0, getHeight() - dp(2.5f), W, getHeight(), pFill);
+        pFill.setShader(null); pFill.setAlpha(255);
+        return live;
+    }
+
+    private void glow(Paint p, boolean on) {
+        if (on && bs()) p.setShadowLayer(dp(6), 0, 0, (cAccent & 0x00FFFFFF) | 0xCC000000); else p.clearShadowLayer();
+    }
+
+    private void drawKeyBS(Canvas cv, Key kk, float t, long now) {
+        if (kk.emojiIndex >= 0) {
+            if (t > 0) { pFill.setColor(cPress); pFill.setAlpha((int) (220 * t)); cv.drawRoundRect(kk.r, dp(8), dp(8), pFill); pFill.setAlpha(255); }
+            drawEmojiLabel(cv, kk); return;
+        }
+        if (kk.tab >= 0) {
+            if (kk.tab == emojiTab) { pStroke.setStrokeWidth(dp(1.5f)); pStroke.setColor(cAccent); cv.drawRoundRect(kk.r, dp(6), dp(6), pStroke); }
+            drawEmojiLabel(cv, kk); return;
+        }
+        if (kk.shape == null) prepareShape(kk);
+        boolean space = kk.code == K_SPACE;
+        boolean lock = kk.code == K_SHIFT && shift == 2;
+        // vien kim loai
+        pFill.setShader(t > 0.05f || lock ? kk.borderOn : kk.border);
+        pFill.setAlpha(255);
+        cv.drawPath(kk.shape, pFill);
+        pFill.setShader(kk.fill);
+        cv.drawPath(kk.inner, pFill);
+        pFill.setShader(null);
+        if (t > 0) { pFill.setColor(cAccent); pFill.setAlpha((int) (50 * t)); cv.drawPath(kk.inner, pFill); pFill.setAlpha(255); }
+        // vach sang phia tren ben trong
+        pStroke.setStrokeWidth(dp(1)); pStroke.setColor(0x33FFFFFF);
+        cv.drawLine(kk.r.left + dp(8), kk.r.top + dp(3.5f), kk.r.right - dp(8), kk.r.top + dp(3.5f), pStroke);
+        if (space) { // tam trang tri phim cach: tam giac vang o goc
+            pFill.setColor(AMBER);
+            float s = dp(4);
+            tri(cv, kk.r.left + dp(6), kk.r.top + dp(6), s, false);
+            tri(cv, kk.r.right - dp(6), kk.r.top + dp(6), s, true);
+            tri(cv, kk.r.left + dp(6), kk.r.bottom - dp(6), s, false);
+            tri(cv, kk.r.right - dp(6), kk.r.bottom - dp(6), s, true);
+        }
+        drawLabel(cv, kk, now);
+    }
+
+    private void tri(Canvas cv, float x, float y, float s, boolean right) {
+        Path p = new Path();
+        if (right) { p.moveTo(x, y - s / 2); p.lineTo(x, y + s / 2); p.lineTo(x - s, y); }
+        else { p.moveTo(x, y - s / 2); p.lineTo(x, y + s / 2); p.lineTo(x + s, y); }
+        p.close(); cv.drawPath(p, pFill);
+    }
+
+    private void drawKeySimple(Canvas cv, Key kk, float t) {
+        float rad = dp(7);
+        if (kk.emojiIndex >= 0) {
+            if (t > 0) { pFill.setColor(cPress); pFill.setAlpha((int) (200 * t)); cv.drawRoundRect(kk.r, rad, rad, pFill); pFill.setAlpha(255); }
+            drawEmojiLabel(cv, kk); return;
+        }
+        boolean enter = kk.code == K_ENTER;
+        int base = enter ? cAccent : (kk.func ? cFunc : cKey);
+        if (kk.tab >= 0) base = kk.tab == emojiTab ? cPress : cBg;
+        if (kk.code == K_SHIFT && shift > 0) base = shift == 2 ? cAccent : cPress;
+        pFill.setColor(KeyboardView.blend(base, enter ? 0xFFFFFFFF : cPress, t * (enter ? 0.35f : 0.9f)));
+        cv.drawRoundRect(kk.r, rad, rad, pFill);
+        if (prefs.glow && t > 0) { pStroke.setStrokeWidth(dp(1.6f)); pStroke.setColor(cAccent); pStroke.setAlpha((int) (230 * t)); cv.drawRoundRect(kk.r, rad, rad, pStroke); pStroke.setAlpha(255); }
+        if (kk.tab >= 0) { drawEmojiLabel(cv, kk); return; }
+        drawLabel(cv, kk, SystemClock.uptimeMillis());
+    }
+
+    private void drawEmojiLabel(Canvas cv, Key kk) {
+        pText.setTypeface(Typeface.DEFAULT); pText.clearShadowLayer(); pText.setColor(Color.WHITE);
+        pText.setTextSize(kk.tab >= 0 ? dp(18) : dp(26));
+        Paint.FontMetrics fm = pText.getFontMetrics();
+        cv.drawText(kk.label, kk.r.centerX(), kk.r.centerY() - (fm.ascent + fm.descent) / 2, pText);
+    }
+
+    private int ink() { return bs() ? cAccent : cText; }
+
+    private void centerText(Canvas cv, String s, float cx, float cy, float size, Typeface tf, int color, boolean glowOn) {
+        pText.setTypeface(tf); pText.setTextSize(size); pText.setColor(color); glow(pText, glowOn);
+        Paint.FontMetrics fm = pText.getFontMetrics();
+        cv.drawText(s, cx, cy - (fm.ascent + fm.descent) / 2, pText);
+        pText.clearShadowLayer();
+    }
+
+    private void drawLabel(Canvas cv, Key kk, long now) {
+        float cx = kk.r.centerX(), cy = kk.r.centerY();
+        int ink = ink();
+        float s = Math.min(kk.r.height(), dp(56));
+        pStroke.clearShadowLayer();
+        switch (kk.code) {
+            case K_SHIFT: {
+                float b = s * 0.42f;
+                RectF r = new RectF(cx - b / 2, cy - b / 2, cx + b / 2, cy + b / 2);
+                pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2)); glow(pStroke, true);
+                if (shift == 2) { pFill.setColor(ink); glow(pFill, true); cv.drawRoundRect(r, dp(4), dp(4), pFill); pFill.clearShadowLayer(); }
+                else cv.drawRoundRect(r, dp(4), dp(4), pStroke);
+                pStroke.clearShadowLayer();
+                centerText(cv, shift > 0 ? "A" : "a", cx, cy, b * 0.78f, fontBold, shift == 2 ? 0xFF0B0D10 : ink, false);
+                if (shift == 1) { pFill.setColor(ink); cv.drawCircle(cx, r.bottom + dp(5), dp(2), pFill); }
+                return;
+            }
+            case K_DEL: {
+                float w = s * 0.5f, hh = s * 0.32f;
+                Path p = new Path();
+                p.moveTo(cx - w / 2, cy); p.lineTo(cx - w / 2 + hh / 2, cy - hh / 2); p.lineTo(cx + w / 2, cy - hh / 2);
+                p.lineTo(cx + w / 2, cy + hh / 2); p.lineTo(cx - w / 2 + hh / 2, cy + hh / 2); p.close();
+                pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2)); pStroke.setStrokeJoin(Paint.Join.ROUND); glow(pStroke, true);
+                cv.drawPath(p, pStroke);
+                float xc = cx + w * 0.1f, xs = hh * 0.22f;
+                cv.drawLine(xc - xs, cy - xs, xc + xs, cy + xs, pStroke); cv.drawLine(xc - xs, cy + xs, xc + xs, cy - xs, pStroke);
+                pStroke.clearShadowLayer();
+                return;
+            }
+            case K_ENTER: {
+                if (!enterLabel.equals("↵")) { centerText(cv, enterLabel, cx, cy, enterLabel.length() > 3 ? dp(13) : dp(16), fontBold, ink, true); return; }
+                float w = s * 0.42f, hh = s * 0.24f;
+                Path p = new Path();
+                p.moveTo(cx + w / 2, cy - hh); p.lineTo(cx + w / 2, cy); p.lineTo(cx - w / 2, cy);
+                p.moveTo(cx - w / 2 + hh * 0.7f, cy - hh * 0.7f); p.lineTo(cx - w / 2, cy); p.lineTo(cx - w / 2 + hh * 0.7f, cy + hh * 0.7f);
+                pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2.6f)); pStroke.setStrokeCap(Paint.Cap.ROUND); pStroke.setStrokeJoin(Paint.Join.ROUND); glow(pStroke, true);
+                cv.drawPath(p, pStroke); pStroke.clearShadowLayer(); pStroke.setStrokeCap(Paint.Cap.BUTT);
+                return;
+            }
+            case K_SPACE: {
+                boolean flash = now - langFlashAt < 1200;
+                if (bs()) {
+                    float ch = s * 0.16f, gap = kk.r.width() * 0.3f;
+                    pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2.6f)); pStroke.setStrokeCap(Paint.Cap.ROUND); glow(pStroke, true);
+                    cv.drawLine(cx - gap, cy, cx - gap + ch, cy - ch, pStroke); cv.drawLine(cx - gap, cy, cx - gap + ch, cy + ch, pStroke);
+                    cv.drawLine(cx + gap, cy, cx + gap - ch, cy - ch, pStroke); cv.drawLine(cx + gap, cy, cx + gap - ch, cy + ch, pStroke);
+                    pStroke.clearShadowLayer(); pStroke.setStrokeCap(Paint.Cap.BUTT);
+                    centerText(cv, "SPACE", cx, cy + dp(1), dp(11), fontBold, ink, true);
+                    pSmall.setTypeface(font); pSmall.setTextSize(dp(7.5f)); pSmall.setColor(flash ? ink : cHint);
+                    cv.drawText(langLabel, cx, kk.r.top + dp(10), pSmall);
+                } else {
+                    centerText(cv, langLabel, cx, cy, dp(13), flash ? fontBold : font, flash ? cAccent : cHint, false);
+                }
+                return;
+            }
+            case K_LANG: {
+                float b = s * 0.46f;
+                RectF r = new RectF(cx - b / 2, cy - b / 2, cx + b / 2, cy + b / 2);
+                pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2)); glow(pStroke, true);
+                cv.drawRoundRect(r, dp(5), dp(5), pStroke); pStroke.clearShadowLayer();
+                centerText(cv, prefs.vietnamese ? "VI" : "EN", cx, cy, b * 0.42f, fontBold, ink, false);
+                return;
+            }
+            case K_EMOJI: {
+                float r = s * 0.2f;
+                pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2)); glow(pStroke, true);
+                cv.drawCircle(cx, cy, r, pStroke);
+                cv.drawArc(new RectF(cx - r * 0.55f, cy - r * 0.35f, cx + r * 0.55f, cy + r * 0.55f), 20, 140, false, pStroke);
+                pStroke.clearShadowLayer();
+                pFill.setColor(ink); cv.drawCircle(cx - r * 0.35f, cy - r * 0.25f, dp(1.6f), pFill); cv.drawCircle(cx + r * 0.35f, cy - r * 0.25f, dp(1.6f), pFill);
+                return;
+            }
+        }
+        if (bs() && (kk.code == ',' || kk.code == '.') && kk.func) {
+            if (kk.code == '.') { pFill.setColor(AMBER); pFill.setShadowLayer(dp(6), 0, 0, 0xCCFFB020); cv.drawCircle(cx, cy, dp(3.2f), pFill); pFill.clearShadowLayer(); }
+            else centerText(cv, ",", cx, cy - dp(3), dp(24), fontBold, AMBER, false);
+            return;
+        }
+        String l = kk.label;
+        if ((mode == M_LETTERS) && kk.code > 0 && Character.isLetter((char) kk.code) && shift > 0) l = l.toUpperCase();
+        float ts = kk.func && l.length() > 1 ? dp(14) : (mode == M_NUM && !kk.func ? dp(26) : dp(23));
+        centerText(cv, l, cx, cy, ts, kk.func ? fontBold : font, ink, true);
+        if (kk.hint != null) {
+            pSmall.setTypeface(font); pSmall.setTextSize(dp(9)); pSmall.setColor(cHint);
+            cv.drawText(kk.hint, kk.r.right - dp(8), kk.r.top + dp(12), pSmall);
+        }
+    }
+
+    // ---------- thanh cong cu / goi y ----------
+    private void octagon(Canvas cv, RectF r, boolean active) {
+        Path p = chamfer(r, r.width() * 0.3f);
+        Path o = new Path();
+        float c = r.width() * 0.29f;
+        o.moveTo(r.left + c, r.top); o.lineTo(r.right - c, r.top); o.lineTo(r.right, r.top + c); o.lineTo(r.right, r.bottom - c);
+        o.lineTo(r.right - c, r.bottom); o.lineTo(r.left + c, r.bottom); o.lineTo(r.left, r.bottom - c); o.lineTo(r.left, r.top + c); o.close();
+        pFill.setShader(new LinearGradient(0, r.top, 0, r.bottom, new int[]{0xFF9DA5AF, 0xFF3D434B}, null, Shader.TileMode.CLAMP));
+        cv.drawPath(o, pFill); pFill.setShader(null);
+        RectF in = new RectF(r.left + dp(2.5f), r.top + dp(2.5f), r.right - dp(2.5f), r.bottom - dp(2.5f));
+        Path i = new Path(); float ci = in.width() * 0.29f;
+        i.moveTo(in.left + ci, in.top); i.lineTo(in.right - ci, in.top); i.lineTo(in.right, in.top + ci); i.lineTo(in.right, in.bottom - ci);
+        i.lineTo(in.right - ci, in.bottom); i.lineTo(in.left + ci, in.bottom); i.lineTo(in.left, in.bottom - ci); i.lineTo(in.left, in.top + ci); i.close();
+        pFill.setColor(active ? 0xFF16251E : 0xFF14171D); cv.drawPath(i, pFill);
+    }
+
+    private void drawToolbar(Canvas cv, int W) {
+        chips.clear();
+        float top = dp(4), bot = toolbarH - dp(3), oh = bot - top;
+        int ink = ink();
+        if (mode == M_EMOJI) {
+            pText.setTextSize(dp(13)); pText.setColor(cHint); pText.setTypeface(font);
+            String name = emojiTab == 0 ? "Gần đây" : "Biểu cảm";
+            cv.drawText(name + (emojiPages > 1 ? "  ·  " + (emojiPage + 1) + "/" + emojiPages + "  (vuốt ngang để sang trang)" : ""), W / 2f, toolbarH / 2f + dp(5), pText);
+            return;
+        }
+        // logo trai: doi ngon ngu
+        Chip lang = new Chip(); lang.action = A_LANG; lang.r.set(dp(5), top, dp(5) + oh, bot); chips.add(lang);
+        if (bs()) octagon(cv, lang.r, true);
+        else { pFill.setColor(prefs.vietnamese ? cAccent : cFunc); cv.drawRoundRect(lang.r, oh / 2, oh / 2, pFill); }
+        float lcx = lang.r.centerX(), lcy = lang.r.centerY(), lr = oh * 0.3f;
+        if (bs()) {
+            pStroke.setStrokeWidth(dp(2.2f)); pStroke.setColor(ink); glow(pStroke, true);
+            cv.drawArc(new RectF(lcx - lr, lcy - lr, lcx + lr, lcy + lr), -60, 290, false, pStroke);
+            pStroke.clearShadowLayer(); pStroke.setColor(AMBER); cv.drawArc(new RectF(lcx - lr, lcy - lr, lcx + lr, lcy + lr), 235, 45, false, pStroke);
+        }
+        centerText(cv, prefs.vietnamese ? "VI" : "EN", lcx, lcy, oh * 0.3f, fontBold, bs() ? ink : (prefs.vietnamese ? 0xFF0B0D10 : cText), false);
+
+        boolean showSug = suggestions != null && !suggestions.isEmpty() && !toolsForced;
+        Chip right = new Chip(); right.action = showSug ? A_TOOLS : A_HIDE; right.r.set(W - dp(5) - oh, top, W - dp(5), bot); chips.add(right);
+        if (bs()) octagon(cv, right.r, false);
+        float rcx = right.r.centerX(), rcy = right.r.centerY();
+        if (showSug) {
+            pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2.4f)); pStroke.setStrokeCap(Paint.Cap.ROUND); glow(pStroke, true);
+            cv.drawLine(rcx - dp(3), rcy - dp(6), rcx + dp(3), rcy, pStroke); cv.drawLine(rcx + dp(3), rcy, rcx - dp(3), rcy + dp(6), pStroke);
+            pStroke.clearShadowLayer(); pStroke.setStrokeCap(Paint.Cap.BUTT);
+        } else {
+            Path tr = new Path(); float ts = oh * 0.22f;
+            tr.moveTo(rcx - ts, rcy - ts * 0.6f); tr.lineTo(rcx + ts, rcy - ts * 0.6f); tr.lineTo(rcx, rcy + ts * 0.8f); tr.close();
+            pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2.2f)); pStroke.setStrokeJoin(Paint.Join.ROUND); glow(pStroke, true);
+            cv.drawPath(tr, pStroke); pStroke.clearShadowLayer();
+        }
+        float x0 = lang.r.right + dp(6), x1 = right.r.left - dp(6);
+        if (showSug) {
+            int n = Math.min(3, suggestions.size());
+            float cw = (x1 - x0) / n;
+            for (int i = 0; i < n; i++) {
+                Chip c = new Chip(); c.r.set(x0 + i * cw, top, x0 + (i + 1) * cw, bot);
+                c.label = suggestions.get(i); c.action = A_SUGGEST; c.index = i; c.bold = i == suggestCenter; chips.add(c);
+                pText.setTextSize(dp(c.bold ? 18 : 17)); pText.setTypeface(c.bold ? fontBold : font);
+                pText.setColor(bs() ? (c.bold ? GREEN : 0xFFB6F5CF) : (c.bold ? cAccent : cText));
+                glow(pText, c.bold);
+                String s = ellipsize(c.label, c.r.width() - dp(8));
+                Paint.FontMetrics fm = pText.getFontMetrics();
+                cv.drawText(s, c.r.centerX(), c.r.centerY() - (fm.ascent + fm.descent) / 2, pText);
+                pText.clearShadowLayer();
+                if (i > 0) { pFill.setColor(cHint); pFill.setAlpha(90); cv.drawRect(c.r.left, top + dp(10), c.r.left + dp(1), bot - dp(10), pFill); pFill.setAlpha(255); }
+            }
+            return;
+        }
+        // cac bieu tuong cong cu
+        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_CLIP, A_EMOJI, A_LEFT, A_RIGHT, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_LEFT, A_RIGHT, A_SETTINGS};
+        float avail = x1 - x0;
+        if (clipPreview != null && updateLabel == null) {
+            Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview;
+            c.r.set(x0, top + dp(5), x0 + avail * 0.42f, bot - dp(5)); chips.add(c);
+            pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(ink); pStroke.setAlpha(170);
+            cv.drawRoundRect(c.r, dp(6), dp(6), pStroke); pStroke.setAlpha(255);
+            pText.setTextSize(dp(12)); pText.setTypeface(font); pText.setColor(bs() ? 0xFFB6F5CF : cText);
+            cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
+            x0 = c.r.right + dp(4); avail = x1 - x0;
+            acts = new int[]{A_EMOJI, A_LEFT, A_RIGHT, A_SETTINGS};
+        }
+        float iw = avail / acts.length;
+        for (int i = 0; i < acts.length; i++) {
+            Chip c = new Chip(); c.action = acts[i]; c.r.set(x0 + i * iw, top, x0 + (i + 1) * iw, bot); chips.add(c);
+            drawIcon(cv, acts[i], c.r.centerX(), c.r.centerY(), oh * 0.62f, ink);
+        }
+    }
+
+    private void drawIcon(Canvas cv, int act, float cx, float cy, float s, int ink) {
+        RectF box = new RectF(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2);
+        pStroke.setColor(ink); pStroke.setStrokeWidth(dp(1.8f)); pStroke.setStrokeJoin(Paint.Join.ROUND); pStroke.setStrokeCap(Paint.Cap.ROUND);
+        glow(pStroke, true);
+        if (act != A_UPDATE) cv.drawRoundRect(box, dp(5), dp(5), pStroke);
+        float u = s / 10f;
+        switch (act) {
+            case A_CLIP:
+                cv.drawRect(cx - 2.6f * u, cy - 2.4f * u, cx + 2.6f * u, cy + 3.2f * u, pStroke);
+                cv.drawLine(cx - 1.2f * u, cy - 3.2f * u, cx + 1.2f * u, cy - 3.2f * u, pStroke);
+                cv.drawLine(cx - 1.4f * u, cy, cx + 1.4f * u, cy, pStroke); cv.drawLine(cx - 1.4f * u, cy + 1.6f * u, cx + 1.4f * u, cy + 1.6f * u, pStroke);
+                break;
+            case A_EMOJI:
+                cv.drawCircle(cx, cy, 3f * u, pStroke);
+                cv.drawArc(new RectF(cx - 1.7f * u, cy - 0.8f * u, cx + 1.7f * u, cy + 1.9f * u), 20, 140, false, pStroke);
+                cv.drawPoint(cx - 1.1f * u, cy - 1f * u, pStroke); cv.drawPoint(cx + 1.1f * u, cy - 1f * u, pStroke);
+                break;
+            case A_LEFT:
+                cv.drawLine(cx + 1f * u, cy - 2.4f * u, cx - 1.4f * u, cy, pStroke); cv.drawLine(cx - 1.4f * u, cy, cx + 1f * u, cy + 2.4f * u, pStroke);
+                break;
+            case A_RIGHT:
+                cv.drawLine(cx - 1f * u, cy - 2.4f * u, cx + 1.4f * u, cy, pStroke); cv.drawLine(cx + 1.4f * u, cy, cx - 1f * u, cy + 2.4f * u, pStroke);
+                break;
+            case A_SETTINGS:
+                cv.drawCircle(cx, cy, 1.4f * u, pStroke);
+                for (int i = 0; i < 8; i++) {
+                    double a = i * Math.PI / 4;
+                    cv.drawLine(cx + (float) Math.cos(a) * 2.2f * u, cy + (float) Math.sin(a) * 2.2f * u, cx + (float) Math.cos(a) * 3.1f * u, cy + (float) Math.sin(a) * 3.1f * u, pStroke);
+                }
+                break;
+            case A_UPDATE: {
+                pStroke.clearShadowLayer();
+                pFill.setColor(AMBER); cv.drawRoundRect(new RectF(cx - s * 0.75f, cy - s * 0.38f, cx + s * 0.75f, cy + s * 0.38f), dp(6), dp(6), pFill);
+                centerText(cv, "⬆ " + updateLabel, cx, cy, dp(10), fontBold, 0xFF0B0D10, false);
+                break;
+            }
+        }
+        pStroke.clearShadowLayer(); pStroke.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    private String ellipsize(String s, float w) {
+        s = s.replace('\n', ' ');
+        if (pText.measureText(s) <= w) return s;
+        while (s.length() > 1 && pText.measureText(s + "…") > w) s = s.substring(0, s.length() - 1);
+        return s + "…";
+    }
+
+    // ---------- hieu ung nhan ----------
+    private void addFx(Key kk, float x, float y) {
+        if (prefs.effect == 3 || !prefs.glow) return;
+        Fx e = new Fx(); e.t0 = SystemClock.uptimeMillis(); e.seed = rnd.nextLong();
+        boolean letter = !kk.func && kk.emojiIndex < 0 && kk.code > 0 && kk.code != K_SPACE;
+        e.type = prefs.effect == 1 ? 1 : prefs.effect == 2 ? 0 : (letter ? 0 : 1);
+        e.x = e.type == 1 ? kk.r.centerX() : x; e.y = e.type == 1 ? kk.r.centerY() : y;
+        e.size = Math.max(kk.r.height(), Math.min(kk.r.width(), kk.r.height() * 1.6f));
+        if (fx.size() > 12) fx.remove(0);
+        fx.add(e);
+    }
+
+    private boolean drawFx(Canvas cv, long now) {
+        boolean any = false;
+        for (int i = fx.size() - 1; i >= 0; i--) {
+            Fx e = fx.get(i);
+            float dur = e.type == 0 ? 420f : 380f;
+            float p = (now - e.t0) / dur;
+            if (p >= 1) { fx.remove(i); continue; }
+            any = true;
+            float ease = 1 - (1 - p) * (1 - p);
+            int col = bs() ? (e.type == 0 ? GREEN : CYAN) : cAccent;
+            if (e.type == 1) { // vong sang
+                float r = e.size * (0.42f + 0.38f * ease);
+                pFx.setStyle(Paint.Style.STROKE);
+                pFx.setColor(col); pFx.setAlpha((int) (70 * (1 - p))); pFx.setStrokeWidth(dp(10));
+                cv.drawCircle(e.x, e.y, r, pFx);
+                pFx.setAlpha((int) (255 * (1 - p))); pFx.setStrokeWidth(dp(3));
+                cv.drawCircle(e.x, e.y, r, pFx);
+                pFx.setColor(Color.WHITE); pFx.setAlpha((int) (160 * (1 - p))); pFx.setStrokeWidth(dp(1));
+                cv.drawCircle(e.x, e.y, r * 0.86f, pFx);
+            } else { // tia dien
+                pFx.setStyle(Paint.Style.FILL);
+                pFx.setShader(new RadialGradient(e.x, e.y, e.size * 0.7f, new int[]{(col & 0x00FFFFFF) | ((int) (150 * (1 - p)) << 24), 0x00000000}, null, Shader.TileMode.CLAMP));
+                cv.drawCircle(e.x, e.y, e.size * 0.7f, pFx); pFx.setShader(null);
+                Random r = new Random(e.seed);
+                pFx.setStyle(Paint.Style.STROKE);
+                for (int b = 0; b < 11; b++) {
+                    double a = r.nextDouble() * Math.PI * 2;
+                    float len = e.size * (0.35f + 0.55f * r.nextFloat()) * (0.35f + 0.65f * ease);
+                    int c2 = r.nextBoolean() ? 0xFFB8FF4A : col;
+                    pFx.setColor(c2); pFx.setAlpha((int) (255 * (1 - p))); pFx.setStrokeWidth(dp(1.3f + r.nextFloat()));
+                    float px = e.x, py = e.y;
+                    for (int sgm = 1; sgm <= 4; sgm++) {
+                        float dd = len * sgm / 4f, j = (r.nextFloat() - 0.5f) * e.size * 0.18f;
+                        float nx = e.x + (float) Math.cos(a) * dd - (float) Math.sin(a) * j;
+                        float ny = e.y + (float) Math.sin(a) * dd + (float) Math.cos(a) * j;
+                        cv.drawLine(px, py, nx, ny, pFx); px = nx; py = ny;
+                    }
+                    pFx.setStyle(Paint.Style.FILL); cv.drawCircle(px, py, dp(1.4f), pFx); pFx.setStyle(Paint.Style.STROKE);
+                }
+            }
+        }
+        pFx.setAlpha(255);
+        return any;
+    }
+
+    private void drawPreview(Canvas cv) {
+        Key kk = previewKey;
+        if (kk == null || !prefs.preview || altItems != null || !kk.down) return;
+        float w = kk.r.width() * 1.3f, hgt = dp(58);
+        float left = Math.max(dp(2), Math.min(getWidth() - w - dp(2), kk.r.centerX() - w / 2));
+        float top = Math.max(0, kk.r.top - hgt - dp(4));
+        RectF b = new RectF(left, top, left + w, top + hgt);
+        if (bs()) {
+            Path p = chamfer(b, dp(8));
+            pFill.setColor(0xFF6A727C); cv.drawPath(p, pFill);
+            pFill.setColor(cBubble); cv.drawPath(chamfer(new RectF(b.left + dp(2), b.top + dp(2), b.right - dp(2), b.bottom - dp(2)), dp(7)), pFill);
+        } else {
+            pFill.setColor(cBubble); cv.drawRoundRect(b, dp(10), dp(10), pFill);
+            pStroke.setStrokeWidth(dp(1.5f)); pStroke.setColor(cAccent); cv.drawRoundRect(b, dp(10), dp(10), pStroke);
+        }
+        String l = kk.label;
+        if (mode == M_LETTERS && kk.code > 0 && Character.isLetter((char) kk.code) && shift > 0) l = l.toUpperCase();
+        centerText(cv, l, b.centerX(), b.centerY(), dp(30), font, ink(), true);
+    }
+
+    private void drawAlts(Canvas cv) {
+        if (altItems == null) return;
+        if (bs()) {
+            pFill.setColor(0xFF6A727C); cv.drawPath(chamfer(altRect, dp(8)), pFill);
+            pFill.setColor(cBubble); cv.drawPath(chamfer(new RectF(altRect.left + dp(2), altRect.top + dp(2), altRect.right - dp(2), altRect.bottom - dp(2)), dp(7)), pFill);
+        } else {
+            pFill.setColor(cBubble); cv.drawRoundRect(altRect, dp(10), dp(10), pFill);
+            pStroke.setStrokeWidth(dp(1.5f)); pStroke.setColor(cAccent); cv.drawRoundRect(altRect, dp(10), dp(10), pStroke);
+        }
+        for (int i = 0; i < altItems.length; i++) {
+            RectF c = new RectF(altRect.left + i * altCellW, altRect.top, altRect.left + (i + 1) * altCellW, altRect.bottom);
+            if (i == altSel) { pFill.setColor(cAccent); cv.drawRoundRect(new RectF(c.left + dp(4), c.top + dp(4), c.right - dp(4), c.bottom - dp(4)), dp(6), dp(6), pFill); }
+            String s = altItems[i];
+            if (shift > 0 && mode == M_LETTERS) s = s.toUpperCase();
+            boolean emoji = s.length() > 0 && Character.isSurrogate(s.charAt(0)) || s.equals("⚙");
+            centerText(cv, s, c.centerX(), c.centerY(), dp(22), emoji ? Typeface.DEFAULT : font, i == altSel ? 0xFF0B0D10 : (bs() ? cAccent : cText), false);
+        }
+    }
+
+    static int blend(int a, int b, float t) {
+        t = Math.max(0, Math.min(1, t));
+        int ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255, br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+        return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
+    }
+
+    // ================= cham =================
+    private Key keyAt(float x, float y) {
+        Key best = null; float bd = Float.MAX_VALUE;
+        for (Key kk : keys) {
+            if (kk.r.contains(x, y)) return kk;
+            float dx = Math.max(0, Math.max(kk.r.left - x, x - kk.r.right)), dy = Math.max(0, Math.max(kk.r.top - y, y - kk.r.bottom));
+            float dd = dx * dx + dy * dy;
+            if (dd < bd) { bd = dd; best = kk; }
+        }
+        return bd < dp(12) * dp(12) ? best : null;
+    }
+
+    private Chip chipAt(float x, float y) {
+        for (Chip c : chips) if (x >= c.r.left && x <= c.r.right && y <= toolbarH + dp(4)) return c;
+        return null;
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        int act = e.getActionMasked();
+        int idx = e.getActionIndex();
+        lastTouch = SystemClock.uptimeMillis();
+        switch (act) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                if (act == MotionEvent.ACTION_POINTER_DOWN && altItems == null) {
+                    for (int i = ptrs.size() - 1; i >= 0; i--) {
+                        Ptr o = ptrs.valueAt(i);
+                        if (o.key != null && !o.cursorMode && !o.longFired && o.key.code != K_DEL && o.key.code != K_SHIFT) { release(o, o.cx); ptrs.removeAt(i); }
+                    }
+                }
+                down(e.getPointerId(idx), e.getX(idx), e.getY(idx));
+                break;
+            }
+            case MotionEvent.ACTION_MOVE:
+                for (int i = 0; i < e.getPointerCount(); i++) move(e.getPointerId(i), e.getX(i), e.getY(i));
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_POINTER_UP: {
+                int id = e.getPointerId(idx);
+                Ptr p = ptrs.get(id);
+                if (p != null) { release(p, e.getX(idx)); ptrs.remove(id); }
+                break;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                for (int i = 0; i < ptrs.size(); i++) { Ptr p = ptrs.valueAt(i); if (p.key != null) unpress(p.key); }
+                ptrs.clear(); closeAlts();
+                break;
+        }
+        invalidate();
+        return true;
+    }
+
+    private void down(int id, float x, float y) {
+        Ptr p = new Ptr(); p.x0 = x; p.y0 = y; p.cx = x; p.t0 = SystemClock.uptimeMillis();
+        ptrs.put(id, p);
+        if (y < toolbarH && mode != M_EMOJI) {
+            p.toolbar = true; p.chip = chipAt(x, y);
+            if (p.chip != null && listener != null) listener.onFeedback(0);
+            return;
+        }
+        Key kk = keyAt(x, y);
+        if (kk == null) return;
+        press(p, kk, x, y);
+        if (kk.code == K_DEL) {
+            if (listener != null) listener.onSpecial(K_DEL);
+            h.postDelayed(new Repeat(p), 400);
+        } else {
+            h.postDelayed(new LongPress(p, kk), kk.code == K_SPACE ? 500 : 330);
+        }
+    }
+
+    private void press(Ptr p, Key kk, float x, float y) {
+        p.key = kk; kk.down = true; kk.downAt = SystemClock.uptimeMillis(); kk.tx = x; kk.ty = y;
+        if (!kk.func && kk.code != K_SPACE && kk.emojiIndex < 0) previewKey = kk;
+        addFx(kk, x, y);
+        if (listener != null) listener.onFeedback(kk.code);
+    }
+
+    private void unpress(Key kk) { if (kk == null) return; kk.down = false; kk.upAt = SystemClock.uptimeMillis(); if (previewKey == kk) previewKey = null; }
+
+    private final class Repeat implements Runnable {
+        final Ptr p; int n;
+        Repeat(Ptr p) { this.p = p; }
+        public void run() {
+            if (ptrs.indexOfValue(p) < 0 || p.delSwipe || p.key == null || p.key.code != K_DEL) return;
+            if (listener != null) listener.onSpecial(K_DEL);
+            n++;
+            h.postDelayed(this, n > 20 ? 30 : 60);
+        }
+    }
+
+    private final class LongPress implements Runnable {
+        final Ptr p; final Key kk;
+        LongPress(Ptr p, Key kk) { this.p = p; this.kk = kk; }
+        public void run() {
+            if (ptrs.indexOfValue(p) < 0 || p.key != kk || p.cursorMode) return;
+            if (kk.code == K_SHIFT) { shift = 2; p.longFired = true; invalidate(); return; }
+            if (kk.code == K_SPACE || kk.code == K_LANG) { p.longFired = true; unpress(kk); if (listener != null) listener.onSpecial(K_PICKER); return; }
+            if (kk.alts != null && kk.alts.length > 0) { p.longFired = true; openAlts(p, kk); }
+        }
+    }
+
+    private void openAlts(Ptr p, Key kk) {
+        altItems = kk.alts; altSel = 0; altPtr = p;
+        altCellW = Math.max(Math.min(kk.r.width(), dp(44)), dp(36));
+        float w = altCellW * altItems.length, hgt = dp(54);
+        float left = kk.r.centerX() - altCellW / 2;
+        if (left + w > getWidth() - dp(2)) left = getWidth() - dp(2) - w;
+        if (left < dp(2)) left = dp(2);
+        float top = Math.max(0, kk.r.top - hgt - dp(4));
+        altRect.set(left, top, left + w, top + hgt);
+        if (listener != null) listener.onFeedback(-100);
+        invalidate();
+    }
+
+    private void closeAlts() { altItems = null; altPtr = null; }
+
+    private void move(int id, float x, float y) {
+        Ptr p = ptrs.get(id);
+        if (p == null || p.toolbar) return;
+        p.cx = x;
+        if (altItems != null && altPtr == p) {
+            int s = (int) Math.floor((x - altRect.left) / altCellW);
+            s = Math.max(0, Math.min(altItems.length - 1, s));
+            if (s != altSel) { altSel = s; invalidate(); }
+            return;
+        }
+        Key kk = p.key;
+        if (mode == M_EMOJI && kk != null && kk.emojiIndex >= 0) return;
+        if (kk != null && kk.code == K_SPACE) {
+            float dx = x - p.x0;
+            if (!p.cursorMode && Math.abs(dx) > dp(14)) { p.cursorMode = true; p.x0 = x; }
+            if (p.cursorMode) {
+                float step = dp(9);
+                while (x - p.x0 > step) { p.x0 += step; if (listener != null) listener.onCursor(1); }
+                while (p.x0 - x > step) { p.x0 -= step; if (listener != null) listener.onCursor(-1); }
+            }
+            return;
+        }
+        if (kk != null && kk.code == K_DEL) { if (x - p.x0 < -dp(40)) p.delSwipe = true; return; }
+        if (p.longFired) return;
+        Key nk = keyAt(x, y);
+        if (nk != kk && nk != null && nk.code != K_DEL && nk.code != K_SPACE && nk.emojiIndex < 0 && nk.tab < 0) {
+            unpress(kk); press(p, nk, x, y);
+            h.postDelayed(new LongPress(p, nk), 330);
+        }
+    }
+
+    private void release(Ptr p, float upX) {
+        if (p.toolbar) {
+            Chip c = p.chip;
+            if (c != null && listener != null) {
+                if (c.action == A_TOOLS) { toolsForced = true; invalidate(); }
+                else listener.onChip(c.action, c.index);
+            }
+            return;
+        }
+        Key kk = p.key;
+        if (kk == null) return;
+        unpress(kk);
+        if (altItems != null && altPtr == p) {
+            String s = altItems[altSel];
+            closeAlts();
+            if (kk.code == ',' && s.equals("😊")) { setMode(M_EMOJI); return; }
+            if (kk.code == ',' && s.equals("⚙")) { if (listener != null) listener.onSpecial(K_SETTINGS); return; }
+            if (listener != null) {
+                if (s.length() == 1) listener.onChar(shift > 0 && mode == M_LETTERS ? Character.toUpperCase(s.charAt(0)) : s.charAt(0));
+                else listener.onText(shift > 0 && mode == M_LETTERS ? s.toUpperCase() : s);
+            }
+            afterCharShift();
+            return;
+        }
+        if (p.longFired || p.cursorMode) return;
+        if (kk.code == K_DEL) { if (p.delSwipe && listener != null) listener.onDeleteWord(); return; }
+        if (mode == M_EMOJI && kk.emojiIndex >= 0) {
+            float dx = upX - p.x0;
+            if (Math.abs(dx) > dp(50)) { emojiPage = (emojiPage + (dx < 0 ? 1 : emojiPages - 1)) % emojiPages; rebuild(); return; }
+            if (listener != null) listener.onText(kk.label);
+            return;
+        }
+        if (kk.tab >= 0) { emojiTab = kk.tab; emojiPage = 0; rebuild(); return; }
+        fire(kk);
+    }
+
+    private void fire(Key kk) {
+        long now = SystemClock.uptimeMillis();
+        switch (kk.code) {
+            case K_SHIFT:
+                if (shift == 2) shift = 0;
+                else if (shift == 1 && now - lastShiftTap < 350) shift = 2;
+                else shift = shift == 1 ? 0 : 1;
+                lastShiftTap = now; invalidate(); return;
+            case K_SYM: setMode(M_SYM1); return;
+            case K_SYM2: setMode(M_SYM2); return;
+            case K_NUM: setMode(M_NUM); return;
+            case K_ABC: setMode(M_LETTERS); return;
+            case K_EMOJI: setMode(M_EMOJI); return;
+            case K_LANG: case K_ENTER: if (listener != null) listener.onSpecial(kk.code); return;
+            case K_SPACE: if (listener != null) listener.onChar(' '); return;
+        }
+        if (kk.code > 0 && listener != null) {
+            char c = (char) kk.code;
+            if (mode == M_LETTERS && shift > 0) c = Character.toUpperCase(c);
+            listener.onChar(c);
+            afterCharShift();
+        }
+    }
+
+    private void afterCharShift() { if (shift == 1) { shift = 0; invalidate(); } }
+
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); h.removeCallbacksAndMessages(null); }
+}

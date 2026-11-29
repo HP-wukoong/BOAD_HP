@@ -1,0 +1,568 @@
+package vn.hp.bskey;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.inputmethodservice.InputMethodService;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.text.InputType;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
+
+import java.text.BreakIterator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Dich vu ban phim: soan tu (Telex/VNI hoac tieng Anh) bang composing text,
+ * goi y + tu sua loi + doan tu tiep theo kieu Gboard, hoc tu nguoi dung, emoji, clipboard, cap nhat.
+ */
+public class BsIME extends InputMethodService implements KeyboardView.Listener {
+    private KeyboardView kv;
+    private Prefs p = new Prefs();
+    private final VnEngine eng = new VnEngine();
+    private UserDict ud;
+
+    // tu dang soan
+    private String word = "";
+    private final StringBuilder raw = new StringBuilder();
+    private boolean rawValid = true;
+    private boolean noCorrectThisWord;
+    private String ctxPrev = "";
+
+    // goi y dang hien: gia tri that tuong ung voi tung o
+    private final List<String> sugValues = new ArrayList<String>();
+    private boolean showingPredictions;
+
+    // trang thai truong nhap
+    private boolean fieldVN = true, fieldAutoCap = true, fieldCompose = true, fieldSuggest = true, fieldLearn = true;
+
+    // hoan tac tu sua
+    private String acOrig, acFixed, acPrev = "";
+
+    private long lastSpaceAt;
+    private boolean pickedSuggestion;
+    private Vibrator vib;
+    private AudioManager am;
+    private ClipboardManager cm;
+    private long clipChangedAt;
+    private Updater.Info pendingUpdate;
+    private final ClipboardManager.OnPrimaryClipChangedListener clipL = new ClipboardManager.OnPrimaryClipChangedListener() {
+        public void onPrimaryClipChanged() { clipChangedAt = SystemClock.uptimeMillis(); refreshClip(); }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+        am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        try { if (cm != null) cm.addPrimaryClipChangedListener(clipL); } catch (Throwable ignored) { }
+        p = Prefs.load(this);
+        ud = UserDict.get(this);
+        Lexicon.loadAsync(this, p.modernTone);
+    }
+
+    @Override public void onDestroy() {
+        try { if (cm != null) cm.removePrimaryClipChangedListener(clipL); } catch (Throwable ignored) { }
+        if (ud != null) ud.saveIfDirty();
+        super.onDestroy();
+    }
+
+    @Override public View onCreateInputView() {
+        kv = new KeyboardView(this);
+        kv.setListener(this);
+        p = Prefs.load(this);
+        kv.setPrefs(p);
+        return kv;
+    }
+
+    @Override public boolean onEvaluateFullscreenMode() { return false; }
+
+    @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+        super.onStartInputView(info, restarting);
+        p = Prefs.load(this);
+        eng.method = p.method; eng.modernTone = p.modernTone; eng.checkSpelling = p.spell;
+        Lexicon.loadAsync(this, p.modernTone);
+        resetWord(); acOrig = null; sugValues.clear(); showingPredictions = false;
+        if (kv == null) return;
+        kv.setPrefs(p);
+        kv.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
+        int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
+        fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
+        int startMode = KeyboardView.M_LETTERS;
+        if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) {
+            fieldVN = false; fieldCompose = false; fieldSuggest = false; fieldLearn = false; startMode = KeyboardView.M_NUM;
+        } else if (cls == InputType.TYPE_CLASS_TEXT) {
+            boolean pass = v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+            boolean addr = v == InputType.TYPE_TEXT_VARIATION_URI || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS;
+            if (pass || addr) { fieldVN = false; fieldAutoCap = false; fieldCompose = false; fieldSuggest = false; }
+            if (pass) fieldLearn = false;
+            if ((t & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0) fieldSuggest = false;
+        } else if (cls == 0) { fieldSuggest = false; }
+        if (Build.VERSION.SDK_INT >= 26 && (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) fieldLearn = false;
+        if (!restarting || kv.getMode() == KeyboardView.M_EMOJI) kv.setMode(startMode);
+        kv.setShift(0);
+        setupEnter(info);
+        updateLangLabel(false);
+        refreshClip();
+        updateToolbar();
+        updateShift();
+        checkUpdate();
+    }
+
+    @Override public void onFinishInputView(boolean finishing) {
+        commitWord(false);
+        if (ud != null) ud.saveIfDirty();
+        super.onFinishInputView(finishing);
+    }
+
+    @Override public void onFinishInput() { resetWord(); super.onFinishInput(); }
+
+    @Override public void onUpdateSelection(int os, int oe, int ns, int ne, int cs, int ce) {
+        super.onUpdateSelection(os, oe, ns, ne, cs, ce);
+        if (word.length() > 0 && (ns != ce || ne != ce)) {
+            resetWord();
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.finishComposingText();
+            sugValues.clear(); showingPredictions = false;
+            updateToolbar();
+        }
+        if (word.length() == 0) updateShift();
+    }
+
+    // ================= tien ich =================
+    private boolean vnActive() { return p.vietnamese && fieldVN; }
+    private boolean suggestOn() { return p.suggest && fieldSuggest; }
+    private UserDict udIf() { return p.learn && fieldLearn ? ud : null; }
+
+    private void resetWord() { word = ""; raw.setLength(0); rawValid = true; noCorrectThisWord = false; }
+
+    /** tu (chu cai) ngay truoc con tro, "" neu dau cau / dau dong */
+    private String lastWordBefore(InputConnection ic) {
+        CharSequence cs = null;
+        try { cs = ic.getTextBeforeCursor(48, 0); } catch (Throwable ignored) { }
+        if (cs == null) return "";
+        int i = cs.length();
+        while (i > 0 && cs.charAt(i - 1) == ' ') i--;
+        int e = i;
+        while (i > 0 && VnEngine.isWordChar(cs.charAt(i - 1))) i--;
+        if (e == i) return "";
+        return cs.subSequence(i, e).toString().toLowerCase(Locale.ROOT);
+    }
+
+    static String applyCase(String template, String cand) {
+        if (template.length() == 0 || cand.length() == 0) return cand;
+        boolean allUp = template.length() > 1 && template.equals(template.toUpperCase(Locale.ROOT)) && !template.equals(template.toLowerCase(Locale.ROOT));
+        if (allUp) return cand.toUpperCase(Locale.ROOT);
+        if (Character.isUpperCase(template.charAt(0))) return Character.toUpperCase(cand.charAt(0)) + cand.substring(1);
+        return cand;
+    }
+
+    private String autocorrectFor(String w) {
+        if (!p.autoCorrect || !suggestOn() || noCorrectThisWord || w.length() < 2) return null;
+        // khong sua chu viet hoa giua tu (ten rieng, viet tat)
+        for (int i = 1; i < w.length(); i++) if (Character.isUpperCase(w.charAt(i))) return null;
+        Lexicon lex = Lexicon.get();
+        if (lex == null) return null;
+        // go tieng Anh khi dang o che do Viet: "text" bi Telex thanh "tẽt" -> tra lai "text"
+        if (vnActive() && rawValid && raw.length() > 1) {
+            String r = raw.toString();
+            if (!r.equals(w) && lex.en.containsKey(r.toLowerCase(Locale.ROOT)) && !lex.vi.containsKey(w.toLowerCase(Locale.ROOT))) return r;
+        }
+        String c = lex.autocorrect(ctxPrev, w, vnActive(), p.addTones && vnActive(), udIf());
+        if (c == null) return null;
+        c = applyCase(w, c);
+        return c.equals(w) ? null : c;
+    }
+
+    /** chot tu dang soan; correct = ap dung tu sua (khi nhan cach / dau cau / enter) */
+    private void commitWord(boolean correct) {
+        if (word.length() == 0) return;
+        InputConnection ic = getCurrentInputConnection();
+        String fin = word;
+        String ac = correct ? autocorrectFor(word) : null;
+        if (ac != null) fin = ac;
+        if (ic != null) ic.commitText(fin, 1);
+        if (ac != null) { acOrig = word; acFixed = fin; acPrev = ctxPrev; } else acOrig = null;
+        if (udIf() != null) ud.learn(ctxPrev, fin, 1);
+        ctxPrev = fin.toLowerCase(Locale.ROOT);
+        resetWord();
+    }
+
+    private void setupEnter(EditorInfo info) {
+        int a = info.imeOptions & EditorInfo.IME_MASK_ACTION;
+        boolean multi = (info.inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
+        boolean noAct = (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
+        String l = "↵";
+        if (!noAct && !multi) {
+            switch (a) {
+                case EditorInfo.IME_ACTION_GO: l = "Đi"; break;
+                case EditorInfo.IME_ACTION_SEARCH: l = "Tìm"; break;
+                case EditorInfo.IME_ACTION_SEND: l = "Gửi"; break;
+                case EditorInfo.IME_ACTION_NEXT: l = "Tiếp"; break;
+                case EditorInfo.IME_ACTION_DONE: l = "Xong"; break;
+                case EditorInfo.IME_ACTION_PREVIOUS: l = "Lùi"; break;
+            }
+        }
+        kv.setEnter(l);
+    }
+
+    private void updateLangLabel(boolean flash) {
+        if (kv == null) return;
+        String l;
+        if (!fieldVN) l = "English";
+        else if (p.vietnamese) l = p.method == VnEngine.VNI ? "Tiếng Việt · VNI" : "Tiếng Việt · Telex";
+        else l = "English";
+        kv.setLang(l, flash);
+    }
+
+    /** Tinh lai thanh goi y (dang go tu / doan tu tiep theo) */
+    private void updateToolbar() {
+        if (kv == null) return;
+        sugValues.clear();
+        List<String> labels = new ArrayList<String>();
+        int center = -1;
+        Lexicon lex = Lexicon.get();
+        if (word.length() > 0) {
+            showingPredictions = false;
+            if (!suggestOn()) { kv.setSuggestions(null, -1); return; }
+            String ac = autocorrectFor(word);
+            String target = ac != null ? ac : word;
+            List<String> cands = new ArrayList<String>();
+            if (lex != null) for (String c : lex.suggest(ctxPrev, word, vnActive(), udIf(), 5)) cands.add(applyCase(word, c));
+            String left = null;
+            if (ac != null) left = word;
+            else if (vnActive() && rawValid && raw.length() > 0 && !raw.toString().equals(word)) left = raw.toString();
+            String right = null;
+            for (String c : cands) if (!c.equals(target) && !c.equals(left)) { if (left == null) left = c; else if (right == null) right = c; }
+            if (left == null && right == null) { sugValues.add(target); labels.add(target); center = 0; }
+            else {
+                if (left != null) { sugValues.add(left); labels.add(ac != null && left.equals(word) ? "“" + left + "”" : left); }
+                sugValues.add(target); labels.add(target); center = sugValues.size() - 1;
+                if (right != null) { sugValues.add(right); labels.add(right); }
+            }
+            kv.setSuggestions(labels, center);
+            return;
+        }
+        if (showingPredictions && lex != null && suggestOn() && p.predictNext) {
+            for (String c : lex.predict(ctxPrev, vnActive(), udIf(), 3)) { sugValues.add(c); labels.add(c); }
+            if (!sugValues.isEmpty()) { kv.setSuggestions(labels, -1); return; }
+        }
+        showingPredictions = false;
+        kv.setSuggestions(null, -1);
+    }
+
+    private void startPredictions(InputConnection ic) {
+        showingPredictions = suggestOn() && p.predictNext;
+        if (showingPredictions) ctxPrev = lastWordBefore(ic);
+        updateToolbar();
+    }
+
+    private void updateShift() {
+        if (kv == null || kv.getShift() == 2 || kv.getMode() != KeyboardView.M_LETTERS) return;
+        if (!p.autoCap || !fieldAutoCap || word.length() > 0) { if (kv.getShift() == 1 && word.length() > 0) kv.setShift(0); return; }
+        InputConnection ic = getCurrentInputConnection();
+        EditorInfo ei = getCurrentInputEditorInfo();
+        if (ic == null || ei == null) return;
+        int caps = 0;
+        try { caps = ic.getCursorCapsMode(ei.inputType); } catch (Throwable ignored) { }
+        kv.setShift(caps != 0 ? 1 : 0);
+    }
+
+    private void refreshClip() {
+        if (kv == null || cm == null) return;
+        String txt = null;
+        try {
+            if (clipChangedAt != 0 && SystemClock.uptimeMillis() - clipChangedAt < 5 * 60 * 1000 && cm.hasPrimaryClip()) {
+                ClipData cd = cm.getPrimaryClip();
+                if (cd != null && cd.getItemCount() > 0) {
+                    CharSequence cs = cd.getItemAt(0).coerceToText(this);
+                    if (cs != null && cs.length() > 0) txt = cs.toString().trim();
+                }
+            }
+        } catch (Throwable ignored) { }
+        kv.setClip(txt == null || txt.length() == 0 ? null : (txt.length() > 40 ? txt.substring(0, 40) : txt));
+    }
+
+    private String clipText() {
+        try {
+            if (cm != null && cm.hasPrimaryClip()) {
+                ClipData cd = cm.getPrimaryClip();
+                if (cd != null && cd.getItemCount() > 0) { CharSequence cs = cd.getItemAt(0).coerceToText(this); if (cs != null) return cs.toString(); }
+            }
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    private void checkUpdate() {
+        if (!p.autoUpdate) return;
+        Updater.check(this, false, new Updater.Callback() {
+            public void done(Updater.Info info) {
+                pendingUpdate = info;
+                if (kv != null) kv.setUpdate(info == null ? null : "v" + info.name);
+            }
+        });
+    }
+
+    // ================= su kien phim =================
+    @Override public void onChar(char c) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        boolean letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        boolean vniDigit = p.method == VnEngine.VNI && c >= '0' && c <= '9' && word.length() > 0 && vnActive();
+        boolean composeEn = !vnActive() && letter && fieldCompose && suggestOn();
+        boolean apostrophe = c == '\'' && word.length() > 0 && !vnActive() && fieldCompose;
+        if ((vnActive() && (letter || vniDigit)) || composeEn || apostrophe) {
+            if (word.length() == 0) { ctxPrev = lastWordBefore(ic); acOrig = null; }
+            if (vnActive()) {
+                String n = eng.apply(word, c);
+                word = n != null ? n : word + c;
+            } else word = word + c;
+            if (rawValid) raw.append(c);
+            pickedSuggestion = false;
+            if (word.length() > 30) commitWord(false); else ic.setComposingText(word, 1);
+            updateToolbar();
+            return;
+        }
+        boolean hadWord = word.length() > 0;
+        commitWord(c == ' ' || ".,!?;:)".indexOf(c) >= 0);
+        if (c == ' ') {
+            space(ic);
+            startPredictions(ic);
+            updateShift();
+            return;
+        }
+        acOrig = null;
+        if (pickedSuggestion && ".,!?;:".indexOf(c) >= 0) {
+            CharSequence b = ic.getTextBeforeCursor(1, 0);
+            if (b != null && b.length() == 1 && b.charAt(0) == ' ') { ic.deleteSurroundingText(1, 0); ic.commitText(c + " ", 1); pickedSuggestion = false; showingPredictions = false; updateToolbar(); updateShift(); return; }
+        }
+        pickedSuggestion = false;
+        ic.commitText(String.valueOf(c), 1);
+        showingPredictions = false;
+        if (hadWord || !sugValues.isEmpty()) updateToolbar();
+        updateShift();
+    }
+
+    private void space(InputConnection ic) {
+        long now = SystemClock.uptimeMillis();
+        if (p.doubleSpace && now - lastSpaceAt < 500 && acOrig == null) {
+            CharSequence b = ic.getTextBeforeCursor(2, 0);
+            if (b != null && b.length() == 2 && b.charAt(1) == ' ' && Character.isLetterOrDigit(b.charAt(0))) {
+                ic.beginBatchEdit();
+                ic.deleteSurroundingText(1, 0);
+                ic.commitText(". ", 1);
+                ic.endBatchEdit();
+                lastSpaceAt = 0;
+                return;
+            }
+        }
+        lastSpaceAt = now;
+        pickedSuggestion = false;
+        ic.commitText(" ", 1);
+    }
+
+    @Override public void onText(String s) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        commitWord(false);
+        ic.commitText(s, 1);
+        acOrig = null;
+        if (kv != null && kv.getMode() == KeyboardView.M_EMOJI) saveRecent(s);
+        showingPredictions = false; updateToolbar();
+        updateShift();
+    }
+
+    private void saveRecent(String e) {
+        List<String> l = new ArrayList<String>();
+        l.add(e);
+        if (p.recentEmoji.length() > 0) for (String x : p.recentEmoji.split(" ")) if (!x.equals(e) && l.size() < 24) l.add(x);
+        StringBuilder b = new StringBuilder();
+        for (String x : l) { if (b.length() > 0) b.append(' '); b.append(x); }
+        p.recentEmoji = b.toString();
+        Prefs.sp(this).edit().putString("recent", p.recentEmoji).apply();
+        kv.setRecent(l.toArray(new String[0]));
+    }
+
+    @Override public void onSpecial(int code) {
+        InputConnection ic = getCurrentInputConnection();
+        switch (code) {
+            case KeyboardView.K_DEL: if (ic != null) delete(ic); break;
+            case KeyboardView.K_ENTER: if (ic != null) enter(ic); break;
+            case KeyboardView.K_LANG: toggleLang(); break;
+            case KeyboardView.K_PICKER: {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.showInputMethodPicker();
+                break;
+            }
+            case KeyboardView.K_SETTINGS: openSettings(false); break;
+        }
+    }
+
+    private void toggleLang() {
+        commitWord(false);
+        p.vietnamese = !p.vietnamese;
+        Prefs.sp(this).edit().putBoolean("vi", p.vietnamese).apply();
+        updateLangLabel(true);
+        updateToolbar();
+        if (kv != null) kv.invalidate();
+    }
+
+    private void openSettings(boolean update) {
+        commitWord(false);
+        try {
+            Intent i = new Intent(this, SettingsActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            if (update) i.putExtra("update", true);
+            startActivity(i);
+        } catch (Throwable ignored) { }
+    }
+
+    private void delete(InputConnection ic) {
+        if (word.length() > 0) {
+            word = word.substring(0, word.length() - 1);
+            rawValid = false; raw.setLength(0);
+            if (word.length() == 0) { ic.commitText("", 1); resetWord(); }
+            else ic.setComposingText(word, 1);
+            updateToolbar();
+            return;
+        }
+        pickedSuggestion = false;
+        // hoan tac tu sua: xoa ngay sau khi tu dong sua -> tra lai tu goc
+        if (acOrig != null && acFixed != null) {
+            CharSequence b = ic.getTextBeforeCursor(acFixed.length() + 1, 0);
+            String bs = b == null ? "" : b.toString();
+            if (bs.equals(acFixed + " ") || bs.equals(acFixed) || bs.endsWith(acFixed)) {
+                int n = bs.endsWith(" ") ? acFixed.length() + 1 : acFixed.length();
+                ic.deleteSurroundingText(n, 0);
+                word = acOrig; raw.setLength(0); rawValid = false; noCorrectThisWord = true;
+                ic.setComposingText(word, 1);
+                ctxPrev = acPrev;
+                if (udIf() != null) { ud.forget(acFixed); ud.learn(acPrev, acOrig, 2); }
+                acOrig = null;
+                updateToolbar();
+                return;
+            }
+            acOrig = null;
+        }
+        showingPredictions = false;
+        CharSequence sel = ic.getSelectedText(0);
+        if (sel != null && sel.length() > 0) { ic.commitText("", 1); updateToolbar(); return; }
+        CharSequence b = ic.getTextBeforeCursor(16, 0);
+        if (b == null || b.length() == 0) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); updateToolbar(); return; }
+        BreakIterator it = BreakIterator.getCharacterInstance();
+        String s = b.toString();
+        it.setText(s);
+        int end = it.last(), prev = it.previous();
+        int n = prev == BreakIterator.DONE ? 1 : end - prev;
+        ic.deleteSurroundingText(Math.max(1, n), 0);
+        updateToolbar();
+        updateShift();
+    }
+
+    @Override public void onDeleteWord() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        acOrig = null;
+        if (word.length() > 0) { ic.commitText("", 1); resetWord(); updateToolbar(); return; }
+        CharSequence b = ic.getTextBeforeCursor(64, 0);
+        if (b == null || b.length() == 0) return;
+        int i = b.length();
+        while (i > 0 && Character.isWhitespace(b.charAt(i - 1))) i--;
+        while (i > 0 && !Character.isWhitespace(b.charAt(i - 1))) i--;
+        ic.deleteSurroundingText(b.length() - i, 0);
+        showingPredictions = false; updateToolbar();
+        updateShift();
+    }
+
+    private void enter(InputConnection ic) {
+        commitWord(true);
+        acOrig = null; showingPredictions = false; updateToolbar();
+        EditorInfo ei = getCurrentInputEditorInfo();
+        if (ei != null) {
+            int a = ei.imeOptions & EditorInfo.IME_MASK_ACTION;
+            boolean multi = (ei.inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
+            boolean noAct = (ei.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0;
+            if (multi || noAct) { ic.commitText("\n", 1); updateShift(); return; }
+            if (a != EditorInfo.IME_ACTION_NONE && a != EditorInfo.IME_ACTION_UNSPECIFIED) { ic.performEditorAction(a); return; }
+        }
+        sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+    }
+
+    @Override public void onCursor(int dir) {
+        commitWord(false);
+        acOrig = null; showingPredictions = false; updateToolbar();
+        sendDownUpKeyEvents(dir < 0 ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT);
+    }
+
+    @Override public void onChip(int action, int index) {
+        InputConnection ic = getCurrentInputConnection();
+        switch (action) {
+            case KeyboardView.A_SUGGEST: {
+                if (ic == null || index < 0 || index >= sugValues.size()) return;
+                String v = sugValues.get(index);
+                if (word.length() == 0 && !showingPredictions) return;
+                if (word.length() > 0 && !showingPredictions) {
+                    ic.commitText(v + " ", 1);
+                    if (udIf() != null) ud.learn(ctxPrev, v, v.equals(word) ? 2 : 1);
+                } else {
+                    ic.commitText(v + " ", 1);
+                    if (udIf() != null) ud.learn(ctxPrev, v, 1);
+                }
+                ctxPrev = v.toLowerCase(Locale.ROOT);
+                resetWord(); acOrig = null; pickedSuggestion = true; lastSpaceAt = 0;
+                showingPredictions = suggestOn() && p.predictNext;
+                updateToolbar(); updateShift();
+                break;
+            }
+            case KeyboardView.A_LANG: toggleLang(); break;
+            case KeyboardView.A_EMOJI: if (kv != null) { commitWord(false); kv.setMode(KeyboardView.M_EMOJI); } break;
+            case KeyboardView.A_LEFT: onCursor(-1); break;
+            case KeyboardView.A_RIGHT: onCursor(1); break;
+            case KeyboardView.A_SETTINGS: openSettings(false); break;
+            case KeyboardView.A_UPDATE: openSettings(true); break;
+            case KeyboardView.A_HIDE: commitWord(false); requestHideSelf(0); break;
+            case KeyboardView.A_CLIP: case KeyboardView.A_CLIPCHIP: {
+                String c = clipText();
+                if (ic != null && c != null && c.length() > 0) { commitWord(false); ic.commitText(c, 1); }
+                clipChangedAt = 0; refreshClip();
+                break;
+            }
+        }
+    }
+
+    // ================= am thanh & rung =================
+    @Override public void onFeedback(int code) {
+        try {
+            if (p.sound && am != null) {
+                int fx = AudioManager.FX_KEYPRESS_STANDARD;
+                if (code == KeyboardView.K_SPACE) fx = AudioManager.FX_KEYPRESS_SPACEBAR;
+                else if (code == KeyboardView.K_DEL) fx = AudioManager.FX_KEYPRESS_DELETE;
+                else if (code == KeyboardView.K_ENTER) fx = AudioManager.FX_KEYPRESS_RETURN;
+                am.playSoundEffect(fx, -1);
+            }
+            if (p.vibrate && vib != null && vib.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    VibrationEffect e;
+                    if (p.vibStrength == 0) e = VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK);
+                    else if (p.vibStrength == 1) e = VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
+                    else e = VibrationEffect.createOneShot(22, 255);
+                    vib.vibrate(e);
+                } else if (Build.VERSION.SDK_INT >= 26) {
+                    vib.vibrate(VibrationEffect.createOneShot(p.vibStrength == 0 ? 8 : p.vibStrength == 1 ? 14 : 24, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    vib.vibrate(15);
+                }
+            }
+        } catch (Throwable ignored) { }
+    }
+}

@@ -1,0 +1,68 @@
+package vn.hp.bskey;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** Cai dat cua ban phim, doc lai moi lan ban phim hien len */
+public final class Prefs {
+    public static final String FILE = "bskey_prefs";
+    public boolean vietnamese = true;      // VI hay EN
+    public int method = VnEngine.TELEX;
+    public boolean modernTone = true;
+    public boolean spell = true;
+    public boolean doubleSpace = true;
+    public boolean autoCap = true;
+    public boolean sound = true;
+    public boolean vibrate = true;
+    public int vibStrength = 1;            // 0 nhe 1 vua 2 manh
+    public boolean preview = false;
+    public boolean rgb = false;            // den RGB kieu gaming
+    public boolean glow = true;            // hieu ung phat sang khi nhan
+    public boolean numberRow = false;
+    public int heightLevel = 1;            // 0 thap 1 vua 2 cao
+    public int theme = 0;                  // 0 Black Shark nguyen ban, 1 toi don gian, 2 sang
+    public int accent = 0;                 // 0 xanh BS, 1 cyan, 2 do, 3 tim, 4 cam
+    public String recentEmoji = "";
+    public boolean suggest = true;         // goi y tu
+    public boolean autoCorrect = true;     // tu sua loi
+    public boolean addTones = true;        // tu them dau cho tu go khong dau (khong -> không)
+    public boolean predictNext = true;     // goi y tu tiep theo
+    public boolean learn = true;           // hoc tu cua toi
+    public int effect = 0;                 // 0 tia dien + vong sang, 1 vong sang, 2 tia dien, 3 tat
+    public boolean autoUpdate = true;
+
+    public static SharedPreferences sp(Context c) { return c.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
+
+    public static Prefs load(Context c) {
+        SharedPreferences p = sp(c);
+        Prefs r = new Prefs();
+        r.vietnamese = p.getBoolean("vi", true);
+        r.method = p.getInt("method", VnEngine.TELEX);
+        r.modernTone = p.getBoolean("modern", true);
+        r.spell = p.getBoolean("spell", true);
+        r.doubleSpace = p.getBoolean("dsp", true);
+        r.autoCap = p.getBoolean("autocap", true);
+        r.sound = p.getBoolean("sound", true);
+        r.vibrate = p.getBoolean("vib", true);
+        r.vibStrength = p.getInt("vibs", 1);
+        r.preview = p.getBoolean("preview", false);
+        r.rgb = p.getBoolean("rgb", false);
+        r.glow = p.getBoolean("glow", true);
+        r.numberRow = p.getBoolean("numrow", false);
+        r.heightLevel = p.getInt("height", 1);
+        r.theme = p.getInt("theme", 0);
+        r.accent = p.getInt("accent", 0);
+        r.recentEmoji = p.getString("recent", "");
+        r.suggest = p.getBoolean("suggest", true);
+        r.autoCorrect = p.getBoolean("autocorrect", true);
+        r.addTones = p.getBoolean("addtones", true);
+        r.predictNext = p.getBoolean("predict", true);
+        r.learn = p.getBoolean("learn", true);
+        r.effect = p.getInt("effect", 0);
+        r.autoUpdate = p.getBoolean("autoupdate", true);
+        return r;
+    }
+
+    public static final int[] ACCENTS = {0xFF3DDC84, 0xFF22D3EE, 0xFFFF3B5C, 0xFFB26BFF, 0xFFFF9F1C};
+    public static final String[] ACCENT_NAMES = {"Xanh Black Shark", "Xanh ngọc", "Đỏ", "Tím", "Cam"};
+}
