@@ -168,6 +168,9 @@ public class KeyboardView extends View {
 
     public void setListener(Listener l) { listener = l; }
 
+    /** cap nhat thiet lap khong can dung lai phim */
+    public void setPrefsQuiet(Prefs p) { prefs = p; }
+
     public void setPrefs(Prefs p) {
         prefs = p;
         applyTheme();

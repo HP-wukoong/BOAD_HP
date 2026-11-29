@@ -202,6 +202,9 @@ final class SkUi {
             return true;
         }
 
+        /** dat trang thai khong hieu ung, khong goi onChange */
+        void set(boolean v) { if (on == v) return; on = v; pos.x = pos.to = v ? 1 : 0; pos.v = 0; flood.x = flood.to = v ? 1 : 0; prevPos = pos.x; invalidate(); }
+
         void flip() {
             on = !on; pos.to = on ? 1 : 0; flood.to = on ? 1 : 0; hitEnd = false;
             pos.v += on ? 2 : -2;

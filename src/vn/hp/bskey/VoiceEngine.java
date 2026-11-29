@@ -1,0 +1,114 @@
+package vn.hp.bskey;
+
+import android.Manifest;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.os.Build;
+import android.speech.RecognitionService;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Chon dich vu nhan giong noi: uu tien lua chon cua nguoi dung, roi Google app, Speech Services by Google,
+ * nhan dang tren may (Android 12+), cuoi cung la mac dinh he thong. Dung chung cho ban phim va Cai dat.
+ */
+final class VoiceEngine {
+    static final String ONDEVICE = "ondevice", AUTO = "";
+    static final String PKG_GOOGLE = "com.google.android.googlequicksearchbox", PKG_SPEECH = "com.google.android.tts";
+
+    static final class Svc {
+        final String id, label; final ComponentName comp; final boolean onDevice;
+        Svc(String id, String label, ComponentName comp, boolean onDevice) { this.id = id; this.label = label; this.comp = comp; this.onDevice = onDevice; }
+        String pkg() { return comp != null ? comp.getPackageName() : null; }
+    }
+
+    static String labelOf(Context c, String pkg) {
+        try { PackageManager pm = c.getPackageManager(); return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0))); }
+        catch (Throwable t) { return pkg; }
+    }
+
+    /** tat ca dich vu co trong may */
+    static List<Svc> all(Context c) {
+        List<Svc> r = new ArrayList<Svc>();
+        try {
+            List<ResolveInfo> l = c.getPackageManager().queryIntentServices(new Intent(RecognitionService.SERVICE_INTERFACE), 0);
+            for (ResolveInfo ri : l) {
+                if (ri.serviceInfo == null) continue;
+                ComponentName cn = new ComponentName(ri.serviceInfo.packageName, ri.serviceInfo.name);
+                r.add(new Svc(cn.flattenToShortString(), labelOf(c, cn.getPackageName()), cn, false));
+            }
+        } catch (Throwable ignored) { }
+        if (Build.VERSION.SDK_INT >= 31) {
+            try { if (SpeechRecognizer.isOnDeviceRecognitionAvailable(c)) r.add(new Svc(ONDEVICE, "Nhận dạng trên máy (ngoại tuyến)", null, true)); } catch (Throwable ignored) { }
+        }
+        return r;
+    }
+
+    /** thu tu thu: lua chon -> Google app -> Speech Services -> con lai -> tren may */
+    static List<Svc> ordered(Context c) {
+        List<Svc> a = all(c), r = new ArrayList<Svc>();
+        String pref = Prefs.sp(c).getString("vsvc", AUTO);
+        for (Svc s : a) if (s.id.equals(pref)) r.add(s);
+        for (Svc s : a) if (!r.contains(s) && PKG_GOOGLE.equals(s.pkg())) r.add(s);
+        for (Svc s : a) if (!r.contains(s) && PKG_SPEECH.equals(s.pkg())) r.add(s);
+        for (Svc s : a) if (!r.contains(s) && !s.onDevice) r.add(s);
+        for (Svc s : a) if (!r.contains(s)) r.add(s);
+        return r;
+    }
+
+    static SpeechRecognizer create(Context c, Svc s) {
+        if (s == null) return SpeechRecognizer.createSpeechRecognizer(c);
+        if (s.onDevice && Build.VERSION.SDK_INT >= 31) return SpeechRecognizer.createOnDeviceSpeechRecognizer(c);
+        return SpeechRecognizer.createSpeechRecognizer(c, s.comp);
+    }
+
+    static Intent intent(Context c, String lang, boolean partial) {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+        i.putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", new String[]{lang});
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partial);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, c.getPackageName());
+        if (Prefs.sp(c).getBoolean("voffline", false)) i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
+        return i;
+    }
+
+    /** ung dung nhan giong co quyen micro chua (loi 9 thuong do day, khong phai do ban phim) */
+    static boolean svcHasMic(Context c, Svc s) {
+        if (s == null || s.pkg() == null) return true;
+        try { return c.getPackageManager().checkPermission(Manifest.permission.RECORD_AUDIO, s.pkg()) == PackageManager.PERMISSION_GRANTED; }
+        catch (Throwable t) { return true; }
+    }
+
+    static String errText(int e) {
+        switch (e) {
+            case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return "Lỗi mạng (cần Internet hoặc gói ngoại tuyến)";
+            case SpeechRecognizer.ERROR_AUDIO: return "Lỗi micro — ứng dụng khác đang ghi âm?";
+            case SpeechRecognizer.ERROR_SERVER: return "Máy chủ nhận giọng lỗi";
+            case SpeechRecognizer.ERROR_CLIENT: return "Dịch vụ nhận giọng từ chối kết nối";
+            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: case SpeechRecognizer.ERROR_NO_MATCH: return "Không nghe rõ";
+            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "Dịch vụ đang bận";
+            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "Ứng dụng nhận giọng chưa có quyền micro";
+            case 10: return "Quá nhiều yêu cầu";
+            case 11: return "Mất kết nối dịch vụ nhận giọng";
+            case 12: return "Ngôn ngữ chưa được hỗ trợ";
+            case 13: return "Chưa tải gói ngôn ngữ";
+            case 14: return "Không thể kiểm tra gói ngôn ngữ";
+        }
+        return "Lỗi nhận giọng (" + e + ")";
+    }
+
+    /** loi nen chuyen sang dich vu khac */
+    static boolean failover(int e) {
+        return e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || e == SpeechRecognizer.ERROR_SERVER || e == SpeechRecognizer.ERROR_CLIENT
+            || e == 11 || e == 12 || e == 13 || e == 10;
+    }
+}

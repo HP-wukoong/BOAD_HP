@@ -1,5 +1,18 @@
 # Nhật ký thay đổi
 
+## v2.0.0 (code 13) – 2026-11-29
+**Sửa lỗi nghiêm trọng**
+- Giọng nói tự tắt ngay sau khi chèn chữ ở Messenger/Zalo/Facebook/Chrome (các app này "khởi động lại ô nhập" mỗi lần có chữ mới → bàn phím đóng bảng giọng nói). Nay giữ nguyên bảng giọng nói & nhãn dán khi ô nhập khởi động lại, không chèn trùng chữ.
+- Lỗi "đã cấp quyền micro nhưng không chạy": thường do **ứng dụng nhận giọng (Google)** chưa có quyền micro, hoặc dịch vụ mặc định của máy (vivo) không hỗ trợ tiếng Việt. Nay tự thử lần lượt: Google → Speech Services by Google → dịch vụ khác → nhận dạng trên máy → hộp thoại hệ thống; báo rõ lỗi và chạm để mở trang cấp quyền đúng ứng dụng.
+- Đổi thiết lập khi đang gõ trong Cài đặt không còn làm bàn phím giật/vẽ lại.
+
+**Mới**
+- **Cấp quyền** (Cài đặt): công tắc cho Micro, Micro của ứng dụng nhận giọng, Cài bản cập nhật, Không giới hạn pin, Bàn phím đã bật, Bàn phím mặc định — tự cập nhật trạng thái.
+- **Giọng nói** (Cài đặt): chọn dịch vụ nhận giọng, ưu tiên ngoại tuyến, xem tình trạng **gói Tiếng Việt / English** (trực tuyến / ngoại tuyến đã cài / đang tải / có thể tải — Android 13+), nút **⬇ tải gói**, mở cài đặt giọng nói, cài dịch vụ Google, **🎤 Thử nói ngay** (hiện chữ nhận được hoặc mã lỗi + cách sửa).
+- **Gõ tắt**: bộ có sẵn (ko→không, dc/đc→được, bn→bạn, mk→mình, ntn→như thế nào, vs→với, cx→cũng…) + danh sách riêng "tắt = đầy đủ"; bung khi nhấn cách, xoá ngay để hoàn tác.
+- **Bảo mật bảng ghim**: không lưu mã OTP/PIN; tuỳ chọn tự xoá mục chưa ghim sau 1 giờ.
+- Tối ưu vẽ sóng âm (không tạo đối tượng mới mỗi khung hình).
+
 ## v1.9.1 (code 12) – 2026-11-29
 - **Giao diện ghi âm mới** theo ảnh mẫu (khoang máy TITAN): đường chấm vàng ngang, **sóng âm cột cam** nhảy theo giọng nói ở giữa, bảng "HOLD DOWN" thành trạng thái (MỜI NÓI / ĐANG NGHE / XỬ LÝ…), thanh năng lượng dưới = âm lượng, chữ đang nói hiện ở khung dưới. Nút: VI/EN (góc trái), ⌫, ✕ (góc phải) để quay lại bàn phím; chạm vòng tròn giữa để dừng / nói tiếp.
 - **Icon micro mới** (thân micro + giá chữ U + chân đế).

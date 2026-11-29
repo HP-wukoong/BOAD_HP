@@ -70,16 +70,22 @@ final class VoicePanel extends View {
         return Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
     }
 
+    private java.util.List<VoiceEngine.Svc> svcs = new ArrayList<VoiceEngine.Svc>();
+    private int svcIdx;
+    private String fixPkg;   // ung dung nhan giong thieu quyen micro -> cham vong tron de mo cai dat cua no
+
     /** bat dau nghe (goi khi hien bang) */
     void start() {
-        active = true; misses = 0; partial = "";
+        active = true; misses = 0; partial = ""; fixPkg = null;
         if (!hasMic(getContext())) {
-            state = ST_ERR; status = "Cần cấp quyền micro — chạm 🎤 sau khi cho phép";
+            state = ST_ERR; status = "Cần cấp quyền micro — chạm vòng tròn sau khi cho phép";
             if (listener != null) listener.onVoicePermission();
             invalidate(); return;
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
-            state = ST_ERR; status = "Máy chưa có dịch vụ nhận giọng nói — đang mở hộp thoại hệ thống";
+        svcs = VoiceEngine.ordered(getContext());
+        svcIdx = 0;
+        if (svcs.isEmpty()) {
+            state = ST_ERR; status = "Máy chưa có dịch vụ nhận giọng — mở hộp thoại hệ thống";
             if (listener != null) listener.onVoiceFallback(lang);
             invalidate(); return;
         }
@@ -88,32 +94,38 @@ final class VoicePanel extends View {
 
     void stop() {
         active = false; state = ST_IDLE;
-        if (sr != null) { try { sr.cancel(); sr.destroy(); } catch (Throwable ignored) { } sr = null; }
+        destroySr();
+    }
+
+    private void destroySr() { if (sr != null) { try { sr.cancel(); sr.destroy(); } catch (Throwable ignored) { } sr = null; } }
+
+    private VoiceEngine.Svc svc() { return svcIdx < svcs.size() ? svcs.get(svcIdx) : null; }
+
+    /** chuyen sang dich vu ke tiep; het thi mo hop thoai he thong */
+    private boolean nextService(String why) {
+        destroySr();
+        svcIdx++;
+        if (svcIdx < svcs.size()) { status = why + " → thử " + svcs.get(svcIdx).label; invalidate(); postDelayed(new Runnable() { public void run() { if (active) listen(); } }, 250); return true; }
+        return false;
     }
 
     private void listen() {
         try {
-            if (sr == null) { sr = SpeechRecognizer.createSpeechRecognizer(getContext()); sr.setRecognitionListener(rl); }
-            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
-            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+            if (sr == null) { sr = VoiceEngine.create(getContext(), svc()); sr.setRecognitionListener(rl); }
+            Intent i = VoiceEngine.intent(getContext(), lang, true);
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
             sr.startListening(i);
-            state = ST_LISTEN; status = "Đang nghe…"; partial = "";
+            state = ST_LISTEN; status = "Đang mở micro…"; partial = "";
         } catch (Throwable t) {
-            state = ST_ERR; status = "Không mở được micro: " + t.getClass().getSimpleName();
+            if (!nextService("Không mở được " + (svc() != null ? svc().label : "dịch vụ"))) { state = ST_ERR; status = "Không mở được micro: " + t.getClass().getSimpleName(); }
         }
         invalidate();
     }
 
     private final RecognitionListener rl = new RecognitionListener() {
-        public void onReadyForSpeech(Bundle b) { state = ST_LISTEN; status = lang.startsWith("vi") ? "Mời nói tiếng Việt…" : "Speak English…"; invalidate(); }
+        public void onReadyForSpeech(Bundle b) { state = ST_LISTEN; misses = Math.min(misses, 1); status = lang.startsWith("vi") ? "Mời nói tiếng Việt…" : "Speak English…"; invalidate(); }
         public void onBeginningOfSpeech() { state = ST_SPEAK; status = "Đang nghe…"; invalidate(); }
-        public void onRmsChanged(float db) { levelT = Math.max(0, Math.min(1, (db + 2) / 12f)); invalidate(); }
+        public void onRmsChanged(float db) { levelT = Math.max(0, Math.min(1, (db + 2) / 12f)); }
         public void onBufferReceived(byte[] b) { }
         public void onEndOfSpeech() { state = ST_WORK; status = "Đang chuyển thành chữ…"; levelT = 0; invalidate(); }
         public void onError(int e) {
@@ -121,19 +133,27 @@ final class VoicePanel extends View {
             if (!active) return;
             if (e == SpeechRecognizer.ERROR_NO_MATCH || e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                 if (partial.length() > 0 && listener != null) { listener.onVoiceFinal(partial); partial = ""; }
-                if (++misses >= 2) { state = ST_IDLE; status = "Tạm dừng — chạm 🎤 để nói tiếp"; invalidate(); return; }
+                if (++misses >= 2) { state = ST_IDLE; status = "Tạm dừng — chạm vòng tròn để nói tiếp"; invalidate(); return; }
                 listen(); return;
             }
-            if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) { state = ST_ERR; status = "Cần quyền micro"; if (listener != null) listener.onVoicePermission(); invalidate(); return; }
-            if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || e == SpeechRecognizer.ERROR_CLIENT) {
-                if (sr != null) { try { sr.destroy(); } catch (Throwable ignored) { } sr = null; }
-                if (++misses < 3) { postDelayed(new Runnable() { public void run() { if (active) listen(); } }, 300); return; }
+            VoiceEngine.Svc cur = svc();
+            if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && !hasMic(getContext())) {
+                state = ST_ERR; status = "Cần quyền micro cho bàn phím"; if (listener != null) listener.onVoicePermission(); invalidate(); return;
             }
+            if (e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) {
+                destroySr();
+                if (++misses < 3) { postDelayed(new Runnable() { public void run() { if (active) listen(); } }, 350); return; }
+            }
+            String why = VoiceEngine.errText(e);
+            if (VoiceEngine.failover(e) && nextService(why)) return;
             state = ST_ERR;
-            status = e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT ? "Lỗi mạng — kiểm tra kết nối rồi chạm 🎤"
-                : e == SpeechRecognizer.ERROR_AUDIO ? "Lỗi micro — ứng dụng khác đang dùng?"
-                : e == 12 || e == 13 ? "Chưa có gói ngôn ngữ này — chạm 🎤 thử lại / đổi ngôn ngữ"
-                : "Lỗi nhận giọng (" + e + ") — chạm 🎤 thử lại";
+            if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && cur != null && cur.pkg() != null) {
+                fixPkg = cur.pkg();
+                status = "\"" + cur.label + "\" chưa có quyền micro — chạm vòng tròn để cấp";
+            } else if (VoiceEngine.failover(e)) {
+                status = why + " — mở hộp thoại hệ thống";
+                if (listener != null) listener.onVoiceFallback(lang);
+            } else status = why + " — chạm vòng tròn thử lại";
             invalidate();
         }
         public void onResults(Bundle b) {
@@ -158,6 +178,9 @@ final class VoicePanel extends View {
     private float sc, ox, oy;   // anh -> man hinh (phu kin, can giua)
     private final RectF bClose = new RectF(), bLang = new RectF(), bDel = new RectF(), ring = new RectF();
     private final float[] bars = new float[27];
+    private final LinearGradient barSh = new LinearGradient(0, -0.5f, 0, 0.5f, new int[]{0xFFFFD24A, 0xFFFF8A00, 0xFFFFD24A}, null, Shader.TileMode.CLAMP);
+    private final android.graphics.Matrix barM = new android.graphics.Matrix();
+    private boolean bgTried;
 
     private float X(float x) { return ox + x * sc; }
     private float Y(float y) { return oy + y * sc; }
@@ -177,7 +200,7 @@ final class VoicePanel extends View {
         float t = (SystemClock.uptimeMillis() - t0) / 1000f;
         level += (levelT - level) * 0.3f;
         boolean live = state == ST_LISTEN || state == ST_SPEAK;
-        if (bg == null) { try { bg = android.graphics.BitmapFactory.decodeStream(getContext().getAssets().open("voice/bg.webp")); } catch (Throwable ignored) { } }
+        if (bg == null && !bgTried) { bgTried = true; try { bg = android.graphics.BitmapFactory.decodeStream(getContext().getAssets().open("voice/bg.webp")); } catch (Throwable ignored) { } }
         c.drawColor(0xFF0E0F11);
         if (bg != null) { pF.setFilterBitmap(true); c.drawBitmap(bg, null, new RectF(ox, oy, ox + IW * sc, oy + IH * sc), pF); }
         // --- nut tren: ngon ngu (trai), xoa, dong X co san trong anh ---
@@ -213,7 +236,9 @@ final class VoicePanel extends View {
             bars[i] += (target - bars[i]) * 0.35f;
             float hh = Math.max(th, bars[i] * 190 * sc);
             float x = x0 + i * step;
-            pF.setShader(new LinearGradient(0, ly - hh / 2, 0, ly + hh / 2, new int[]{0xFFFFD24A, 0xFFFF8A00, 0xFFFFD24A}, null, Shader.TileMode.CLAMP));
+            barM.setScale(1, hh); barM.postTranslate(0, ly);
+            barSh.setLocalMatrix(barM);
+            pF.setShader(barSh);
             c.drawRect(x - bw / 2, ly - hh / 2, x + bw / 2, ly + hh / 2, pF);
             pF.setShader(null);
         }
@@ -264,6 +289,10 @@ final class VoicePanel extends View {
                 if (h != was || listener == null) { invalidate(); return true; }
                 if (h == 0) { if (partial.length() > 0) { listener.onVoiceFinal(partial); partial = ""; } stop(); listener.onVoiceClose(); }
                 else if (h == 1) { lang = lang.startsWith("vi") ? "en-US" : "vi-VN"; if (sr != null) { try { sr.cancel(); } catch (Throwable ignored) { } } if (active) start(); }
+                else if (h == 4 && fixPkg != null) {
+                    try { getContext().startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + fixPkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { }
+                    fixPkg = null; listener.onVoiceClose();
+                }
                 else if (h == 4) {
                     if (state == ST_LISTEN || state == ST_SPEAK) { try { if (sr != null) sr.stopListening(); } catch (Throwable ignored) { } status = "Đang chuyển thành chữ…"; state = ST_WORK; }
                     else start();

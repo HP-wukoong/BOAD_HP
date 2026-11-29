@@ -79,6 +79,9 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             if (key == null || key.equals("fx") || key.equals("fy") || key.equals("hpct") || key.equals("tools") || key.equals("recent")) return;
             p = Prefs.load(BsIME.this);
             eng.method = p.method; eng.modernTone = p.modernTone; eng.checkSpelling = p.spell;
+            // thiet lap khong lien quan giao dien: khong ve lai ban phim (tranh giat khi go trong Cai dat)
+            if (key.startsWith("sc_") || key.startsWith("clip_") || key.startsWith("v") && !key.equals("vi") && !key.startsWith("vib") || key.equals("introsec") || key.equals("learn")
+                || key.equals("suggest") || key.equals("autocorrect") || key.equals("addtones") || key.equals("predict") || key.equals("autoupdate")) { if (kv != null) kv.setPrefsQuiet(p); return; }
             if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow")) applyLayout(); }
             updateLangLabel(false);
         }
@@ -191,9 +194,22 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         kv.setPrefs(p);
         applyLayout();
         kv.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
-        if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(StickerPanel.TAB_STICKER); else closeStickers();
+        // restarting = ung dung khoi dong lai o nhap (nhieu app chat/WebView lam vay moi khi chen chu):
+        // KHONG dong bang giong noi / nhan dan, neu khong se tat micro ngay khi vua chen chu.
+        if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(StickerPanel.TAB_STICKER);
+        else if (!restarting) closeStickers();
         stickerReturnAt = 0;
-        closeVoice();
+        if (!restarting) closeVoice();
+        else if (voice != null && voice.getVisibility() == View.VISIBLE) {
+            // chu tam thoi da bi o nhap chot lai khi khoi dong lai -> xoa de ban chot khong bi lap
+            InputConnection ic1 = getCurrentInputConnection();
+            if (ic1 != null && voiceShown.length() > 0) {
+                CharSequence tb = null;
+                try { tb = ic1.getTextBeforeCursor(voiceShown.length(), 0); } catch (Throwable ignored) { }
+                if (tb != null && tb.toString().equals(voiceShown)) ic1.deleteSurroundingText(voiceShown.length(), 0);
+            }
+            voiceShown = ""; voiceFirst = true;
+        }
         String pv = pendingVoice; pendingVoice = null;
         if (pv != null) { onVoiceFinal(pv); InputConnection ic0 = getCurrentInputConnection(); if (ic0 != null) ic0.finishComposingText(); }
         if (voiceReady) { voiceReady = false; openVoice(); }
@@ -211,6 +227,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         } else if (cls == 0) { fieldSuggest = false; }
         if (Build.VERSION.SDK_INT >= 26 && (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) fieldLearn = false;
         if (!restarting || kv.getMode() == KeyboardView.M_EMOJI) kv.setMode(startMode);
+        if (!restarting) kv.exitToolEdit();
         kv.setShift(0);
         setupEnter(info);
         updateLangLabel(false);
@@ -292,6 +309,9 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (!p.autoCorrect || !suggestOn() || noCorrectThisWord || w.length() < 2) return null;
         // khong sua chu viet hoa giua tu (ten rieng, viet tat)
         for (int i = 1; i < w.length(); i++) if (Character.isUpperCase(w.charAt(i))) return null;
+        // go tat: ko -> không, dc -> được (uu tien truoc tu dien)
+        String sc = Shortcuts.expand(this, w, vnActive());
+        if (sc != null && !sc.equals(w)) return sc;
         Lexicon lex = Lexicon.get();
         if (lex == null) return null;
         // go tieng Anh khi dang o che do Viet: "text" bi Telex thanh "tẽt" -> tra lai "text"
@@ -643,9 +663,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         if (voiceFirst) { ic.finishComposingText(); voiceFirst = false; partialPrefix = voiceText(t).startsWith(" ") ? " " : ""; }
-        ic.setComposingText(partialPrefix + t, 1);
+        voiceShown = partialPrefix + t;
+        ic.setComposingText(voiceShown, 1);
     }
-    private String partialPrefix = "";
+    private String partialPrefix = "", voiceShown = "";
 
     @Override public void onVoiceFinal(String t) {
         InputConnection ic = getCurrentInputConnection();
@@ -654,7 +675,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         else ic.setComposingText("", 1);   // bo phan tam thoi, chen ban chot
         String s = voiceText(t);
         ic.commitText(s, 1);
-        voiceFirst = true; partialPrefix = "";
+        voiceFirst = true; partialPrefix = ""; voiceShown = "";
         if (udIf() != null) for (String w : t.toLowerCase(Locale.ROOT).split("\\s+")) if (w.length() > 0) ud.learn(ctxPrev, w, 1);
     }
 

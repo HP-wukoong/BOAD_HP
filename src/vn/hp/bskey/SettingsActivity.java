@@ -52,7 +52,7 @@ public class SettingsActivity extends Activity {
         build();
     }
 
-    @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(false); }
+    @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(false); refreshPerms(); }
 
     private TextView updStatus;
     private SkUi.Button updBtn;
@@ -151,6 +151,39 @@ public class SettingsActivity extends Activity {
         }}), weight(dp(10)));
         st.addView(row, full(4));
 
+        // ---- cap quyen ----
+        LinearLayout pm = card("Cấp quyền", "🔑");
+        pm.addView(tv("Bật các quyền để mọi tính năng chạy tốt. Chạm công tắc để cấp; muốn tắt quyền đã cấp, công tắc sẽ mở trang quyền của hệ thống.", 12, SUB, false));
+        pm.addView(permRow("Micro", "Gõ bằng giọng nói", new Check() { public boolean ok() { return VoicePanel.hasMic(SettingsActivity.this); } }, new Runnable() { public void run() {
+            if (!VoicePanel.hasMic(SettingsActivity.this) && android.os.Build.VERSION.SDK_INT >= 23) requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 7);
+            else openAppDetails(getPackageName());
+        }}));
+        pm.addView(permRow("Micro của ứng dụng nhận giọng", "Google / Speech Services cũng cần quyền micro", new Check() { public boolean ok() { return VoiceEngine.svcHasMic(SettingsActivity.this, firstSvc()); } }, new Runnable() { public void run() {
+            VoiceEngine.Svc s = firstSvc(); if (s != null && s.pkg() != null) openAppDetails(s.pkg());
+        }}));
+        pm.addView(permRow("Cài bản cập nhật", "Tự tải & cài phiên bản mới", new Check() { public boolean ok() {
+            return android.os.Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls(); } }, new Runnable() { public void run() {
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName()))); } catch (Throwable t) { openAppDetails(getPackageName()); }
+        }}));
+        pm.addView(permRow("Không giới hạn pin", "Giữ bảng ghim & bàn phím không bị hệ thống tắt (vivo/OriginOS)", new Check() { public boolean ok() {
+            if (android.os.Build.VERSION.SDK_INT < 23) return true;
+            android.os.PowerManager pw = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            return pw != null && pw.isIgnoringBatteryOptimizations(getPackageName()); } }, new Runnable() { public void run() {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 23 && !perms.get(3).ok()) startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + getPackageName())));
+                else startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Throwable t) { openAppDetails(getPackageName()); }
+        }}));
+        pm.addView(permRow("Bàn phím đã bật", "Bật trong Cài đặt › Bàn phím", new Check() { public boolean ok() { return imeEnabled(); } }, new Runnable() { public void run() {
+            try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); } catch (Throwable ignored) { }
+        }}));
+        pm.addView(permRow("Là bàn phím mặc định", "Chọn BS Việt khi gõ", new Check() { public boolean ok() { return imeSelected(); } }, new Runnable() { public void run() {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE); if (imm != null) imm.showInputMethodPicker();
+        }}));
+
+        // ---- giong noi ----
+        buildVoiceCard();
+
         // ---- go tieng Viet ----
         LinearLayout g = card("Gõ tiếng Việt", "Ă");
         g.addView(toggle("Bật tiếng Việt (tắt = English)", "vi", true));
@@ -172,6 +205,23 @@ public class SettingsActivity extends Activity {
         sg.addView(secondary("Xoá dữ liệu đã học", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
             UserDict.get(SettingsActivity.this).clear(); learned.setText("Đã học: 0 từ");
         }}), wrap(6));
+
+        // ---- go tat ----
+        LinearLayout sc = card("Gõ tắt", "⚡");
+        sc.addView(toggle("Bật gõ tắt (bung khi nhấn cách, xoá ngay để hoàn tác)", "sc_on", true));
+        sc.addView(toggle("Dùng bộ có sẵn: ko→không, dc→được, bn→bạn, ntn→như thế nào…", "sc_builtin", true));
+        sc.addView(tv("Gõ tắt của tôi — mỗi dòng: tắt = đầy đủ", 13, TXT, false));
+        final EditText scEt = new EditText(this);
+        scEt.setText(sp.getString("sc_user", "")); scEt.setHint("vd:\nbsv = Bàn phím BS Việt\nđcv = địa chỉ của tôi…");
+        scEt.setTextColor(TXT); scEt.setHintTextColor(SUB); scEt.setTypeface(lex); scEt.setMinLines(3); scEt.setGravity(Gravity.TOP);
+        scEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        scEt.setBackground(glass(dp(14), 0x22FFFFFF, 0x10FFFFFF)); scEt.setPadding(dp(14), dp(10), dp(14), dp(10));
+        scEt.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a1, int b1, int c1) { }
+            public void onTextChanged(CharSequence s, int a1, int b1, int c1) { }
+            public void afterTextChanged(Editable e) { sp.edit().putString("sc_user", e.toString()).apply(); }
+        });
+        sc.addView(scEt, full(4));
 
         // ---- nhan dan ----
         LinearLayout sk = card("Emoji · Nhãn dán", "☺");
@@ -195,6 +245,8 @@ public class SettingsActivity extends Activity {
             sp.edit().putInt("hpct", 100).putInt("fx", -1).putInt("fy", -1).apply();
             android.widget.Toast.makeText(SettingsActivity.this, "Đã đặt lại", android.widget.Toast.LENGTH_SHORT).show();
         }}), wrap(6));
+        k.addView(toggle("Bảng ghim: không lưu mã OTP / PIN (4–8 chữ số)", "clip_otp", true));
+        k.addView(toggle("Bảng ghim: tự xoá mục chưa ghim sau 1 giờ", "clip_expire", false));
         k.addView(toggle("Tự viết hoa đầu câu", "autocap", true));
         k.addView(toggle("Nhấn đúp dấu cách → dấu chấm", "dsp", true));
         k.addView(toggle("Bong bóng phóng to khi nhấn", "preview", false));
@@ -267,6 +319,225 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
         r.addView(b, lp);
         return r;
+    }
+
+    // ================= cap quyen =================
+    interface Check { boolean ok(); }
+    private final java.util.List<Check> perms = new java.util.ArrayList<Check>();
+    private final java.util.List<SkUi.Toggle> permToggles = new java.util.ArrayList<SkUi.Toggle>();
+
+    private View permRow(String label, String desc, final Check chk, final Runnable act) {
+        LinearLayout r = hrow(); r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(6), 0, dp(6));
+        LinearLayout tx = new LinearLayout(this); tx.setOrientation(LinearLayout.VERTICAL);
+        tx.addView(tv(label, 15, TXT, false));
+        TextView dsc = tv(desc, 11, SUB, false); dsc.setPadding(0, 0, 0, 0); tx.addView(dsc);
+        r.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+        boolean ok = false; try { ok = chk.ok(); } catch (Throwable ignored) { }
+        final SkUi.Toggle tg = new SkUi.Toggle(this, ok);
+        tg.layer = layer; tg.accent = acc;
+        tg.onChange = new SkUi.Toggle.OnChange() { public void change(boolean on) {
+            act.run();
+            tg.postDelayed(new Runnable() { public void run() { refreshPerms(); } }, 700);
+        }};
+        perms.add(chk); permToggles.add(tg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
+        r.addView(tg, lp);
+        r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { tg.flip(); } });
+        return r;
+    }
+
+    private void refreshPerms() {
+        for (int i = 0; i < perms.size(); i++) { boolean ok = false; try { ok = perms.get(i).ok(); } catch (Throwable ignored) { } permToggles.get(i).set(ok); }
+        refreshVoice();
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) { refreshPerms(); if (pendingTest && VoicePanel.hasMic(this)) { pendingTest = false; voiceTest(); } }
+
+    private void openAppDetails(String pkg) {
+        try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + pkg))); } catch (Throwable ignored) { }
+    }
+
+    private boolean imeEnabled() {
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm == null) return false;
+        for (InputMethodInfo i : imm.getEnabledInputMethodList()) if (i.getPackageName().equals(getPackageName())) return true;
+        return false;
+    }
+    private boolean imeSelected() {
+        String cur = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        return cur != null && cur.startsWith(getPackageName() + "/");
+    }
+
+    private VoiceEngine.Svc firstSvc() { java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this); for (VoiceEngine.Svc s : l) if (!s.onDevice) return s; return l.isEmpty() ? null : l.get(0); }
+
+    // ================= giong noi: dich vu, goi ngon ngu, thu =================
+    private TextView vStatus, vPack, vTest;
+    private boolean pendingTest;
+    private android.speech.SpeechRecognizer testSr, checkSr;
+
+    private void buildVoiceCard() {
+        LinearLayout v = card("Giọng nói", "🎤");
+        final java.util.List<VoiceEngine.Svc> all = VoiceEngine.all(this);
+        final String[] names = new String[all.size() + 1];
+        final String[] ids = new String[all.size() + 1];
+        names[0] = "Tự động (khuyên dùng)"; ids[0] = VoiceEngine.AUTO;
+        for (int i = 0; i < all.size(); i++) { names[i + 1] = all.get(i).label; ids[i + 1] = all.get(i).id; }
+        int cur = 0; String sel = sp.getString("vsvc", "");
+        for (int i = 0; i < ids.length; i++) if (ids[i].equals(sel)) cur = i;
+        LinearLayout r = hrow(); r.setGravity(Gravity.CENTER_VERTICAL); r.setPadding(0, dp(6), 0, dp(6));
+        r.addView(tv("Dịch vụ nhận giọng", 15, TXT, false), new LinearLayout.LayoutParams(0, -2, 1));
+        final int[] ci = {cur};
+        final SkUi.Button b = secondary(names[cur] + "  ›", null);
+        b.onTap = new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
+            ci[0] = (ci[0] + 1) % names.length; sp.edit().putString("vsvc", ids[ci[0]]).apply();
+            bb.setText(names[ci[0]] + "  ›"); bb.requestLayout(); refreshPerms();
+        }};
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
+        r.addView(b, lp);
+        v.addView(r);
+        v.addView(toggle("Ưu tiên nhận dạng ngoại tuyến (cần gói ngôn ngữ đã tải)", "voffline", false));
+        vStatus = tv("", 12, SUB, false); v.addView(vStatus);
+        vPack = tv("", 13, TXT, false); v.addView(vPack);
+        LinearLayout r2 = hrow();
+        r2.addView(secondary("⬇ Gói tiếng Việt", new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) { downloadPack("vi-VN"); } }), weight(0));
+        r2.addView(secondary("⬇ Gói English", new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) { downloadPack("en-US"); } }), weight(dp(8)));
+        v.addView(r2, full(6));
+        LinearLayout r3 = hrow();
+        r3.addView(secondary("Cài đặt giọng nói", new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) { openVoiceSettings(); } }), weight(0));
+        r3.addView(secondary("Cài dịch vụ Google", new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) { openStore(VoiceEngine.PKG_SPEECH); } }), weight(dp(8)));
+        v.addView(r3, full(6));
+        v.addView(primary("🎤 Thử nói ngay", "pon", new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) { voiceTest(); } }), full(10));
+        vTest = tv("Chạm \"Thử nói ngay\" để kiểm tra micro + dịch vụ + gói ngôn ngữ.", 13, SUB, false); v.addView(vTest);
+        refreshVoice();
+    }
+
+    private void refreshVoice() {
+        if (vStatus == null) return;
+        java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this);
+        StringBuilder s = new StringBuilder();
+        if (l.isEmpty()) s.append("⚠ Không tìm thấy dịch vụ nhận giọng nào. Hãy cài \"Speech Recognition & Synthesis\" (Google) hoặc ứng dụng Google.");
+        else {
+            VoiceEngine.Svc f = l.get(0);
+            s.append("Đang dùng: ").append(f.label);
+            if (!f.onDevice) s.append(VoiceEngine.svcHasMic(this, f) ? " · micro ✓" : " · ⚠ chưa có quyền micro (bật ở mục Cấp quyền)");
+            s.append(" · ").append(l.size()).append(" dịch vụ khả dụng");
+        }
+        if (!VoicePanel.hasMic(this)) s.append("\n⚠ Bàn phím chưa có quyền micro.");
+        vStatus.setText(s.toString());
+        checkPacks();
+    }
+
+    /** Android 13+: hoi dich vu xem goi vi/en da cai chua */
+    private void checkPacks() {
+        if (vPack == null) return;
+        if (android.os.Build.VERSION.SDK_INT < 33) { vPack.setText("Gói ngôn ngữ: Android dưới 13 không cho kiểm tra — dùng \"Cài đặt giọng nói\" để tải gói ngoại tuyến."); return; }
+        final java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this);
+        if (l.isEmpty()) { vPack.setText(""); return; }
+        try {
+            if (checkSr != null) { checkSr.destroy(); checkSr = null; }
+            checkSr = VoiceEngine.create(this, l.get(0));
+            vPack.setText("Đang kiểm tra gói ngôn ngữ…");
+            checkSr.checkRecognitionSupport(VoiceEngine.intent(this, "vi-VN", false), getMainExecutor(), new android.speech.RecognitionSupportCallback() {
+                public void onSupportResult(android.speech.RecognitionSupport rs) { vPack.setText("Tiếng Việt: " + packState(rs, "vi") + "\nEnglish: " + packState(rs, "en")); }
+                public void onError(int e) { vPack.setText("Gói ngôn ngữ: dịch vụ không cho kiểm tra (" + VoiceEngine.errText(e) + "). Tiếng Việt trực tuyến vẫn dùng được khi có mạng."); }
+            });
+        } catch (Throwable t) { vPack.setText("Gói ngôn ngữ: không kiểm tra được trên dịch vụ này."); }
+    }
+
+    private static boolean has(java.util.List<String> l, String p) { if (l == null) return false; for (String s : l) if (s != null && s.toLowerCase(java.util.Locale.ROOT).startsWith(p)) return true; return false; }
+
+    private static String packState(android.speech.RecognitionSupport rs, String p) {
+        String on = has(rs.getOnlineLanguages(), p) ? "trực tuyến ✓" : "trực tuyến —";
+        String off = has(rs.getInstalledOnDeviceLanguages(), p) ? "ngoại tuyến ✓ đã cài"
+            : has(rs.getPendingOnDeviceLanguages(), p) ? "ngoại tuyến ⏳ đang tải"
+            : has(rs.getSupportedOnDeviceLanguages(), p) ? "ngoại tuyến ⬇ có thể tải" : "ngoại tuyến ✗ không hỗ trợ";
+        return on + " · " + off;
+    }
+
+    private void downloadPack(String lang) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this);
+            if (!l.isEmpty()) {
+                try {
+                    android.speech.SpeechRecognizer s = VoiceEngine.create(this, l.get(0));
+                    s.triggerModelDownload(VoiceEngine.intent(this, lang, false));
+                    android.widget.Toast.makeText(this, "Đã yêu cầu tải gói " + lang + " — theo dõi thông báo tải của hệ thống", android.widget.Toast.LENGTH_LONG).show();
+                    final android.speech.SpeechRecognizer fs = s;
+                    vPack.postDelayed(new Runnable() { public void run() { try { fs.destroy(); } catch (Throwable ignored) { } checkPacks(); } }, 4000);
+                    return;
+                } catch (Throwable ignored) { }
+            }
+        }
+        openVoiceSettings();
+        android.widget.Toast.makeText(this, "Chọn Nhận dạng giọng nói ngoại tuyến → tải Tiếng Việt", android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    private void openVoiceSettings() {
+        String[] acts = {"com.google.android.googlequicksearchbox.action.OFFLINE_SPEECH_SETTINGS", "android.settings.VOICE_INPUT_SETTINGS", Settings.ACTION_INPUT_METHOD_SETTINGS};
+        for (String a2 : acts) {
+            try { startActivity(new Intent(a2)); return; } catch (Throwable ignored) { }
+        }
+        openAppDetails(VoiceEngine.PKG_SPEECH);
+    }
+
+    private void openStore(String pkg) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg))); }
+        catch (Throwable t) { try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + pkg))); } catch (Throwable ignored) { } }
+    }
+
+    /** thu nhan giong ngay trong Cai dat, bao ro loi + dich vu */
+    private void voiceTest() {
+        if (!VoicePanel.hasMic(this)) {
+            pendingTest = true;
+            if (android.os.Build.VERSION.SDK_INT >= 23) requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 7);
+            return;
+        }
+        final java.util.List<VoiceEngine.Svc> l = VoiceEngine.ordered(this);
+        if (l.isEmpty()) { vTest.setText("⚠ Không có dịch vụ nhận giọng. Bấm \"Cài dịch vụ Google\"."); return; }
+        final int[] idx = {0};
+        final Runnable[] go = new Runnable[1];
+        go[0] = new Runnable() { public void run() {
+            if (testSr != null) { try { testSr.destroy(); } catch (Throwable ignored) { } testSr = null; }
+            final VoiceEngine.Svc s = l.get(idx[0]);
+            vTest.setText("🎤 [" + s.label + "] Mời nói tiếng Việt…"); vTest.setTextColor(0xFFFFD24A);
+            try {
+                testSr = VoiceEngine.create(SettingsActivity.this, s);
+                testSr.setRecognitionListener(new android.speech.RecognitionListener() {
+                    public void onReadyForSpeech(Bundle b) { vTest.setText("🎤 [" + s.label + "] Đang nghe… hãy nói"); }
+                    public void onBeginningOfSpeech() { }
+                    public void onRmsChanged(float v2) { }
+                    public void onBufferReceived(byte[] b) { }
+                    public void onEndOfSpeech() { vTest.setText("⏳ Đang chuyển thành chữ…"); }
+                    public void onError(int e) {
+                        if (VoiceEngine.failover(e) && idx[0] + 1 < l.size()) { idx[0]++; vTest.postDelayed(go[0], 300); return; }
+                        vTest.setTextColor(0xFFFF8A8A);
+                        vTest.setText("✗ " + VoiceEngine.errText(e) + " [" + s.label + ", mã " + e + "]" + (e == 9 ? "\n→ Bật \"Micro của ứng dụng nhận giọng\" ở mục Cấp quyền." : e == 2 || e == 1 ? "\n→ Kiểm tra mạng hoặc tải gói ngoại tuyến." : e == 12 || e == 13 ? "\n→ Tải gói tiếng Việt ở trên." : ""));
+                    }
+                    public void onResults(Bundle b) {
+                        java.util.ArrayList<String> r = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                        vTest.setTextColor(0xFF3DFFB0);
+                        vTest.setText(r != null && !r.isEmpty() ? "✓ [" + s.label + "] \"" + r.get(0) + "\" — giọng nói hoạt động tốt!" : "✓ Không nghe thấy gì, thử lại");
+                    }
+                    public void onPartialResults(Bundle b) {
+                        java.util.ArrayList<String> r = b == null ? null : b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                        if (r != null && !r.isEmpty()) vTest.setText("🎤 " + r.get(0));
+                    }
+                    public void onEvent(int t, Bundle b) { }
+                });
+                testSr.startListening(VoiceEngine.intent(SettingsActivity.this, "vi-VN", true));
+            } catch (Throwable t) {
+                if (idx[0] + 1 < l.size()) { idx[0]++; go[0].run(); return; }
+                vTest.setTextColor(0xFFFF8A8A); vTest.setText("✗ Không mở được dịch vụ: " + t.getClass().getSimpleName());
+            }
+        }};
+        go[0].run();
+    }
+
+    @Override protected void onDestroy() {
+        if (testSr != null) try { testSr.destroy(); } catch (Throwable ignored) { }
+        if (checkSr != null) try { checkSr.destroy(); } catch (Throwable ignored) { }
+        super.onDestroy();
     }
 
     private SkUi.Button.OnTap stickerTap(final String action) {

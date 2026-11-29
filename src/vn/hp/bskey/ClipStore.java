@@ -19,9 +19,12 @@ final class ClipStore {
     private final File file;
     final List<Item> items = new ArrayList<Item>();
     static final int MAX = 40, MAX_LEN = 5000;
+    static volatile boolean otpSkip = true;
+    static volatile long expireMs = 0;   // >0: muc chua ghim tu xoa sau thoi gian nay
 
     static synchronized ClipStore get(Context c) {
         if (inst == null) inst = new ClipStore(c.getApplicationContext());
+        try { android.content.SharedPreferences sp = Prefs.sp(c); otpSkip = sp.getBoolean("clip_otp", true); expireMs = sp.getBoolean("clip_expire", false) ? 3600000L : 0; } catch (Throwable ignored) { }
         return inst;
     }
 
@@ -45,6 +48,7 @@ final class ClipStore {
         if (t == null) return false;
         if (t.length() > MAX_LEN) t = t.substring(0, MAX_LEN);
         if (t.trim().length() == 0) return false;
+        if (otpSkip && t.trim().matches("\\d{4,8}")) return false;   // ma OTP / ma PIN: khong luu
         Item old = null;
         for (Item it : items) if (it.text.equals(t)) old = it;
         if (old != null) items.remove(old);
@@ -59,6 +63,11 @@ final class ClipStore {
 
     /** danh sach hien: muc ghim truoc, roi moi nhat */
     synchronized List<Item> ordered() {
+        if (expireMs > 0) {
+            long now = System.currentTimeMillis(); boolean ch = false;
+            for (int i = items.size() - 1; i >= 0; i--) if (!items.get(i).pinned && now - items.get(i).time > expireMs) { items.remove(i); ch = true; }
+            if (ch) save();
+        }
         List<Item> r = new ArrayList<Item>();
         for (Item it : items) if (it.pinned) r.add(it);
         for (Item it : items) if (!it.pinned) r.add(it);
