@@ -53,11 +53,11 @@ public class KeyboardView extends View {
     public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
         K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
-        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21, A_VOICE = 22, A_ONEHAND = 23, A_TRANSLATE = 24, A_TR_LANG = 25, A_TR_CLOSE = 26;
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21, A_VOICE = 22, A_ONEHAND = 23, A_TRANSLATE = 24, A_TR_LANG = 25, A_TR_CLOSE = 26, A_KLANG = 27;
     /** tat ca cong cu co the sap xep; 6 cai dau hien tren thanh, phan con lai nam trong khay */
-    static final int[] ALL_TOOLS = {A_CLIP, A_STICKER, A_VOICE, A_TRANSLATE, A_FLOAT, A_SETTINGS, A_KNUM, A_KSYM, A_ADJUST, A_ONEHAND, A_LEFT, A_RIGHT};
+    static final int[] ALL_TOOLS = {A_CLIP, A_STICKER, A_VOICE, A_TRANSLATE, A_FLOAT, A_SETTINGS, A_KNUM, A_KSYM, A_KLANG, A_ADJUST, A_ONEHAND, A_LEFT, A_RIGHT};
     /** vi tri 0-5: thanh cong cu, 6-7: o phim ?123 va #+= o hang duoi, con lai: khay */
-    static final int SLOT_KEYS = 6, TRAY_START = 8;
+    static final int SLOT_KEYS = 6, TRAY_START = 9;   // 6: ?123, 7: #+=, 8: VI/EN
     static final int VISIBLE_TOOLS = 6;
     public static final int L_HEIGHT = 1, L_FLOAT = 2, L_RESET = 3, L_DRAG = 4, L_DONE = 5;
     public static final int M_LETTERS = 0, M_SYM1 = 1, M_SYM2 = 2, M_EMOJI = 3, M_NUM = 4;
@@ -74,7 +74,7 @@ public class KeyboardView extends View {
     static final class Chip { final RectF r = new RectF(); String label; int action; int index; boolean bold; }
 
     static final class Ptr {
-        Key key; float x0, y0, cx; long t0; boolean longFired, cursorMode, delSwipe, toolbar, gesture; Chip chip;
+        Key key; float x0, y0, cx; long t0; boolean longFired, cursorMode, delSwipe, toolbar, gesture, paged; Chip chip;
         final ArrayList<float[]> trail = new ArrayList<float[]>();
     }
 
@@ -334,7 +334,7 @@ public class KeyboardView extends View {
             Key comma = f(",", ',', 0.95f); comma.alts = new String[]{"😊", "⚙", ";", "'", "\""}; b.add(comma);
             b.add(f("space", K_SPACE, 3.5f));
             Key dot = f(".", '.', 0.95f); dot.alts = new String[]{"?", "!", ",", ";", ":", "…", "-", "/", "@"}; b.add(dot);
-            b.add(f("lang", K_LANG, 1.1f));
+            b.add(slotKey(SLOT_KEYS + 2, to[SLOT_KEYS + 2], 1.1f));
             b.add(f("enter", K_ENTER, 1.2f));
             rs.add(b);
         } else if (mode == M_SYM1 || mode == M_SYM2) {
@@ -412,7 +412,7 @@ public class KeyboardView extends View {
 
     /** phim o vi tri ?123 / #+= co the doi thanh cong cu bat ky */
     private Key slotKey(int slot, int item, float w) {
-        Key k = item == A_KNUM ? f("?123", K_NUM, w) : item == A_KSYM ? f("#+=", K_SYM, w) : f("", K_TOOL, w);
+        Key k = item == A_KNUM ? f("?123", K_NUM, w) : item == A_KSYM ? f("#+=", K_SYM, w) : item == A_KLANG ? f("lang", K_LANG, w) : f("", K_TOOL, w);
         k.slot = slot; k.tool = item;
         return k;
     }
@@ -420,6 +420,7 @@ public class KeyboardView extends View {
     static String skinName(Key kk) {
         if (kk.slot == SLOT_KEYS) return "so_123";
         if (kk.slot == SLOT_KEYS + 1) return "ky_hieu";
+        if (kk.slot == SLOT_KEYS + 2) return "doi_ngon_ngu";
         switch (kk.code) {
             case K_SHIFT: return "shift";
             case K_DEL: return "xoa";
@@ -999,6 +1000,12 @@ public class KeyboardView extends View {
         boolean clip = clipPreview != null && updateLabel == null && !toolEdit;
         int[] acts = visibleTools(clip);
         int start = 0;
+        float bandL = L - dp(4), bandW = Rr - L;
+        boolean settled = stepPage(), page1 = !toolEdit && (pageX > 0.001f || toolPage == 1);
+        int chip0 = chips.size();
+        toolsShown = true; toolBandL = bandL; toolBandR = Rr + dp(4);
+        cv.save(); cv.clipRect(bandL, 0, Rr + dp(4), toolbarH);
+        cv.save(); cv.translate(-pageX * bandW, 0);
         if (clip) {
             Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview; c.r.set(L, s1.top + dp(4), L + slot * 2, s1.bottom - dp(4)); chips.add(c);
             pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(GREEN); pStroke.setAlpha(170); cv.drawRoundRect(c.r, dp(6), dp(6), pStroke); pStroke.setAlpha(255);
@@ -1012,6 +1019,20 @@ public class KeyboardView extends View {
             Chip c = new Chip(); c.action = a; c.r.set(L + slot * (start + i), top, L + slot * (start + i + 1), bot); chips.add(c);
             drawTool(cv, a, cx, s1.centerY(), a == A_UPDATE ? ic * 1.1f : ic, GREEN);
         }
+        cv.restore();
+        if (!(toolPage == 0 && settled)) while (chips.size() > chip0) chips.remove(chips.size() - 1);
+        if (page1) {
+            int[] t2 = trayTools();
+            cv.save(); cv.translate((1 - pageX) * bandW, 0);
+            for (int i = 0; i < t2.length && i < 6; i++) {
+                float cx = L + slot * (i + 0.5f);
+                if (toolPage == 1 && settled) { Chip c = new Chip(); c.action = t2[i]; c.r.set(L + slot * i, top, L + slot * (i + 1), bot); chips.add(c); }
+                drawTool(cv, t2[i], cx, s1.centerY(), ic, GREEN);
+            }
+            cv.restore();
+        }
+        cv.restore();
+        drawPageDots(cv, (L + Rr) / 2f, bot + dp(1), GREEN);
     }
 
     private void drawIntroSkin(Canvas cv, int W, int H, long t) {
@@ -1329,6 +1350,7 @@ public class KeyboardView extends View {
     }
 
     private void drawToolbar(Canvas cv, int W) {
+        toolsShown = false;
         if (sk() && mode != M_EMOJI) { drawToolbarSkin(cv, W); return; }
         chips.clear();
         float top = dp(4), bot = toolbarH - dp(3), oh = bot - top;
@@ -1389,6 +1411,12 @@ public class KeyboardView extends View {
         boolean clip = clipPreview != null && updateLabel == null && !toolEdit;
         int[] acts = visibleTools(clip);
         float avail = x1 - x0;
+        float bandL = x0, bandW = x1 - x0, xs = x0;
+        boolean settled = stepPage(), page1 = !toolEdit && (pageX > 0.001f || toolPage == 1);
+        int chip0 = chips.size();
+        toolsShown = true; toolBandL = x0; toolBandR = x1;
+        cv.save(); cv.clipRect(x0, 0, x1, toolbarH);
+        cv.save(); cv.translate(-pageX * bandW, 0);
         if (clip) {
             Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview;
             c.r.set(x0, top + dp(5), x0 + avail * 0.42f, bot - dp(5)); chips.add(c);
@@ -1403,6 +1431,21 @@ public class KeyboardView extends View {
             Chip c = new Chip(); c.action = acts[i]; c.r.set(x0 + i * iw, top, x0 + (i + 1) * iw, bot); chips.add(c);
             drawTool(cv, acts[i], c.r.centerX(), c.r.centerY(), Math.min(oh * 0.62f, iw * 0.78f), ink);
         }
+        cv.restore();
+        if (!(toolPage == 0 && settled)) while (chips.size() > chip0) chips.remove(chips.size() - 1);
+        if (page1) {
+            int[] t2 = trayTools();
+            float w2 = bandW / Math.max(VISIBLE_TOOLS, t2.length);
+            cv.save(); cv.translate((1 - pageX) * bandW, 0);
+            for (int i = 0; i < t2.length; i++) {
+                float cx = xs + w2 * (i + 0.5f);
+                if (toolPage == 1 && settled) { Chip c = new Chip(); c.action = t2[i]; c.r.set(xs + w2 * i, top, xs + w2 * (i + 1), bot); chips.add(c); }
+                drawTool(cv, t2[i], cx, (top + bot) / 2f, Math.min(oh * 0.62f, w2 * 0.78f), ink);
+            }
+            cv.restore();
+        }
+        cv.restore();
+        drawPageDots(cv, (x0 + x1) / 2f, bot + dp(1), ink);
     }
 
     // ================= thanh dich nhanh =================
@@ -1525,8 +1568,8 @@ public class KeyboardView extends View {
             for (int k2 = 0; k2 < m; k2++) { int a = raw[k2]; if (isTool(a) && indexOf(r, n, a) < 0 && n < r.length) r[n++] = a; }
         } catch (Throwable t) { n = 0; }
         // ban cu (v1.5) chua co o ?123 / #+=: chen vao dung cho 6, 7 de khong mat phim so
-        for (int k = 0; k < 2; k++) {
-            int a = k == 0 ? A_KNUM : A_KSYM;
+        for (int k = 0; k < 3; k++) {
+            int a = k == 0 ? A_KNUM : k == 1 ? A_KSYM : A_KLANG;
             if (n > 0 && indexOf(r, n, a) < 0) { int at = Math.min(SLOT_KEYS + k, n); System.arraycopy(r, at, r, at + 1, n - at); r[at] = a; n++; }
         }
         // cong cu Giong noi (moi): dat len thanh o vi tri 3, day muc cuoi thanh xuong khay
@@ -1570,9 +1613,43 @@ public class KeyboardView extends View {
         saveOrder(o);
     }
 
+    // ---- thanh cong cu nhieu trang (vuot trai / phai) ----
+    private int toolPage;
+    private float pageX;
+    private boolean toolsShown;
+    private float toolBandL, toolBandR;
+
+    int[] trayTools() {
+        int[] o = toolOrder();
+        int[] r = new int[Math.max(0, o.length - TRAY_START)];
+        System.arraycopy(o, TRAY_START, r, 0, r.length);
+        return r;
+    }
+
+    /** truot muot ve trang dang chon; true khi da dung yen */
+    private boolean stepPage() {
+        if (toolEdit) { toolPage = 0; pageX = 0; return true; }
+        float target = toolPage;
+        if (Math.abs(pageX - target) < 0.01f) { pageX = target; return true; }
+        pageX += (target - pageX) * 0.28f;
+        postInvalidateOnAnimation();
+        return false;
+    }
+
+    private void drawPageDots(Canvas cv, float cx, float y, int col) {
+        if (trayTools().length == 0 || toolEdit) return;
+        for (int i = 0; i < 2; i++) {
+            float x = cx + (i - 0.5f) * dp(9);
+            float act = 1 - Math.abs(pageX - i);
+            pFill.setColor(Fx.alpha(col, 0.3f + 0.7f * act));
+            cv.drawCircle(x, y, dp(1.6f + 0.9f * act), pFill);
+        }
+    }
+
     private void runTool(int a) {
         if (a == A_KNUM) { setMode(M_NUM); return; }
         if (a == A_KSYM) { setMode(M_SYM1); return; }
+        if (a == A_KLANG) { if (listener != null) listener.onSpecial(K_LANG); return; }
         if (listener != null) listener.onChip(a, 0);
     }
 
@@ -1654,7 +1731,7 @@ public class KeyboardView extends View {
         pStroke.setColor(Fx.alpha(ink, 0.6f)); pStroke.setStrokeWidth(dp(1)); cv.drawLine(0, top, W, top, pStroke);
         float avail = bottom - top;
         pText.setTypeface(fontLex); pText.setTextSize(dp(12.5f)); pText.setColor(0xFFE6ECF2);
-        cv.drawText("Giữ & kéo để đổi chỗ · thả vào khay hoặc ô ?123 / #+= để thay", W / 2f, top + dp(20), pText);
+        cv.drawText("Giữ & kéo để đổi chỗ · thả vào trang 2 hoặc ô ?123 / #+= / VI-EN", W / 2f, top + dp(20), pText);
         // khay
         int[] o = toolOrder();
         tray.clear();
@@ -1668,7 +1745,7 @@ public class KeyboardView extends View {
             drawTool(cv, c.action, c.r.centerX(), c.r.centerY(), sz * 0.6f, ink);
         }
         pText.setTextSize(dp(10.5f)); pText.setColor(0x99FFFFFF);
-        pText.setTextAlign(Paint.Align.RIGHT); cv.drawText("KHAY", tx - dp(10), ty + sz / 2 + dp(4), pText); pText.setTextAlign(Paint.Align.CENTER);
+        pText.setTextAlign(Paint.Align.RIGHT); cv.drawText("TRANG 2", tx - dp(10), ty + sz / 2 + dp(4), pText); pText.setTextAlign(Paint.Align.CENTER);
         // nut Mac dinh / Xong
         float bw = dp(112), bh = dp(34), by = Math.min(bottom - bh - dp(8), ty + sz + dp(12));
         toolReset.set(W / 2f - bw - dp(8), by, W / 2f - dp(8), by + bh);
@@ -1766,9 +1843,10 @@ public class KeyboardView extends View {
         RectF box = new RectF(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2);
         pStroke.setColor(ink); pStroke.setStrokeWidth(dp(1.8f)); pStroke.setStrokeJoin(Paint.Join.ROUND); pStroke.setStrokeCap(Paint.Cap.ROUND);
         glow(pStroke, true);
-        if (act == A_KNUM || act == A_KSYM) {
+        if (act == A_KNUM || act == A_KSYM || act == A_KLANG) {
             pStroke.clearShadowLayer();
-            centerText(cv, act == A_KNUM ? "?123" : "#+=", cx, cy, s * (act == A_KNUM ? 0.34f : 0.4f), fontTech, ink, true);
+            String t = act == A_KNUM ? "?123" : act == A_KSYM ? "#+=" : (prefs.vietnamese ? "VI" : "EN");
+            centerText(cv, t, cx, cy, s * (act == A_KNUM ? 0.34f : 0.42f), fontTech, ink, true);
             return;
         }
         float u = s / 8f;   // bo khung bao ngoai: chi con bieu tuong, phong to cho can
@@ -2066,7 +2144,17 @@ public class KeyboardView extends View {
     private void move(int id, float x, float y) {
         Ptr p = ptrs.get(id);
         if (p == null) return;
-        if (p.toolbar) { if (p.chip != null && Math.hypot(x - p.x0, y - p.y0) > dp(16)) p.chip = null; return; }
+        if (p.toolbar) {
+            float dx = x - p.x0;
+            if (!toolEdit && toolsShown && !p.paged && p.x0 >= toolBandL && p.x0 <= toolBandR && Math.abs(dx) > dp(32) && Math.abs(dx) > Math.abs(y - p.y0) * 1.4f && trayTools().length > 0) {
+                int np = dx < 0 ? 1 : 0;
+                p.paged = true; p.chip = null;
+                if (np != toolPage) { toolPage = np; if (listener != null) listener.onFeedback(0); invalidate(); }
+                return;
+            }
+            if (p.chip != null && Math.hypot(x - p.x0, y - p.y0) > dp(16)) p.chip = null;
+            return;
+        }
         p.cx = x;
         if (altItems != null && altPtr == p) {
             int s = (int) Math.floor((x - altRect.left) / altCellW);
@@ -2110,7 +2198,7 @@ public class KeyboardView extends View {
             Chip c = p.chip;
             if (c != null && listener != null) {
                 if (c.action == A_TOOLS) { toolsForced = true; invalidate(); }
-                else if (c.action == A_KNUM || c.action == A_KSYM) runTool(c.action);
+                else if (c.action == A_KNUM || c.action == A_KSYM || c.action == A_KLANG) runTool(c.action);
                 else listener.onChip(c.action, c.index);
             }
             return;

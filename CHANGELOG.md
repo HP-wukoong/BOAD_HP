@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v2.3.0 (code 16) – 2026-11-30
+- **Ô VI/EN (góc dưới bên phải) gán được công cụ**: trong chế độ sắp xếp (nhấn giữ icon trên thanh), ô VI/EN viền nét đứt như ?123 và #+= — thả công cụ bất kỳ vào để thay; nút VI/EN có thể đưa lên thanh công cụ (hiện chữ VI/EN).
+- **Thanh công cụ 2 trang**: vuốt trái trên thanh để xem trang 2 (Chỉnh cỡ, Một tay, ← →…), vuốt phải để quay lại; chuyển trang trượt mượt, có chấm báo trang. Chế độ sắp xếp: "khay" đổi thành "Trang 2".
+
 ## v2.2.0 (code 15) – 2026-11-30
 - **Đổi tên ứng dụng thành GBOAD HP** (tên trên màn hình, Cài đặt, file APK `GBOAD_HP_v*.apk`). Vẫn cập nhật đè được từ bản cũ.
 - **Sửa giọng nói "Dịch vụ đang bận"**: trang Cài đặt giữ kết nối tới dịch vụ nhận giọng (kiểm tra gói ngôn ngữ) làm bàn phím bị từ chối → nay trả kết nối ngay; bàn phím chờ rồi thử lại 3 lần, đổi dịch vụ, cuối cùng tự chuyển sang Google.

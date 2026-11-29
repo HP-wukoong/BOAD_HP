@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "2.2.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.2.0.apk",
-  "sha256": "ccc37662c6c4488525e7261bb4f254047a48f6731cd0ed955b5ffb8a8be35324",
-  "notes": "Đổi tên GBOAD HP; sửa giọng nói báo 'dịch vụ đang bận'; chế độ Google như Gboard mở hộp thoại giọng nói Google; chọn dạng danh sách sổ xuống; chữ dài tự chạy."
+  "versionCode": 16,
+  "versionName": "2.3.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.3.0.apk",
+  "sha256": "b5820ee17530ba21a0e3910ae9f90ec40f77da0972feac7447e1294a0fcc7378",
+  "notes": "Ô VI/EN góc dưới phải gán được công cụ; thanh công cụ 2 trang vuốt trái/phải."
 }
