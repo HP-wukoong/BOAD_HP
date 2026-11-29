@@ -63,7 +63,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private final ClipboardManager.OnPrimaryClipChangedListener clipL = new ClipboardManager.OnPrimaryClipChangedListener() {
         public void onPrimaryClipChanged() {
             try { ClipData cd = cm.getPrimaryClip(); if (cd != null && cd.getDescription() != null && "Nhãn dán".equals(String.valueOf(cd.getDescription().getLabel()))) return; } catch (Throwable ignored) { }
-            clipChangedAt = SystemClock.uptimeMillis(); offerDismissed = false; refreshClip();
+            clipChangedAt = SystemClock.uptimeMillis(); offerDismissed = false; captureClip(); refreshClip();
+            if (stickers != null && stickers.getVisibility() == View.VISIBLE) stickers.reload();
         }
     };
 
@@ -181,7 +182,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         kv.setPrefs(p);
         applyLayout();
         kv.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
-        if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openStickers(); else closeStickers();
+        if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(StickerPanel.TAB_STICKER); else closeStickers();
         stickerReturnAt = 0;
         int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
         fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
@@ -541,6 +542,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         p.recentEmoji = b.toString();
         Prefs.sp(this).edit().putString("recent", p.recentEmoji).apply();
         kv.setRecent(l.toArray(new String[0]));
+        if (stickers != null) stickers.setRecent(l.toArray(new String[0]));
     }
 
     @Override public void onSpecial(int code) {
@@ -568,10 +570,17 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     // ================= nhan dan =================
-    private void openStickers() {
+    private int lastPanelTab = StickerPanel.TAB_EMOJI;
+    private void openStickers() { openPanel(StickerPanel.TAB_STICKER); }
+
+    /** mo bang da nang (Emoji / Nhan dan / Bang ghim) */
+    private void openPanel(int tab) {
         if (stickers == null) return;
+        if (tab == StickerPanel.TAB_CLIP) captureClip();
+        lastPanelTab = tab;
         stickers.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]);
-        stickers.reload();
+        stickers.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
+        stickers.show(tab);
         stickers.setVisibility(View.VISIBLE);
         if (host != null) host.requestLayout();
     }
@@ -580,7 +589,43 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (stickers != null && stickers.getVisibility() != View.GONE) { stickers.setVisibility(View.GONE); if (host != null) host.requestLayout(); }
     }
 
-    @Override public void onStickerClose() { closeStickers(); }
+    @Override public void onStickerClose() { if (stickers != null) lastPanelTab = stickers.getTab(); closeStickers(); }
+
+    @Override public void onEmoji(String e) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        commitWord(false);
+        ic.commitText(e, 1);
+        acOrig = null;
+        saveRecent(e);
+    }
+
+    @Override public void onPanelDelete() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) delete(ic);
+    }
+
+    @Override public void onClipPaste(String t) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || t == null) return;
+        commitWord(false);
+        ic.commitText(t, 1);
+        acOrig = null; showingPredictions = false;
+    }
+
+    /** dua noi dung bo nho tam hien tai (chu) vao bang ghim */
+    private void captureClip() {
+        try {
+            if (cm == null || !cm.hasPrimaryClip()) return;
+            ClipData cd = cm.getPrimaryClip();
+            if (cd == null || cd.getItemCount() == 0) return;
+            if (cd.getDescription() != null && "Nhãn dán".equals(String.valueOf(cd.getDescription().getLabel()))) return;
+            ClipData.Item it = cd.getItemAt(0);
+            if (it.getUri() != null && it.getText() == null) return;   // anh: khong dua vao bang ghim chu
+            CharSequence cs = it.getText() != null ? it.getText() : it.coerceToText(this);
+            if (cs != null) ClipStore.get(this).add(cs.toString());
+        } catch (Throwable ignored) { }
+    }
 
     @Override public void onStickerImport(int kind) {
         commitWord(false);
@@ -729,7 +774,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                 break;
             }
             case KeyboardView.A_LANG: toggleLang(); break;
-            case KeyboardView.A_EMOJI: if (kv != null) { commitWord(false); kv.setMode(KeyboardView.M_EMOJI); } break;
+            case KeyboardView.A_EMOJI: commitWord(false); openPanel(StickerPanel.TAB_EMOJI); break;
             case KeyboardView.A_LEFT: onCursor(-1); break;
             case KeyboardView.A_RIGHT: onCursor(1); break;
             case KeyboardView.A_SETTINGS: openSettings(false); break;
@@ -738,9 +783,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             case KeyboardView.A_OFFER_ADD: offerDismissed = true; if (kv != null) kv.setOffer(null); onStickerImport(0); break;
             case KeyboardView.A_OFFER_NO: offerDismissed = true; clipChangedAt = 0; refreshClip(); break;
             case KeyboardView.A_FLOAT: commitWord(false); onLayoutChange(KeyboardView.L_FLOAT, 0, 0); break;
-            case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openStickers(); } break;
+            case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openPanel(lastPanelTab == StickerPanel.TAB_CLIP ? StickerPanel.TAB_EMOJI : lastPanelTab); } break;
             case KeyboardView.A_ADJUST: if (kv != null) { commitWord(false); kv.setAdjustMode(!kv.isAdjustMode()); } break;
-            case KeyboardView.A_CLIP: case KeyboardView.A_CLIPCHIP: {
+            case KeyboardView.A_CLIP: commitWord(false); openPanel(StickerPanel.TAB_CLIP); break;
+            case KeyboardView.A_CLIPCHIP: {
                 String c = clipText();
                 if (ic != null && c != null && c.length() > 0) { commitWord(false); ic.commitText(c, 1); }
                 clipChangedAt = 0; refreshClip();

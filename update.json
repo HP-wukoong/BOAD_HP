@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "1.7.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.7.0.apk",
-  "sha256": "f00a8e747e88385e711d00309b1e6f0b4b6c98c3b39023ff1f7a770ba0cd159c",
-  "notes": "Hiệu ứng mới: Phi tiêu, Sương máu, Chữ vạn 卍 (Như Lai Thần Chưởng); ô thử hiệu ứng ngay trong Cài đặt; đổi thiết lập áp dụng tức thì cho bàn phím; sửa lỗi trang Cài đặt tự nhảy khi chọn."
+  "versionCode": 9,
+  "versionName": "1.8.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.8.0.apk",
+  "sha256": "3b0792e42c6a18b9c80c3e29e9e3aa530164969f8938d99fc9f2e53031e1bed8",
+  "notes": "Bảng ghim hoạt động: lịch sử đã chép, ghim/xoá, chạm để dán; gộp Emoji vào bảng Nhãn dán (3 thẻ Emoji · Nhãn dán · Bảng ghim)."
 }

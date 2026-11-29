@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v1.8.0 (code 9) – 2026-11-29
+- **Bảng ghim sửa lại hoàn toàn**: nút bảng ghim mở danh sách những gì đã chép (tối đa 40 mục + mục ghim, lưu lại sau khi khởi động lại). Chạm để dán, nhấn giữ → 📌 Ghim / Bỏ ghim / Xoá, nút thùng rác xoá các mục chưa ghim. Trước đây nút chỉ dán khi bộ nhớ tạm còn chữ nên trông như không hoạt động.
+- **Gộp Emoji vào bảng Nhãn dán**: một bảng 3 thẻ — Emoji (theo nhóm + gần đây, nút ⌫ giữ để xoá liên tục) · Nhãn dán / ảnh động · Bảng ghim. Nút Emoji riêng trên thanh công cụ được bỏ, vị trí các nút đã sắp xếp vẫn giữ nguyên.
+
 ## v1.7.0 (code 8) – 2026-11-29
 - **Hiệu ứng mới**: Phi tiêu (nhát chém chữ X, 3 phi tiêu thép xoay bay ra có bóng mờ, tia lửa), Sương máu (giọt bắn rơi + màn sương đỏ lan), Chữ vạn 卍 kiểu Như Lai Thần Chưởng (卍 vàng thu từ lớn về, hào quang tia xoay, vòng sáng, hạt vàng).
 - **Ô thử hiệu ứng** ngay dưới lựa chọn hiệu ứng trong Cài đặt: chạm phím chữ / space / ⌫ để so sánh; đổi lựa chọn là tự chạy mẫu.

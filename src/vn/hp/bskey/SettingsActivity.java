@@ -174,9 +174,9 @@ public class SettingsActivity extends Activity {
         }}), wrap(6));
 
         // ---- nhan dan ----
-        LinearLayout sk = card("Nhãn dán & ảnh động", "☺");
+        LinearLayout sk = card("Emoji · Nhãn dán · Bảng ghim", "☺");
         final TextView cnt = tv("", 12, SUB, false);
-        cnt.setText("Đang có " + StickerStore.list(this).size() + " nhãn dán · mở trên bàn phím bằng nút nhãn dán ở thanh trên");
+        cnt.setText("Đang có " + StickerStore.list(this).size() + " nhãn dán. Trên bàn phím: nút ☺ mở bảng Emoji / Nhãn dán / Bảng ghim; nút bảng ghim mở thẳng lịch sử đã chép (nhấn giữ để ghim hoặc xoá).");
         sk.addView(cnt);
         LinearLayout r2 = hrow();
         r2.addView(secondary("🖼 Thư viện", stickerTap(StickerActivity.ACT_PICK)), weight(0));

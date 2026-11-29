@@ -53,7 +53,7 @@ public class KeyboardView extends View {
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
         A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21;
     /** tat ca cong cu co the sap xep; 6 cai dau hien tren thanh, phan con lai nam trong khay */
-    static final int[] ALL_TOOLS = {A_CLIP, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS, A_KNUM, A_KSYM, A_LEFT, A_RIGHT};
+    static final int[] ALL_TOOLS = {A_CLIP, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS, A_LEFT, A_KNUM, A_KSYM, A_RIGHT};
     /** vi tri 0-5: thanh cong cu, 6-7: o phim ?123 va #+= o hang duoi, con lai: khay */
     static final int SLOT_KEYS = 6, TRAY_START = 8;
     static final int VISIBLE_TOOLS = 6;
@@ -1412,7 +1412,12 @@ public class KeyboardView extends View {
         String[] ps = prefs.tools == null ? new String[0] : prefs.tools.split(",");
         int n = 0;
         try {
-            for (String q : ps) { if (q.trim().length() == 0) continue; int a = Integer.parseInt(q.trim()); if (isTool(a) && indexOf(r, n, a) < 0 && n < r.length) r[n++] = a; }
+            int[] raw = new int[ps.length]; int m = 0;
+            for (String q : ps) { if (q.trim().length() == 0) continue; raw[m++] = Integer.parseInt(q.trim()); }
+            // ban cu co nut Emoji rieng (nay gop vao nhan dan): lay muc cuoi danh sach dien vao cho trong de cac o khac khong bi lech
+            int ei = indexOf(raw, m, A_EMOJI);
+            if (ei >= 0) { raw[ei] = raw[m - 1]; m--; if (ei == m) { /* chinh la muc cuoi */ } }
+            for (int k2 = 0; k2 < m; k2++) { int a = raw[k2]; if (isTool(a) && indexOf(r, n, a) < 0 && n < r.length) r[n++] = a; }
         } catch (Throwable t) { n = 0; }
         // ban cu (v1.5) chua co o ?123 / #+=: chen vao dung cho 6, 7 de khong mat phim so
         for (int k = 0; k < 2; k++) {
@@ -1974,7 +1979,7 @@ public class KeyboardView extends View {
         if (altItems != null && altPtr == p) {
             String s = altItems[altSel];
             closeAlts();
-            if (kk.code == ',' && s.equals("😊")) { setMode(M_EMOJI); return; }
+            if (kk.code == ',' && s.equals("😊")) { if (listener != null) listener.onChip(A_EMOJI, 0); return; }
             if (kk.code == ',' && s.equals("⚙")) { if (listener != null) listener.onSpecial(K_SETTINGS); return; }
             if (listener != null) {
                 if (s.length() == 1) listener.onChar(shift > 0 && mode == M_LETTERS ? Character.toUpperCase(s.charAt(0)) : s.charAt(0));
@@ -2007,7 +2012,7 @@ public class KeyboardView extends View {
             case K_SYM2: setMode(M_SYM2); return;
             case K_NUM: setMode(M_NUM); return;
             case K_ABC: setMode(M_LETTERS); return;
-            case K_EMOJI: setMode(M_EMOJI); return;
+            case K_EMOJI: if (listener != null) listener.onChip(A_EMOJI, 0); return;
             case K_LANG: case K_ENTER: if (listener != null) listener.onSpecial(kk.code); return;
             case K_TOOL: runTool(kk.tool); return;
             case K_SPACE: if (listener != null) listener.onChar(' '); return;
