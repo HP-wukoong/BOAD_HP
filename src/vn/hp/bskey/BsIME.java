@@ -26,8 +26,10 @@ import java.util.Locale;
  * Dich vu ban phim: soan tu (Telex/VNI hoac tieng Anh) bang composing text,
  * goi y + tu sua loi + doan tu tiep theo kieu Gboard, hoc tu nguoi dung, emoji, clipboard, cap nhat.
  */
-public class BsIME extends InputMethodService implements KeyboardView.Listener {
+public class BsIME extends InputMethodService implements KeyboardView.Listener, StickerPanel.Listener {
     private KeyboardView kv;
+    private StickerPanel stickers;
+    private long stickerReturnAt;
     private Host host;
     private Prefs p = new Prefs();
     private final VnEngine eng = new VnEngine();
@@ -58,7 +60,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
     private long clipChangedAt;
     private Updater.Info pendingUpdate;
     private final ClipboardManager.OnPrimaryClipChangedListener clipL = new ClipboardManager.OnPrimaryClipChangedListener() {
-        public void onPrimaryClipChanged() { clipChangedAt = SystemClock.uptimeMillis(); refreshClip(); }
+        public void onPrimaryClipChanged() {
+            try { ClipData cd = cm.getPrimaryClip(); if (cd != null && cd.getDescription() != null && "Nhãn dán".equals(String.valueOf(cd.getDescription().getLabel()))) return; } catch (Throwable ignored) { }
+            clipChangedAt = SystemClock.uptimeMillis(); refreshClip();
+        }
     };
 
     @Override public void onCreate() {
@@ -85,6 +90,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
         kv.setPrefs(p);
         host = new Host(this);
         host.addView(kv, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        stickers = new StickerPanel(this);
+        stickers.setListener(this);
+        stickers.setVisibility(View.GONE);
+        host.addView(stickers, new android.widget.FrameLayout.LayoutParams(-1, -1));
         applyLayout();
         return host;
     }
@@ -158,6 +167,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
         kv.setPrefs(p);
         applyLayout();
         kv.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
+        if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openStickers(); else closeStickers();
+        stickerReturnAt = 0;
         int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
         fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
         int startMode = KeyboardView.M_LETTERS;
@@ -219,6 +230,24 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
         while (i > 0 && VnEngine.isWordChar(cs.charAt(i - 1))) i--;
         if (e == i) return "";
         return cs.subSequence(i, e).toString().toLowerCase(Locale.ROOT);
+    }
+
+    /** Nap lai tu ngay truoc con tro thanh tu dang soan neu khong co khoang trang chen giua. */
+    private boolean reattach(InputConnection ic) {
+        CharSequence b, a;
+        try { b = ic.getTextBeforeCursor(12, 0); a = ic.getTextAfterCursor(1, 0); } catch (Throwable t) { return false; }
+        if (b == null || b.length() == 0) return false;
+        if (a != null && a.length() > 0 && VnEngine.isWordChar(a.charAt(0))) return false;   // dang o giua tu
+        try { CharSequence sel = ic.getSelectedText(0); if (sel != null && sel.length() > 0) return false; } catch (Throwable ignored) { }
+        String prev = VnEngine.reattachWord(b);
+        if (prev == null) return false;
+        ic.beginBatchEdit();
+        ic.deleteSurroundingText(prev.length(), 0);
+        ctxPrev = lastWordBefore(ic);
+        ic.setComposingText(prev, 1);
+        ic.endBatchEdit();
+        word = prev; raw.setLength(0); rawValid = false; noCorrectThisWord = true;
+        return true;
     }
 
     static String applyCase(String template, String cand) {
@@ -384,7 +413,12 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
         boolean composeEn = !vnActive() && letter && fieldCompose && suggestOn();
         boolean apostrophe = c == '\'' && word.length() > 0 && !vnActive() && fieldCompose;
         if ((vnActive() && (letter || vniDigit)) || composeEn || apostrophe) {
-            if (word.length() == 0) { ctxPrev = lastWordBefore(ic); acOrig = null; }
+            if (word.length() == 0) {
+                acOrig = null;
+                // go bu: con tro dung ngay sau mot tu da chot (vd "Hue" -> lui lai go "e" -> "Huê", "s" -> "Huế")
+                if (vnActive() && letter && reattach(ic)) { /* word da duoc nap lai */ }
+                else ctxPrev = lastWordBefore(ic);
+            }
             if (vnActive()) {
                 String n = eng.apply(word, c);
                 word = n != null ? n : word + c;
@@ -478,6 +512,60 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
         updateToolbar();
         if (kv != null) kv.invalidate();
     }
+
+    // ================= nhan dan =================
+    private void openStickers() {
+        if (stickers == null) return;
+        stickers.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]);
+        stickers.reload();
+        stickers.setVisibility(View.VISIBLE);
+        if (host != null) host.requestLayout();
+    }
+
+    private void closeStickers() {
+        if (stickers != null && stickers.getVisibility() != View.GONE) { stickers.setVisibility(View.GONE); if (host != null) host.requestLayout(); }
+    }
+
+    @Override public void onStickerClose() { closeStickers(); }
+
+    @Override public void onStickerImport(int kind) {
+        commitWord(false);
+        try {
+            Intent i = new Intent(this, StickerActivity.class);
+            i.setAction(kind == 0 ? StickerActivity.ACT_CLIP : kind == 1 ? StickerActivity.ACT_PICK : StickerActivity.ACT_CREATE);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+            stickerReturnAt = SystemClock.uptimeMillis();
+            startActivity(i);
+        } catch (Throwable t) { toast("Không mở được: " + t.getMessage()); }
+    }
+
+    /** chen nhan dan: commitContent neu o nhap ho tro, neu khong chep vao bo nho tam */
+    @Override public void onSticker(java.io.File f) {
+        InputConnection ic = getCurrentInputConnection();
+        EditorInfo ei = getCurrentInputEditorInfo();
+        String mime = StickerStore.mime(f.getName());
+        android.net.Uri uri = StickerStore.uri(f);
+        StickerStore.touch(f);
+        commitWord(false);
+        if (Build.VERSION.SDK_INT >= 25 && ic != null && ei != null && accepts(ei.contentMimeTypes, mime)) {
+            try {
+                android.view.inputmethod.InputContentInfo info = new android.view.inputmethod.InputContentInfo(uri, new android.content.ClipDescription("Nhãn dán", new String[]{mime}));
+                if (ic.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) return;
+            } catch (Throwable ignored) { }
+        }
+        try {
+            if (cm != null) { cm.setPrimaryClip(ClipData.newUri(getContentResolver(), "Nhãn dán", uri)); clipChangedAt = 0; }
+            toast("Ô nhập này không nhận ảnh trực tiếp — đã chép, nhấn giữ ô chat → Dán");
+        } catch (Throwable t) { toast("Không gửi được nhãn dán"); }
+    }
+
+    static boolean accepts(String[] types, String mime) {
+        if (types == null) return false;
+        for (String t : types) if (t != null && android.content.ClipDescription.compareMimeTypes(mime, t)) return true;
+        return false;
+    }
+
+    private void toast(String s) { try { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) { } }
 
     private void openSettings(boolean update) {
         commitWord(false);
@@ -593,6 +681,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener {
             case KeyboardView.A_SETTINGS: openSettings(false); break;
             case KeyboardView.A_UPDATE: openSettings(true); break;
             case KeyboardView.A_HIDE: commitWord(false); requestHideSelf(0); break;
+            case KeyboardView.A_FLOAT: commitWord(false); onLayoutChange(KeyboardView.L_FLOAT, 0, 0); break;
+            case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openStickers(); } break;
             case KeyboardView.A_ADJUST: if (kv != null) { commitWord(false); kv.setAdjustMode(!kv.isAdjustMode()); } break;
             case KeyboardView.A_CLIP: case KeyboardView.A_CLIPCHIP: {
                 String c = clipText();

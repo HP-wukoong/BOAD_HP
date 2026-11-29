@@ -59,3 +59,6 @@ test/              kiểm thử bộ gõ và từ điển
 - Phông chữ: [Comfortaa](https://github.com/google/fonts/tree/main/ofl/comfortaa), [Orbitron](https://github.com/google/fonts/tree/main/ofl/orbitron) (OFL)
 
 Giao diện được vẽ lại bằng code theo phong cách Black Shark, không dùng hình ảnh gốc của iFlytek.
+
+## Ghi công
+- Nút, công tắc và hiệu ứng anime trong Cài đặt / hiệu ứng nhấn "Sakuga" chuyển thể từ [Sakuga VFX](https://github.com/finktheartist/sakuga-vfx) của Justin Finkelman — giấy phép MIT.

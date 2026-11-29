@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## v1.4.0 (code 5) – 2026-11-29
+- **Gõ bù dấu**: lỡ nhấn cách/di chuyển con trỏ giữa chừng, quay lại ngay sau chữ rồi gõ tiếp vẫn biến đổi được (Hue → e → Huê → s → Huế; d→đ, aw/aa/ee/oo/ow/uw, các dấu thanh; cả VNI).
+- **Ký tự đặc biệt nhấn giữ kiểu Gboard**: q% w\ e| r= t[ y] u< i> o{ p} · a@ s# dđ f– g& h- j+ k( l) · z* x" c' v: b; n! m? (hiện gợi ý nhỏ trên phím).
+- **Tốc độ hiệu ứng mở bàn phím** chỉnh được trong Cài đặt (nhập số giây, mặc định 0.005 s; 1.05 s = như video gốc).
+- **Nút bàn phím nổi** ⧉ ngay trên thanh công cụ (bật/tắt 1 chạm).
+- **Nhãn dán & ảnh động**: bảng nhãn dán trên bàn phím (GIF/WebP động chạy trực tiếp), gửi thẳng vào Messenger/Zalo/Telegram… (commitContent), ô không hỗ trợ thì tự chép vào bộ nhớ tạm. Thêm nhãn từ: bộ nhớ tạm (ảnh hoặc link ảnh chép từ bình luận), thư viện, Chia sẻ → "Lưu nhãn dán BS", trình tạo nhãn (cắt vuông, viền trắng die-cut, chữ viền đen). Nhấn giữ nhãn để xoá.
+- **Hiệu ứng nhấn mới**: Sấm sét, Đầu lâu neon, Lửa, Ma pháp trận, Glitch RGB, Sakuga ドン!.
+- **Cài đặt làm lại**: nền liquid chuyển động + lưới tương lai, thẻ kính, nút/công tắc Sakuga (bẹp – nổ gai – mây – chữ ドン, công tắc trượt có vệt nhoè và bọt nước).
+
 ## v1.3.0 (code 4) – 2026-11-29
 - Đổi sang **bộ phím HP** (ảnh): nền bàn phím, khuôn phím, chữ phát sáng, nhãn chức năng (123, #+=, VI/EN, Gửi/Tìm/Đi/Tiếp/Xong, Tiếng Việt/English) lấy từ bộ BoPhim_HP, đặt đúng toạ độ `toa_do_phim.json`.
 - Phím nhấn: khuôn phím sáng xanh + chữ đổi vàng, giữ hiệu ứng vòng điện/tia sét.

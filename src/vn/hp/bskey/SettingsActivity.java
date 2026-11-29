@@ -5,7 +5,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
@@ -26,20 +35,24 @@ public class SettingsActivity extends Activity {
     private LinearLayout root;
     private TextView status;
     private float d;
-    private static final int BG = 0xFF0B0D10, CARD = 0xFF161A20, TXT = 0xFFF1F4F7, SUB = 0xFF8C95A3;
+    private static final int BG = 0xFF05060F, TXT = 0xFFF1F4F7, SUB = 0xFF9AA6C0;
+    private SkUi.FxLayer layer;
+    private Typeface lex, tech;
+    private int acc;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = Prefs.sp(this);
         d = getResources().getDisplayMetrics().density;
-        if (android.os.Build.VERSION.SDK_INT >= 21) { getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG); }
+        if (android.os.Build.VERSION.SDK_INT >= 21) { getWindow().setStatusBarColor(0xFF05060F); getWindow().setNavigationBarColor(0xFF05060F); }
+        try { lex = Typeface.createFromAsset(getAssets(), "Lexend.ttf"); tech = Typeface.createFromAsset(getAssets(), "Orbitron.ttf"); } catch (Throwable t) { lex = Typeface.DEFAULT; tech = Typeface.DEFAULT_BOLD; }
         build();
     }
 
     @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(false); }
 
     private TextView updStatus;
-    private Button updBtn;
+    private SkUi.Button updBtn;
     private Updater.Info updInfo;
     private boolean downloading;
 
@@ -81,84 +94,201 @@ public class SettingsActivity extends Activity {
     private int dp(float v) { return (int) (v * d); }
 
     private void build() {
+        acc = Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, sp.getInt("accent", 0)))];
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(new SkUi.LiquidBg(this), new FrameLayout.LayoutParams(-1, -1));
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(BG);
         sv.setFitsSystemWindows(true);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setClipChildren(false);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(20), dp(16), dp(32));
+        root.setPadding(dp(16), dp(22), dp(16), dp(48));
+        root.setClipChildren(false);
         sv.addView(root);
-        int acc = Prefs.ACCENTS[sp.getInt("accent", 0)];
+        frame.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        layer = new SkUi.FxLayer(this);
+        frame.addView(layer, new FrameLayout.LayoutParams(-1, -1));
 
-        TextView t = tv("Bàn phím BS Việt", 24, acc, true); root.addView(t);
-        root.addView(tv("Phong cách Black Shark · Tiếng Việt & English · v" + Updater.currentName(this), 13, SUB, false));
+        // ---- dau trang ----
+        TextView logo = new TextView(this);
+        logo.setText("BS·VIỆT"); logo.setTextSize(34); logo.setTypeface(tech, Typeface.BOLD); logo.setLetterSpacing(0.08f);
+        logo.getPaint().setShader(new LinearGradient(0, 0, dp(260), 0, new int[]{0xFF00E5FF, 0xFFB14BFF, 0xFFFF3DAA}, null, Shader.TileMode.CLAMP));
+        logo.setShadowLayer(dp(14), 0, 0, 0x8800E5FF);
+        root.addView(logo);
+        TextView sub = tv("Bàn phím Việt · English · phong cách Black Shark", 13, SUB, false); root.addView(sub);
+        LinearLayout chips = new LinearLayout(this); chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.addView(pill("v" + Updater.currentName(this), 0xFF00E5FF));
+        status = pill("…", 0xFF3DFFB0); chips.addView(status);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2); cl.topMargin = dp(8);
+        root.addView(chips, cl);
 
-        LinearLayout up = card("Cập nhật");
+        // ---- cap nhat ----
+        LinearLayout up = card("Cập nhật", "⟳");
         updStatus = tv("Đang kiểm tra bản mới…", 14, TXT, false); up.addView(updStatus);
-        updBtn = button("Kiểm tra cập nhật", new View.OnClickListener() { public void onClick(View v) { onUpdateClick(); } });
-        up.addView(updBtn);
-        up.addView(check("Tự kiểm tra bản mới (hiện nút ⬆ trên bàn phím)", "autoupdate", true));
-        up.addView(tv("Nguồn: " + Updater.REPO_URL, 12, SUB, false));
+        updBtn = primary("Kiểm tra cập nhật", "pon", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) { onUpdateClick(); } });
+        up.addView(updBtn, full(10));
+        up.addView(toggle("Tự kiểm tra bản mới (nút ⬆ trên bàn phím)", "autoupdate", true));
+        up.addView(tv("Nguồn: " + Updater.REPO_URL, 11, SUB, false));
 
-        LinearLayout st = card("Kích hoạt");
-        status = tv("", 14, TXT, false); st.addView(status);
-        st.addView(button("1. Bật bàn phím trong Cài đặt", new View.OnClickListener() { public void onClick(View v) {
+        // ---- kich hoat ----
+        LinearLayout st = card("Kích hoạt", "⚡");
+        LinearLayout row = hrow();
+        row.addView(secondary("① Bật bàn phím", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
             try { startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)); } catch (Throwable ignored) { }
-        }}));
-        st.addView(button("2. Chọn làm bàn phím đang dùng", new View.OnClickListener() { public void onClick(View v) {
+        }}), weight(0));
+        row.addView(secondary("② Chọn mặc định", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.showInputMethodPicker();
-        }}));
+        }}), weight(dp(10)));
+        st.addView(row, full(4));
 
-        LinearLayout g = card("Gõ tiếng Việt");
-        g.addView(check("Bật tiếng Việt (tắt = English)", "vi", true));
+        // ---- go tieng Viet ----
+        LinearLayout g = card("Gõ tiếng Việt", "Ă");
+        g.addView(toggle("Bật tiếng Việt (tắt = English)", "vi", true));
         g.addView(choice("Kiểu gõ", "method", new String[]{"Telex", "VNI"}, 0));
-        g.addView(check("Đặt dấu kiểu mới (hoà, khoẻ, thuý)", "modern", true));
-        g.addView(check("Kiểm tra chính tả – chỉ bỏ dấu khi đúng âm tiết (gõ lẫn tiếng Anh dễ hơn)", "spell", true));
+        g.addView(toggle("Đặt dấu kiểu mới (hoà, khoẻ, thuý)", "modern", true));
+        g.addView(toggle("Kiểm tra chính tả — chỉ bỏ dấu khi đúng âm tiết", "spell", true));
+        g.addView(tv("Gõ bù: lỡ cách ra rồi lùi con trỏ về sau chữ, gõ tiếp vẫn thêm dấu được (Hue → e → Huê → s → Huế).", 12, SUB, false));
         g.addView(tv("Telex: aa=â aw=ă ee=ê oo=ô ow=ơ uw=ư dd=đ · s sắc f huyền r hỏi x ngã j nặng z xoá dấu\nVNI: 1 sắc 2 huyền 3 hỏi 4 ngã 5 nặng 6 mũ 7 móc 8 trăng 9 đ 0 xoá", 12, SUB, false));
 
-        LinearLayout sg = card("Gợi ý & tự sửa (kiểu Gboard)");
-        sg.addView(check("Hiện gợi ý từ", "suggest", true));
-        sg.addView(check("Tự sửa lỗi chính tả khi nhấn cách (xoá ngay sau đó để hoàn tác)", "autocorrect", true));
-        sg.addView(check("Tự thêm dấu cho từ gõ không dấu (khong → không)", "addtones", true));
-        sg.addView(check("Gợi ý từ tiếp theo", "predict", true));
-        sg.addView(check("Học từ của tôi (lưu trên máy)", "learn", true));
+        // ---- goi y ----
+        LinearLayout sg = card("Gợi ý & tự sửa", "✦");
+        sg.addView(toggle("Hiện gợi ý từ", "suggest", true));
+        sg.addView(toggle("Tự sửa lỗi khi nhấn cách (xoá ngay để hoàn tác)", "autocorrect", true));
+        sg.addView(toggle("Tự thêm dấu (khong → không)", "addtones", true));
+        sg.addView(toggle("Gợi ý từ tiếp theo", "predict", true));
+        sg.addView(toggle("Học từ của tôi (lưu trên máy)", "learn", true));
         final TextView learned = tv("Đã học: " + UserDict.get(this).size() + " từ", 12, SUB, false);
         sg.addView(learned);
-        sg.addView(button("Xoá dữ liệu đã học", new View.OnClickListener() { public void onClick(View v) {
+        sg.addView(secondary("Xoá dữ liệu đã học", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
             UserDict.get(SettingsActivity.this).clear(); learned.setText("Đã học: 0 từ");
-        }}));
+        }}), wrap(6));
 
-        LinearLayout k = card("Bàn phím");
-        k.addView(check("Hàng số riêng", "numrow", false));
+        // ---- nhan dan ----
+        LinearLayout sk = card("Nhãn dán & ảnh động", "☺");
+        final TextView cnt = tv("", 12, SUB, false);
+        cnt.setText("Đang có " + StickerStore.list(this).size() + " nhãn dán · mở trên bàn phím bằng nút nhãn dán ở thanh trên");
+        sk.addView(cnt);
+        LinearLayout r2 = hrow();
+        r2.addView(secondary("🖼 Thư viện", stickerTap(StickerActivity.ACT_PICK)), weight(0));
+        r2.addView(secondary("📋 Bộ nhớ tạm", stickerTap(StickerActivity.ACT_CLIP)), weight(dp(8)));
+        sk.addView(r2, full(4));
+        SkUi.Button create = primary("Tạo nhãn dán có chữ", "kachi", stickerTap(StickerActivity.ACT_CREATE));
+        sk.addView(create, full(10));
+        sk.addView(tv("Lấy sticker từ bình luận Facebook/Zalo/Messenger: nhấn giữ ảnh → Sao chép (hoặc Sao chép liên kết ảnh) → 📋; hoặc Chia sẻ ảnh → \"Lưu nhãn dán BS\". GIF/WebP động giữ nguyên chuyển động.", 12, SUB, false));
+
+        // ---- ban phim ----
+        LinearLayout k = card("Bàn phím", "⌨");
+        k.addView(toggle("Hàng số riêng", "numrow", false));
         k.addView(choice("Chiều cao", "height", new String[]{"Thấp", "Vừa", "Cao"}, 1));
-        k.addView(check("Bàn phím nổi (kéo thanh trên cùng để di chuyển)", "floating", false));
-        k.addView(button("Đặt lại chiều cao & vị trí", new View.OnClickListener() { public void onClick(View v) {
+        k.addView(toggle("Bàn phím nổi (nút ⧉ trên bàn phím để bật nhanh)", "floating", false));
+        k.addView(secondary("Đặt lại chiều cao & vị trí", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
             sp.edit().putInt("hpct", 100).putInt("fx", -1).putInt("fy", -1).apply();
             android.widget.Toast.makeText(SettingsActivity.this, "Đã đặt lại", android.widget.Toast.LENGTH_SHORT).show();
-        }}));
-        k.addView(tv("Chỉnh nhanh trên bàn phím: chạm biểu tượng ↕ ở thanh công cụ → kéo lên/xuống để đổi chiều cao, chọn Bàn phím nổi / Neo.", 12, SUB, false));
-        k.addView(check("Tự viết hoa đầu câu", "autocap", true));
-        k.addView(check("Nhấn đúp dấu cách → dấu chấm", "dsp", true));
-        k.addView(check("Bong bóng phóng to khi nhấn", "preview", false));
+        }}), wrap(6));
+        k.addView(toggle("Tự viết hoa đầu câu", "autocap", true));
+        k.addView(toggle("Nhấn đúp dấu cách → dấu chấm", "dsp", true));
+        k.addView(toggle("Bong bóng phóng to khi nhấn", "preview", false));
+        k.addView(tv("Giữ phím chữ để lấy ký tự đặc biệt kiểu Gboard (q→%  a→@  z→* …) hoặc dấu tiếng Việt.", 12, SUB, false));
 
-        LinearLayout e = card("Hiệu ứng & giao diện");
+        // ---- hieu ung ----
+        LinearLayout e = card("Hiệu ứng & giao diện", "✺");
         e.addView(choice("Giao diện", "theme", new String[]{"Bộ phím HP (ảnh)", "Black Shark (vẽ)", "Tối đơn giản", "Sáng"}, 0));
-        e.addView(choice("Hiệu ứng khi nhấn", "effect", new String[]{"Tia điện + vòng sáng", "Vòng sáng", "Tia điện", "Tắt"}, 0));
+        e.addView(choice("Hiệu ứng nhấn", "effect", Prefs.EFFECTS, 0));
         e.addView(choice("Màu nhấn", "accent", Prefs.ACCENT_NAMES, 0));
-        e.addView(check("Bật hiệu ứng nhấn phím", "glow", true));
-        e.addView(check("Hiệu ứng mở bàn phím (nạp năng lượng → mở cửa)", "intro", true));
-        e.addView(check("Dải đèn RGB khi gõ", "rgb", false));
-        e.addView(check("Âm thanh phím", "sound", true));
-        e.addView(check("Rung phím", "vib", true));
+        e.addView(toggle("Bật hiệu ứng nhấn phím", "glow", true));
+        e.addView(toggle("Hiệu ứng mở bàn phím", "intro", true));
+        e.addView(introSeconds());
+        e.addView(toggle("Dải đèn RGB khi gõ", "rgb", false));
+        e.addView(toggle("Âm thanh phím", "sound", true));
+        e.addView(toggle("Rung phím", "vib", true));
         e.addView(choice("Độ rung", "vibs", new String[]{"Nhẹ", "Vừa", "Mạnh"}, 1));
 
-        LinearLayout tr = card("Thử gõ");
+        // ---- thu go ----
+        LinearLayout tr = card("Thử gõ", "✎");
         EditText et = new EditText(this);
-        et.setTextColor(TXT); et.setHintTextColor(SUB); et.setHint("Vieejt Nam → Việt Nam");
-        tr.addView(et);
-        tr.addView(tv("Mẹo: vuốt phím cách để di chuyển con trỏ · vuốt trái phím ⌫ để xoá cả từ · giữ chữ cái để chọn dấu/số · giữ dấu phẩy mở emoji · giữ 🌐 hoặc phím cách để đổi bàn phím · chạm gợi ý thứ 2 trên thanh để lấy lại chữ gốc (vd: \"text\").", 12, SUB, false));
-        setContentView(sv);
+        et.setTextColor(TXT); et.setHintTextColor(SUB); et.setHint("Vieejt Nam → Việt Nam"); et.setTypeface(lex);
+        et.setBackground(glass(dp(14), 0x22FFFFFF, 0x10FFFFFF)); et.setPadding(dp(14), dp(12), dp(14), dp(12));
+        tr.addView(et, full(4));
+        tr.addView(tv("Mẹo: vuốt phím cách để di chuyển con trỏ · vuốt trái ⌫ xoá cả từ · giữ dấu phẩy mở emoji · giữ 🌐 hoặc phím cách để đổi bàn phím.", 12, SUB, false));
+        root.addView(tv("Nút & hiệu ứng: Sakuga VFX (MIT) — Justin Finkelman", 11, 0x66FFFFFF, false));
+        setContentView(frame);
+    }
+
+    private SkUi.Button.OnTap stickerTap(final String action) {
+        return new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            try { Intent i = new Intent(SettingsActivity.this, StickerActivity.class); i.setAction(action); startActivity(i); } catch (Throwable ignored) { }
+        }};
+    }
+
+    private View introSeconds() {
+        LinearLayout r = hrow(); r.setGravity(Gravity.CENTER_VERTICAL);
+        TextView l = tv("Tốc độ hiệu ứng mở (giây)", 15, TXT, false);
+        r.addView(l, new LinearLayout.LayoutParams(0, -2, 1));
+        final EditText et = new EditText(this);
+        et.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        et.setSingleLine(true); et.setTextColor(TXT); et.setTypeface(tech); et.setTextSize(15); et.setGravity(Gravity.CENTER);
+        et.setBackground(glass(dp(12), 0x33FFFFFF, 0x14FFFFFF));
+        et.setPadding(dp(8), dp(8), dp(8), dp(8));
+        float cur = Prefs.clampSec(sp.getFloat("introsec", 0.005f));
+        et.setText(fmt(cur));
+        final TextView hint = tv("", 11, SUB, false);
+        hint.setText(hintFor(cur));
+        et.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            public void afterTextChanged(Editable e) {
+                try {
+                    float v = Float.parseFloat(e.toString().replace(',', '.').trim());
+                    if (v > 0 && v <= 10) { sp.edit().putFloat("introsec", v).apply(); hint.setText(hintFor(v)); et.setTextColor(TXT); }
+                    else { hint.setText("Nhập từ 0.001 đến 10 giây"); et.setTextColor(0xFFFF6B8A); }
+                } catch (Throwable t) { hint.setText("Số không hợp lệ (vd 0.005 hoặc 1.05)"); et.setTextColor(0xFFFF6B8A); }
+            }
+        });
+        r.addView(et, new LinearLayout.LayoutParams(dp(96), dp(44)));
+        TextView s2 = tv(" s", 14, SUB, false); r.addView(s2);
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(r, full(6)); box.addView(hint);
+        return box;
+    }
+
+    private static String fmt(float v) {
+        String s = String.format(java.util.Locale.US, "%.3f", v);
+        while (s.contains(".") && (s.endsWith("0") || s.endsWith("."))) s = s.substring(0, s.length() - 1);
+        return s;
+    }
+    private static String hintFor(float v) {
+        return v < 0.05f ? "Gần như mở ngay (mặc định 0.005 s). Nhập 1.05 để xem trọn hiệu ứng nạp năng lượng → mở cửa."
+            : v < 0.6f ? "Nhanh" : v <= 1.5f ? "Chuẩn như video gốc (1.05 s)" : "Chậm, xem rõ từng pha";
+    }
+
+    private TextView pill(String s, int col) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(11); t.setTextColor(col); t.setTypeface(tech);
+        t.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable g = new GradientDrawable(); g.setColor((col & 0x00FFFFFF) | 0x1F000000); g.setStroke(dp(1), (col & 0x00FFFFFF) | 0x88000000); g.setCornerRadius(dp(20));
+        t.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.rightMargin = dp(8); t.setLayoutParams(lp);
+        return t;
+    }
+
+    private GradientDrawable glass(int radius, int top, int bottom) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{top, bottom});
+        g.setCornerRadius(radius); g.setStroke(dp(1), 0x40FFFFFF);
+        return g;
+    }
+
+    private LinearLayout.LayoutParams full(int top) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(top); return lp; }
+    private LinearLayout.LayoutParams wrap(int top) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.topMargin = dp(top); return lp; }
+    private LinearLayout.LayoutParams weight(int left) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.leftMargin = left; return lp; }
+    private LinearLayout hrow() { LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setClipChildren(false); return r; }
+
+    private SkUi.Button primary(String text, String word, SkUi.Button.OnTap tap) {
+        SkUi.Button b = new SkUi.Button(this, text, true, lex); b.layer = layer; b.word = word; b.onTap = tap; return b;
+    }
+    private SkUi.Button secondary(String text, SkUi.Button.OnTap tap) {
+        SkUi.Button b = new SkUi.Button(this, text, false, lex); b.layer = layer; b.onTap = tap; return b;
     }
 
     private void updateStatus() {
@@ -171,67 +301,81 @@ public class SettingsActivity extends Activity {
         }
         String cur = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
         boolean selected = cur != null && cur.startsWith(getPackageName() + "/");
-        status.setText((enabled ? "✅ Đã bật trong hệ thống" : "⚠️ Chưa bật trong hệ thống") + "\n" + (selected ? "✅ Đang là bàn phím mặc định" : "⚠️ Chưa chọn làm bàn phím đang dùng"));
+        status.setText(!enabled ? "⚠ CHƯA BẬT" : selected ? "● ĐANG DÙNG" : "◐ ĐÃ BẬT · CHƯA CHỌN");
+        int col = !enabled ? 0xFFFF6B8A : selected ? 0xFF3DFFB0 : 0xFFFFC94A;
+        status.setTextColor(col);
+        GradientDrawable g = new GradientDrawable(); g.setColor((col & 0x00FFFFFF) | 0x1F000000); g.setStroke(dp(1), (col & 0x00FFFFFF) | 0x88000000); g.setCornerRadius(dp(20));
+        status.setBackground(g);
     }
 
-    private TextView tv(String s, int sp, int color, boolean bold) {
+    private TextView tv(String s, int size, int color, boolean bold) {
         TextView t = new TextView(this);
-        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
-        if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setTypeface(lex, bold ? Typeface.BOLD : Typeface.NORMAL);
         t.setPadding(0, dp(4), 0, dp(4));
+        t.setLineSpacing(0, 1.12f);
         return t;
     }
 
-    private LinearLayout card(String title) {
+    /** the kinh mo (glass) voi tieu de + bieu tuong phat sang */
+    private LinearLayout card(String title, String icon) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(14), dp(10), dp(14), dp(12));
-        GradientDrawable bg = new GradientDrawable(); bg.setColor(CARD); bg.setCornerRadius(dp(14));
-        bg.setStroke(dp(1), 0x22FFFFFF);
+        c.setPadding(dp(16), dp(12), dp(16), dp(16));
+        c.setClipChildren(false);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x2AFFFFFF, 0x0EFFFFFF, 0x18FFFFFF});
+        bg.setCornerRadius(dp(26)); bg.setStroke(dp(1), 0x3DFFFFFF);
         c.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(14);
+        if (android.os.Build.VERSION.SDK_INT >= 21) c.setElevation(dp(2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2); lp.topMargin = dp(16);
         root.addView(c, lp);
-        c.addView(tv(title, 16, Prefs.ACCENTS[sp.getInt("accent", 0)], true));
+        LinearLayout h = hrow(); h.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ic = new TextView(this); ic.setText(icon); ic.setTextSize(15); ic.setTextColor(0xFF05060F); ic.setGravity(Gravity.CENTER);
+        GradientDrawable ib = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF00E5FF, acc}); ib.setCornerRadius(dp(10));
+        ic.setBackground(ib);
+        if (android.os.Build.VERSION.SDK_INT >= 21) ic.setElevation(dp(4));
+        h.addView(ic, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        TextView t = tv(title.toUpperCase(java.util.Locale.ROOT), 14, 0xFFFFFFFF, true); t.setTypeface(tech, Typeface.BOLD); t.setLetterSpacing(0.06f);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2); tl.leftMargin = dp(10);
+        h.addView(t, tl);
+        c.addView(h);
+        View line = new View(this);
+        line.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{(acc & 0x00FFFFFF) | 0xAA000000, 0x00FFFFFF}));
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(1)); ll.topMargin = dp(10); ll.bottomMargin = dp(4);
+        c.addView(line, ll);
         return c;
     }
 
-    private Button button(String s, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(s); b.setAllCaps(false); b.setTextColor(0xFF0B0D10);
-        GradientDrawable bg = new GradientDrawable(); bg.setColor(Prefs.ACCENTS[sp.getInt("accent", 0)]); bg.setCornerRadius(dp(10));
-        b.setBackground(bg);
-        b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(46)); lp.topMargin = dp(8);
-        b.setLayoutParams(lp);
-        return b;
+    private View toggle(String label, final String key, boolean def) {
+        LinearLayout r = hrow(); r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(6), 0, dp(6));
+        TextView t = tv(label, 15, TXT, false);
+        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        final SkUi.Toggle tg = new SkUi.Toggle(this, sp.getBoolean(key, def));
+        tg.layer = layer; tg.accent = acc;
+        tg.onChange = new SkUi.Toggle.OnChange() { public void change(boolean on) { sp.edit().putBoolean(key, on).apply(); } };
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
+        r.addView(tg, lp);
+        r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { tg.flip(); } });
+        return r;
     }
 
-    private CheckBox check(String label, final String key, boolean def) {
-        CheckBox c = new CheckBox(this);
-        c.setText(label); c.setTextColor(TXT); c.setTextSize(15);
-        c.setChecked(sp.getBoolean(key, def));
-        c.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b, boolean v) { sp.edit().putBoolean(key, v).apply(); }
-        });
-        return c;
-    }
-
-    /** Nut bam xoay vong qua cac lua chon */
+    /** Nut sakuga phu xoay vong qua cac lua chon */
     private View choice(final String label, final String key, final String[] items, int def) {
-        final Button b = new Button(this);
-        b.setAllCaps(false); b.setTextColor(TXT); b.setTextSize(15);
-        GradientDrawable bg = new GradientDrawable(); bg.setColor(0xFF232830); bg.setCornerRadius(dp(10));
-        b.setBackground(bg);
+        LinearLayout r = hrow(); r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, dp(6), 0, dp(6));
+        r.addView(tv(label, 15, TXT, false), new LinearLayout.LayoutParams(0, -2, 1));
         final int[] cur = {Math.max(0, Math.min(items.length - 1, sp.getInt(key, def)))};
-        b.setText(label + ":  " + items[cur[0]] + "  ›");
-        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+        final SkUi.Button b = secondary(items[cur[0]] + "  ›", null);
+        b.onTap = new SkUi.Button.OnTap() { public void tap(SkUi.Button bb) {
             cur[0] = (cur[0] + 1) % items.length;
             sp.edit().putInt(key, cur[0]).apply();
-            b.setText(label + ":  " + items[cur[0]] + "  ›");
-            if (key.equals("accent")) recreate();
-        }});
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(44)); lp.topMargin = dp(6);
-        b.setLayoutParams(lp);
-        return b;
+            bb.setText(items[cur[0]] + "  ›");
+            bb.requestLayout();
+            if (key.equals("accent")) bb.postDelayed(new Runnable() { public void run() { recreate(); } }, 350);
+        }};
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.leftMargin = dp(10);
+        r.addView(b, lp);
+        return r;
     }
 }

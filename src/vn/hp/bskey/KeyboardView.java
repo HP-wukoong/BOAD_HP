@@ -50,12 +50,12 @@ public class KeyboardView extends View {
     public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
         K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
-        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12;
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14;
     public static final int L_HEIGHT = 1, L_FLOAT = 2, L_RESET = 3, L_DRAG = 4, L_DONE = 5;
     public static final int M_LETTERS = 0, M_SYM1 = 1, M_SYM2 = 2, M_EMOJI = 3, M_NUM = 4;
 
     static final class Key {
-        String label; int code; String[] alts; String hint; boolean func; float wu;
+        String label; int code; String[] alts; String hint, hint2; boolean func; float wu;
         final RectF r = new RectF();
         long downAt, upAt; boolean down; float tx, ty;
         int emojiIndex = -1; int tab = -1;
@@ -69,7 +69,7 @@ public class KeyboardView extends View {
         Key key; float x0, y0, cx; long t0; boolean longFired, cursorMode, delSwipe, toolbar; Chip chip;
     }
 
-    static final class PressFx { float x, y, kh; long t0; boolean letter; long seed; }
+    static final class PressFx { float x, y, kh; long t0; boolean letter; long seed; int kind; }
 
     private Listener listener;
     private Prefs prefs = new Prefs();
@@ -117,6 +117,8 @@ public class KeyboardView extends View {
         pSmall = new Paint(Paint.ANTI_ALIAS_FLAG), pStroke = new Paint(Paint.ANTI_ALIAS_FLAG), pFx = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Typeface font, fontBold, fontTech;
     private Fx fxr;
+    private FxExtra fxe;
+    private Sakuga sakuga;
 
     // mau
     private int cBg, cKey, cFunc, cText, cHint, cAccent, cPress, cBubble;
@@ -141,6 +143,8 @@ public class KeyboardView extends View {
         if (fontBold == null) fontBold = Typeface.DEFAULT_BOLD;
         if (fontTech == null) fontTech = Typeface.DEFAULT_BOLD;
         fxr = new Fx(d);
+        fxe = new FxExtra(d, fxr);
+        sakuga = new Sakuga(c, d);
         skin = new Skin(c.getAssets());
         try { fontLex = Typeface.createFromAsset(c.getAssets(), "Lexend.ttf"); } catch (Throwable t) { fontLex = fontBold; }
         applyTheme();
@@ -232,6 +236,22 @@ public class KeyboardView extends View {
     private Key k(String l, int c, float w) { return new Key(l, c, w); }
     private Key f(String l, int c, float w) { Key x = new Key(l, c, w); x.func = true; return x; }
 
+    // ky tu dac biet nhan giu kieu Gboard
+    static final String[] SYM_R1 = {"%", "\\", "|", "=", "[", "]", "<", ">", "{", "}"};
+    static final String[] SYM_R2 = {"@", "#", "đ", "–", "&", "-", "+", "(", ")"};
+    static final String[] SYM_R3 = {"*", "\"", "'", ":", ";", "!", "?"};
+
+    private Key symKey(char c, String sy) {
+        Key kk = k(String.valueOf(c), c, 1);
+        kk.hint = sy;
+        String a = acc(c);
+        if (a == null) a = sy;
+        else if (!(" " + a + " ").contains(" " + sy + " ")) a = sy + " " + a;
+        else { a = (" " + a + " ").replace(" " + sy + " ", " ").trim(); a = a.length() == 0 ? sy : sy + " " + a; }
+        kk.alts = a.split(" ");
+        return kk;
+    }
+
     private static String acc(char c) {
         switch (c) {
             case 'a': return "á à ả ã ạ ă â";
@@ -277,18 +297,20 @@ public class KeyboardView extends View {
             for (int i = 0; i < 10; i++) {
                 char c = top.charAt(i);
                 Key kk = k(String.valueOf(c), c, 1);
-                String a = acc(c);
-                if (!nr) { kk.hint = String.valueOf(dig.charAt(i)); a = a == null ? kk.hint : kk.hint + " " + a; }
-                if (a != null) kk.alts = a.split(" ");
+                String sy = SYM_R1[i], a = acc(c);
+                a = a == null ? sy : sy + " " + a;
+                if (!nr) { kk.hint = String.valueOf(dig.charAt(i)); kk.hint2 = sy; a = kk.hint + " " + a; }
+                else kk.hint = sy;
+                kk.alts = a.split(" ");
                 r1.add(kk);
             }
             rs.add(r1);
             List<Key> r2 = new ArrayList<Key>();
-            for (char c : "asdfghjkl".toCharArray()) { Key kk = k(String.valueOf(c), c, 1); String a = acc(c); if (a != null) kk.alts = a.split(" "); r2.add(kk); }
+            for (int i = 0; i < 9; i++) { char c = "asdfghjkl".charAt(i); r2.add(symKey(c, SYM_R2[i])); }
             rs.add(r2);
             List<Key> r3 = new ArrayList<Key>();
             r3.add(f("shift", K_SHIFT, 1.5f));
-            for (char c : "zxcvbnm".toCharArray()) { Key kk = k(String.valueOf(c), c, 1); String a = acc(c); if (a != null) kk.alts = a.split(" "); r3.add(kk); }
+            for (int i = 0; i < 7; i++) { char c = "zxcvbnm".charAt(i); r3.add(symKey(c, SYM_R3[i])); }
             r3.add(f("del", K_DEL, 1.5f));
             rs.add(r3);
             List<Key> b = new ArrayList<Key>();
@@ -583,7 +605,7 @@ public class KeyboardView extends View {
             cv.translate(0, floatBarH);
         }
         // tien trinh man mo
-        long it = introStart >= 0 ? now - introStart : -1;
+        long it = introStart >= 0 ? (long) ((now - introStart) * (INTRO_MS / 1000f) / prefs.introSec) : -1;
         if (it >= INTRO_MS) { introStart = -1; it = -1; }
         if (it >= 0) {
             anim = true;
@@ -907,7 +929,8 @@ public class KeyboardView extends View {
         } else {
             centerText(cv, l, r.centerX(), r.centerY(), dp(l.length() > 1 ? 14 : 22), fontLex, Fx.alpha(kk.down && !kk.func ? 0xFFFFD23C : GREEN, labelAlpha), true);
         }
-        if (kk.hint != null) { pSmall.setTypeface(fontLex); pSmall.setTextSize(dp(8.5f)); pSmall.setColor(Fx.alpha(cHint, labelAlpha)); cv.drawText(kk.hint, r.right - dp(8), r.top + dp(12), pSmall); }
+        if (kk.hint != null) { pSmall.setTypeface(fontLex); pSmall.setTextSize(dp(8.5f)); pSmall.setColor(Fx.alpha(cHint, labelAlpha)); cv.drawText(kk.hint, r.right - dp(8), r.top + dp(12), pSmall);
+            if (kk.hint2 != null) cv.drawText(kk.hint2, r.left + dp(8), r.top + dp(12), pSmall); }
     }
 
     private void drawToolbarSkin(Canvas cv, int W) {
@@ -942,21 +965,22 @@ public class KeyboardView extends View {
             }
             return;
         }
-        String[] slots = {"top_1", "top_2", "top_3", "top_4"};
-        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_EMOJI, A_ADJUST, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_ADJUST, A_SETTINGS};
+        // 6 o deu nhau giua logo va nut an (vung giua cua thanh tren de trong)
+        RectF s1 = sbox("top_1"), s4 = sbox("top_4");
+        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS};
+        float L = s1.left - dp(6), Rr = s4.right + dp(6), slot = (Rr - L) / 6f, ic = Math.min(s1.width(), s1.height()) * 0.74f;
         int start = 0;
         if (clipPreview != null && updateLabel == null) {
-            RectF a = sbox("top_1"), b = sbox("top_2");
-            Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview; c.r.set(a.left - dp(10), a.top + dp(4), b.right + dp(10), a.bottom - dp(4)); chips.add(c);
+            Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview; c.r.set(L, s1.top + dp(4), L + slot * 2, s1.bottom - dp(4)); chips.add(c);
             pStroke.setStrokeWidth(dp(1.2f)); pStroke.setColor(GREEN); pStroke.setAlpha(170); cv.drawRoundRect(c.r, dp(6), dp(6), pStroke); pStroke.setAlpha(255);
             pText.setTextSize(dp(12)); pText.setTypeface(fontLex); pText.setColor(0xFFB6F5CF);
             cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
-            start = 2; acts = new int[]{0, 0, A_ADJUST, A_SETTINGS};
+            start = 2;
         }
-        for (int i = start; i < 4; i++) {
-            RectF b = sbox(slots[i]);
-            Chip c = new Chip(); c.action = acts[i]; c.r.set(b.left - dp(8), top, b.right + dp(8), bot); chips.add(c);
-            drawIcon(cv, acts[i], b.centerX(), b.centerY(), Math.min(b.width(), b.height()) * 0.78f, GREEN);
+        for (int i = start; i < 6; i++) {
+            float cx = L + slot * (i + 0.5f);
+            Chip c = new Chip(); c.action = acts[i]; c.r.set(L + slot * i, top, L + slot * (i + 1), bot); chips.add(c);
+            drawIcon(cv, acts[i], cx, s1.centerY(), acts[i] == A_UPDATE ? ic * 1.1f : ic, acts[i] == A_FLOAT && prefs.floating ? 0xFFFFD23C : GREEN);
         }
     }
 
@@ -1253,6 +1277,7 @@ public class KeyboardView extends View {
         if (kk.hint != null) {
             pSmall.setTypeface(font); pSmall.setTextSize(dp(9)); pSmall.setColor(cHint);
             cv.drawText(kk.hint, kk.r.right - dp(8), kk.r.top + dp(12), pSmall);
+            if (kk.hint2 != null) cv.drawText(kk.hint2, kk.r.left + dp(8), kk.r.top + dp(12), pSmall);
         }
     }
 
@@ -1328,7 +1353,7 @@ public class KeyboardView extends View {
             return;
         }
         // cac bieu tuong cong cu
-        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_CLIP, A_EMOJI, A_ADJUST, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_LEFT, A_RIGHT, A_ADJUST, A_SETTINGS};
+        int[] acts = updateLabel != null ? new int[]{A_UPDATE, A_CLIP, A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS} : new int[]{A_CLIP, A_EMOJI, A_STICKER, A_LEFT, A_RIGHT, A_FLOAT, A_ADJUST, A_SETTINGS};
         float avail = x1 - x0;
         if (clipPreview != null && updateLabel == null) {
             Chip c = new Chip(); c.action = A_CLIPCHIP; c.label = clipPreview;
@@ -1338,12 +1363,12 @@ public class KeyboardView extends View {
             pText.setTextSize(dp(12)); pText.setTypeface(font); pText.setColor(bs() ? 0xFFB6F5CF : cText);
             cv.drawText(ellipsize("📋 " + c.label, c.r.width() - dp(10)), c.r.centerX(), c.r.centerY() + dp(4), pText);
             x0 = c.r.right + dp(4); avail = x1 - x0;
-            acts = new int[]{A_EMOJI, A_ADJUST, A_SETTINGS};
+            acts = new int[]{A_EMOJI, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS};
         }
         float iw = avail / acts.length;
         for (int i = 0; i < acts.length; i++) {
             Chip c = new Chip(); c.action = acts[i]; c.r.set(x0 + i * iw, top, x0 + (i + 1) * iw, bot); chips.add(c);
-            drawIcon(cv, acts[i], c.r.centerX(), c.r.centerY(), oh * 0.62f, ink);
+            drawIcon(cv, acts[i], c.r.centerX(), c.r.centerY(), Math.min(oh * 0.62f, iw * 0.78f), acts[i] == A_FLOAT && prefs.floating ? cAccent : ink);
         }
     }
 
@@ -1377,6 +1402,21 @@ public class KeyboardView extends View {
                     cv.drawLine(cx + (float) Math.cos(a) * 2.2f * u, cy + (float) Math.sin(a) * 2.2f * u, cx + (float) Math.cos(a) * 3.1f * u, cy + (float) Math.sin(a) * 3.1f * u, pStroke);
                 }
                 break;
+            case A_FLOAT: // hai cua so chong nhau
+                cv.drawRoundRect(new RectF(cx - 3f * u, cy - 1f * u, cx + 1.2f * u, cy + 2.8f * u), u * 0.6f, u * 0.6f, pStroke);
+                cv.drawRoundRect(new RectF(cx - 1.2f * u, cy - 2.8f * u, cx + 3f * u, cy + 0.6f * u), u * 0.6f, u * 0.6f, pStroke);
+                cv.drawLine(cx - 0.6f * u, cy - 1.9f * u, cx + 2.4f * u, cy - 1.9f * u, pStroke);
+                break;
+            case A_STICKER: { // nhan dan goc gap + mat cuoi
+                Path pa = new Path();
+                pa.moveTo(cx - 3f * u, cy - 3f * u); pa.lineTo(cx + 3f * u, cy - 3f * u); pa.lineTo(cx + 3f * u, cy + 0.8f * u);
+                pa.lineTo(cx + 0.8f * u, cy + 3f * u); pa.lineTo(cx - 3f * u, cy + 3f * u); pa.close();
+                cv.drawPath(pa, pStroke);
+                cv.drawLine(cx + 3f * u, cy + 0.8f * u, cx + 0.8f * u, cy + 0.8f * u, pStroke); cv.drawLine(cx + 0.8f * u, cy + 0.8f * u, cx + 0.8f * u, cy + 3f * u, pStroke);
+                cv.drawPoint(cx - 1.3f * u, cy - 1f * u, pStroke); cv.drawPoint(cx + 0.9f * u, cy - 1f * u, pStroke);
+                cv.drawArc(new RectF(cx - 1.8f * u, cy - 0.8f * u, cx + 0.6f * u, cy + 1.4f * u), 30, 120, false, pStroke);
+                break;
+            }
             case A_ADJUST:
                 cv.drawLine(cx, cy - 3f * u, cx, cy + 3f * u, pStroke);
                 cv.drawLine(cx - 1.4f * u, cy - 1.6f * u, cx, cy - 3f * u, pStroke); cv.drawLine(cx + 1.4f * u, cy - 1.6f * u, cx, cy - 3f * u, pStroke);
@@ -1405,7 +1445,9 @@ public class KeyboardView extends View {
         PressFx e = new PressFx(); e.t0 = SystemClock.uptimeMillis(); e.seed = rnd.nextLong();
         boolean letter = !kk.func && kk.emojiIndex < 0 && kk.code > 0 && Character.isLetter((char) kk.code);
         e.letter = prefs.effect == 1 ? false : prefs.effect == 2 ? true : letter;
+        e.kind = prefs.effect >= 4 && prefs.effect <= 8 ? prefs.effect : 0;
         e.x = kk.r.centerX(); e.y = kk.r.centerY();
+        if (prefs.effect == 9) { sakuga.keyHit(e.x, e.y, Math.min(kk.r.height(), dp(64))); if (kk.code == K_SPACE || kk.code == K_ENTER) sakuga.word(kk.code == K_ENTER ? "don" : "pon", e.x, e.y - kk.r.height(), 60, -0.14f, 0.8f, Sakuga.FILL, Sakuga.INK); invalidate(); return; }
         e.kh = Math.min(kk.r.height(), dp(64));
         if (kk.code == K_SPACE) e.kh = kk.r.height() * 1.05f;
         if (fx.size() > 6) fx.remove(0);
@@ -1416,9 +1458,10 @@ public class KeyboardView extends View {
         boolean any = false;
         for (int i = fx.size() - 1; i >= 0; i--) {
             PressFx e = fx.get(i);
-            boolean live = fxr.press(cv, e.x, e.y, e.kh, now - e.t0, e.letter, e.seed);
+            boolean live = e.kind >= 4 ? fxe.draw(cv, e.kind, e.x, e.y, e.kh, now - e.t0, e.seed) : fxr.press(cv, e.x, e.y, e.kh, now - e.t0, e.letter, e.seed);
             if (!live) fx.remove(i); else any = true;
         }
+        if (sakuga.draw(cv)) any = true;
         return any;
     }
 

@@ -31,6 +31,7 @@ public final class Prefs {
     public int effect = 0;                 // 0 tia dien + vong sang, 1 vong sang, 2 tia dien, 3 tat
     public boolean autoUpdate = true;
     public boolean intro = true;           // hieu ung mo ban phim
+    public float introSec = 0.005f;        // thoi luong hieu ung mo (giay), nguoi dung tu nhap
     public int heightPct = 100;            // chieu cao ban phim (70-140%)
     public boolean floating = false;       // ban phim noi
     public int floatX = -1, floatY = -1;   // vi tri ban phim noi (px)
@@ -66,12 +67,17 @@ public final class Prefs {
         r.effect = p.getInt("effect", 0);
         r.autoUpdate = p.getBoolean("autoupdate", true);
         r.intro = p.getBoolean("intro", true);
+        r.introSec = clampSec(p.getFloat("introsec", 0.005f));
         r.heightPct = p.getInt("hpct", 100);
         r.floating = p.getBoolean("floating", false);
         r.floatX = p.getInt("fx", -1); r.floatY = p.getInt("fy", -1);
         r.floatWidthPct = p.getInt("fw", 88);
         return r;
     }
+
+    public static float clampSec(float v) { return v != v ? 0.005f : Math.max(0.001f, Math.min(10f, v)); }
+
+    public static final String[] EFFECTS = {"Tia điện + vòng sáng", "Vòng sáng", "Tia điện", "Tắt", "Sấm sét", "Đầu lâu", "Lửa", "Ma pháp trận", "Glitch", "Sakuga ドン!"};
 
     public static final int[] ACCENTS = {0xFF3DDC84, 0xFF22D3EE, 0xFFFF3B5C, 0xFFB26BFF, 0xFFFF9F1C};
     public static final String[] ACCENT_NAMES = {"Xanh Black Shark", "Xanh ngọc", "Đỏ", "Tím", "Cam"};

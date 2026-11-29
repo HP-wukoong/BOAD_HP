@@ -284,4 +284,17 @@ public final class VnEngine {
         }
         return w;
     }
+    /** phan tu cuoi cua doan van (toi da 9 ky tu, chi gom chu), null neu khong hop le */
+    public static String reattachWord(CharSequence b) {
+        int i = b.length();
+        while (i > 0 && VnEngine.isWordChar(b.charAt(i - 1))) i--;
+        int len = b.length() - i;
+        if (len == 0 || len > 9) return null;
+        if (i > 0) {
+            char c = b.charAt(i - 1);
+            if (Character.isLetterOrDigit(c) || c == '@' || c == '/' || c == '_' || c == '.' && i > 1 && Character.isLetterOrDigit(b.charAt(i - 2)) && len < 4) return null;
+        }
+        return b.subSequence(i, b.length()).toString();
+    }
+
 }

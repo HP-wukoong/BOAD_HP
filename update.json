@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "1.3.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.3.0.apk",
-  "sha256": "3b1f4c6154cc99dd46ea825b6066e9598c4395b63056a339157d99765f645c72",
-  "notes": "Bộ phím HP (ảnh), màn mở bàn phím mới theo ảnh HOAI PHUC với lõi năng lượng xanh dương."
+  "versionCode": 5,
+  "versionName": "1.4.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.4.0.apk",
+  "sha256": "ac756a041375ac2483bb6f9b6e0760c87026d086746ca113acb75ebec91181e7",
+  "notes": "Gõ bù dấu Telex/VNI sau khi lỡ cách; ký tự đặc biệt nhấn giữ kiểu Gboard; chỉnh tốc độ hiệu ứng mở; nút bàn phím nổi nhanh; nhãn dán & ảnh động (GIF/WebP) lưu từ bình luận; 5 hiệu ứng nhấn mới (sấm sét, đầu lâu, lửa, ma pháp trận, glitch, Sakuga); Cài đặt giao diện liquid + nút Sakuga."
 }
