@@ -51,9 +51,9 @@ public class KeyboardView extends View {
     public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
         K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
-        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21;
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21, A_VOICE = 22;
     /** tat ca cong cu co the sap xep; 6 cai dau hien tren thanh, phan con lai nam trong khay */
-    static final int[] ALL_TOOLS = {A_CLIP, A_STICKER, A_FLOAT, A_ADJUST, A_SETTINGS, A_LEFT, A_KNUM, A_KSYM, A_RIGHT};
+    static final int[] ALL_TOOLS = {A_CLIP, A_STICKER, A_VOICE, A_FLOAT, A_ADJUST, A_SETTINGS, A_KNUM, A_KSYM, A_LEFT, A_RIGHT};
     /** vi tri 0-5: thanh cong cu, 6-7: o phim ?123 va #+= o hang duoi, con lai: khay */
     static final int SLOT_KEYS = 6, TRAY_START = 8;
     static final int VISIBLE_TOOLS = 6;
@@ -1424,6 +1424,14 @@ public class KeyboardView extends View {
             int a = k == 0 ? A_KNUM : A_KSYM;
             if (n > 0 && indexOf(r, n, a) < 0) { int at = Math.min(SLOT_KEYS + k, n); System.arraycopy(r, at, r, at + 1, n - at); r[at] = a; n++; }
         }
+        // cong cu Giong noi (moi): dat len thanh o vi tri 3, day muc cuoi thanh xuong khay
+        if (n > 0 && indexOf(r, n, A_VOICE) < 0) {
+            int last = Math.min(SLOT_KEYS - 1, n - 1);
+            int moved = r[last];
+            for (int q = last; q > 2; q--) r[q] = r[q - 1];
+            r[Math.min(2, last)] = A_VOICE;
+            if (last < n) { r[n++] = moved; }
+        }
         for (int a : ALL_TOOLS) if (indexOf(r, n, a) < 0) r[n++] = a;   // cong cu moi / chuoi hong -> bo sung cuoi
         return r;
     }
@@ -1702,6 +1710,11 @@ public class KeyboardView extends View {
                 cv.drawArc(new RectF(cx - 1.8f * u, cy - 0.8f * u, cx + 0.6f * u, cy + 1.4f * u), 30, 120, false, pStroke);
                 break;
             }
+            case A_VOICE:
+                cv.drawRoundRect(new RectF(cx - 1.3f * u, cy - 3.2f * u, cx + 1.3f * u, cy + 0.8f * u), 1.3f * u, 1.3f * u, pStroke);
+                cv.drawArc(new RectF(cx - 2.4f * u, cy - 1.6f * u, cx + 2.4f * u, cy + 2.2f * u), 15, 150, false, pStroke);
+                cv.drawLine(cx, cy + 2.2f * u, cx, cy + 3.2f * u, pStroke);
+                break;
             case A_ADJUST:
                 cv.drawLine(cx, cy - 3f * u, cx, cy + 3f * u, pStroke);
                 cv.drawLine(cx - 1.4f * u, cy - 1.6f * u, cx, cy - 3f * u, pStroke); cv.drawLine(cx + 1.4f * u, cy - 1.6f * u, cx, cy - 3f * u, pStroke);

@@ -14,16 +14,20 @@ final class Host extends FrameLayout {
 
     /** lop phu (bang nhan dan) luon trung kich thuoc voi ban phim */
     private void measureOverlay() {
-        if (getChildCount() < 2) return;
-        View k = getChildAt(0), o = getChildAt(1);
-        if (o.getVisibility() == GONE) return;
-        o.measure(MeasureSpec.makeMeasureSpec(k.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(k.getMeasuredHeight(), MeasureSpec.EXACTLY));
+        View k = getChildAt(0);
+        for (int i = 1; i < getChildCount(); i++) {
+            View o = getChildAt(i);
+            if (o.getVisibility() == GONE) continue;
+            o.measure(MeasureSpec.makeMeasureSpec(k.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(k.getMeasuredHeight(), MeasureSpec.EXACTLY));
+        }
     }
     private void layoutOverlay() {
-        if (getChildCount() < 2) return;
-        View k = getChildAt(0), o = getChildAt(1);
-        if (o.getVisibility() == GONE) return;
-        o.layout(k.getLeft(), k.getTop(), k.getRight(), k.getBottom());
+        View k = getChildAt(0);
+        for (int i = 1; i < getChildCount(); i++) {
+            View o = getChildAt(i);
+            if (o.getVisibility() == GONE) continue;
+            o.layout(k.getLeft(), k.getTop(), k.getRight(), k.getBottom());
+        }
     }
 
     @Override protected void onMeasure(int wSpec, int hSpec) {

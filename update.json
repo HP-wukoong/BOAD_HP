@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "1.8.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.8.1.apk",
-  "sha256": "db721c66f443bea8b0a0b3a6da0845ceeaccb81535c007d7e21eb804b0237ef9",
-  "notes": "Bảng ghim tách riêng (không gộp với Emoji / Nhãn dán)."
+  "versionCode": 11,
+  "versionName": "1.9.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/BanPhim_BS_Viet_v1.9.0.apk",
+  "sha256": "8113597d5662cb24c735a0628ebbf555cd38d5f080166ec9b68b020a94030b39",
+  "notes": "Gõ bằng giọng nói (Tiếng Việt / English): nút micro trên thanh công cụ, chữ hiện trực tiếp, nói liên tục."
 }

@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## v1.9.0 (code 11) – 2026-11-29
+- **Gõ bằng giọng nói** 🎤: nút micro trên thanh công cụ (tự thêm vào vị trí thứ 3, có thể kéo đổi chỗ / thay ô ?123). Bảng giọng nói kiểu HUD tương lai: quả cầu micro phát sáng nảy theo âm lượng, vòng sóng âm, cột âm lượng hai bên.
+  - Chữ hiện **trực tiếp** khi đang nói, chốt khi ngừng; nói **liên tục** (tự nghe lại sau mỗi câu), im 2 lần thì tạm dừng — chạm quả cầu để nói tiếp / dừng.
+  - Đổi **Tiếng Việt ↔ English** ngay trên bảng; tự thêm dấu cách và viết hoa đầu câu; nút ⌫ (giữ để xoá liên tục), Xong / ABC để quay lại bàn phím.
+  - Lần đầu xin quyền micro; máy không có dịch vụ nhận giọng cho bàn phím thì tự mở hộp thoại nhận giọng của hệ thống rồi chèn kết quả.
+
 ## v1.8.1 (code 10) – 2026-11-29
 - **Bảng ghim để riêng**: nút bảng ghim mở bảng riêng (tiêu đề BẢNG GHIM, không có thẻ Emoji/Nhãn dán); nút ☺ chỉ còn 2 thẻ Emoji · Nhãn dán.
 

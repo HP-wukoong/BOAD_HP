@@ -199,6 +199,7 @@ public class SettingsActivity extends Activity {
         k.addView(toggle("Nhấn đúp dấu cách → dấu chấm", "dsp", true));
         k.addView(toggle("Bong bóng phóng to khi nhấn", "preview", false));
         k.addView(tv("Nhấn giữ một biểu tượng trên thanh công cụ rồi kéo để đổi chỗ, hoặc kéo xuống khay để thay bằng công cụ khác.", 12, SUB, false));
+        k.addView(tv("🎤 Gõ bằng giọng nói: chạm nút micro trên thanh công cụ, nói liên tục — chữ hiện trực tiếp; đổi Tiếng Việt / English ngay trên bảng. Lần đầu cần cho phép micro.", 12, SUB, false));
         k.addView(tv("Giữ phím chữ để lấy ký tự đặc biệt kiểu Gboard (q→%  a→@  z→* …) hoặc dấu tiếng Việt.", 12, SUB, false));
 
         // ---- hieu ung ----

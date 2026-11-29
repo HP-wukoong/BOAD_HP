@@ -26,7 +26,12 @@ import java.util.Locale;
  * Dich vu ban phim: soan tu (Telex/VNI hoac tieng Anh) bang composing text,
  * goi y + tu sua loi + doan tu tiep theo kieu Gboard, hoc tu nguoi dung, emoji, clipboard, cap nhat.
  */
-public class BsIME extends InputMethodService implements KeyboardView.Listener, StickerPanel.Listener {
+public class BsIME extends InputMethodService implements KeyboardView.Listener, StickerPanel.Listener, VoicePanel.Listener {
+    /** ket qua tu VoiceActivity (hop thoai he thong) / da cap quyen micro */
+    static volatile String pendingVoice;
+    static volatile boolean voiceReady;
+    private VoicePanel voice;
+    private boolean voiceFirst = true;
     private KeyboardView kv;
     private StickerPanel stickers;
     private long stickerReturnAt;
@@ -109,6 +114,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         stickers.setListener(this);
         stickers.setVisibility(View.GONE);
         host.addView(stickers, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        voice = new VoicePanel(this);
+        voice.setListener(this);
+        voice.setVisibility(View.GONE);
+        host.addView(voice, new android.widget.FrameLayout.LayoutParams(-1, -1));
         applyLayout();
         return host;
     }
@@ -184,6 +193,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         kv.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
         if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(StickerPanel.TAB_STICKER); else closeStickers();
         stickerReturnAt = 0;
+        closeVoice();
+        String pv = pendingVoice; pendingVoice = null;
+        if (pv != null) { onVoiceFinal(pv); InputConnection ic0 = getCurrentInputConnection(); if (ic0 != null) ic0.finishComposingText(); }
+        if (voiceReady) { voiceReady = false; openVoice(); }
         int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
         fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
         int startMode = KeyboardView.M_LETTERS;
@@ -211,6 +224,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         commitWord(false);
         if (ud != null) ud.saveIfDirty();
         if (kv != null) kv.exitToolEdit();
+        closeVoice();
         super.onFinishInputView(finishing);
     }
 
@@ -576,6 +590,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     /** mo bang da nang (Emoji / Nhan dan / Bang ghim) */
     private void openPanel(int tab) {
         if (stickers == null) return;
+        closeVoice();
         if (tab == StickerPanel.TAB_CLIP) captureClip(); else lastPanelTab = tab;
         stickers.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]);
         stickers.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
@@ -586,6 +601,87 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     private void closeStickers() {
         if (stickers != null && stickers.getVisibility() != View.GONE) { stickers.setVisibility(View.GONE); if (host != null) host.requestLayout(); }
+    }
+
+    // ================= giong noi =================
+    private void openVoice() {
+        if (voice == null) return;
+        commitWord(false);
+        closeStickers();
+        voiceFirst = true;
+        voice.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]);
+        voice.setLang(vnActive() || p.vietnamese);
+        voice.setVisibility(View.VISIBLE);
+        if (host != null) host.requestLayout();
+        voice.start();
+    }
+
+    private void closeVoice() {
+        if (voice != null && voice.getVisibility() != View.GONE) {
+            voice.stop();
+            voice.setVisibility(View.GONE);
+            InputConnection ic = getCurrentInputConnection();
+            if (ic != null) ic.finishComposingText();
+            if (host != null) host.requestLayout();
+        }
+    }
+
+    /** chuoi them truoc ket qua: khoang trang neu dinh lien chu truoc; viet hoa dau cau */
+    private String voiceText(String t) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || t == null || t.length() == 0) return t;
+        CharSequence b = null;
+        try { b = ic.getTextBeforeCursor(1, 0); } catch (Throwable ignored) { }
+        String pre = b != null && b.length() == 1 && !Character.isWhitespace(b.charAt(0)) && "([{\"'“".indexOf(b.charAt(0)) < 0 ? " " : "";
+        boolean cap = false;
+        try { EditorInfo ei = getCurrentInputEditorInfo(); cap = p.autoCap && fieldAutoCap && ei != null && ic.getCursorCapsMode(ei.inputType) != 0; } catch (Throwable ignored) { }
+        if (cap) t = Character.toUpperCase(t.charAt(0)) + t.substring(1);
+        return pre + t;
+    }
+
+    @Override public void onVoicePartial(String t) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (voiceFirst) { ic.finishComposingText(); voiceFirst = false; partialPrefix = voiceText(t).startsWith(" ") ? " " : ""; }
+        ic.setComposingText(partialPrefix + t, 1);
+    }
+    private String partialPrefix = "";
+
+    @Override public void onVoiceFinal(String t) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (voiceFirst) { ic.finishComposingText(); }
+        else ic.setComposingText("", 1);   // bo phan tam thoi, chen ban chot
+        String s = voiceText(t);
+        ic.commitText(s, 1);
+        voiceFirst = true; partialPrefix = "";
+        if (udIf() != null) for (String w : t.toLowerCase(Locale.ROOT).split("\\s+")) if (w.length() > 0) ud.learn(ctxPrev, w, 1);
+    }
+
+    @Override public void onVoiceClose() { closeVoice(); updateShift(); }
+
+    @Override public void onVoiceDelete() {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        ic.finishComposingText(); voiceFirst = true;
+        delete(ic);
+    }
+
+    @Override public void onVoiceFallback(String lang) {
+        closeVoice();
+        try {
+            Intent i = new Intent(this, VoiceActivity.class).setAction(VoiceActivity.ACT_RECOGNIZE).putExtra("lang", lang);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+            startActivity(i);
+        } catch (Throwable t) { toast("Không mở được nhận giọng nói"); }
+    }
+
+    @Override public void onVoicePermission() {
+        try {
+            Intent i = new Intent(this, VoiceActivity.class).setAction(VoiceActivity.ACT_PERM);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+            startActivity(i);
+        } catch (Throwable t) { toast("Hãy cấp quyền micro trong Cài đặt ứng dụng"); }
     }
 
     @Override public void onStickerClose() { if (stickers != null && stickers.getTab() != StickerPanel.TAB_CLIP) lastPanelTab = stickers.getTab(); closeStickers(); }
@@ -781,6 +877,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             case KeyboardView.A_HIDE: commitWord(false); requestHideSelf(0); break;
             case KeyboardView.A_OFFER_ADD: offerDismissed = true; if (kv != null) kv.setOffer(null); onStickerImport(0); break;
             case KeyboardView.A_OFFER_NO: offerDismissed = true; clipChangedAt = 0; refreshClip(); break;
+            case KeyboardView.A_VOICE: openVoice(); break;
             case KeyboardView.A_FLOAT: commitWord(false); onLayoutChange(KeyboardView.L_FLOAT, 0, 0); break;
             case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openPanel(lastPanelTab); } break;
             case KeyboardView.A_ADJUST: if (kv != null) { commitWord(false); kv.setAdjustMode(!kv.isAdjustMode()); } break;
