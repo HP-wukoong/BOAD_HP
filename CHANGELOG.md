@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v2.7.0 (code 20) – 2026-11-30
+- **Phím Shift**: chữ thường giữ biểu tượng "a"; khi bật chữ hoa đổi sang biểu tượng mới — khung ngoặc bo góc + chữ **A** cách điệu phát sáng (giữ để khoá chữ hoa: biểu tượng chuyển vàng).
+- **Hiệu ứng mới "Phật Như Lai vàng kim"**: tượng Phật ngồi thiền trên toà sen vàng kim hiện lên từ phím, hào quang tia sáng xoay, vòng sáng quanh đầu và thân, cột sáng, hạt vàng bay lên. Chọn ở Cài đặt › Giao diện & hiệu ứng (phím chữ hoặc phím chức năng).
+
 ## v2.6.0 (code 19) – 2026-11-30
 - **Giọng nói Gboard (A)**: chọn *Cách nhận giọng → Gboard*: bấm 🎤 trên GBOAD HP sẽ chuyển sang Gboard; bấm 🎤 của Gboard để nói (chất lượng như Gboard), xong bấm 🌐 hoặc giữ phím cách để quay về GBOAD HP. Cài đặt báo Gboard đã bật chưa + nút bật/cài.
 - **Gói ngoại tuyến lớn (C)**: chọn *Loại gói* Nhỏ (32 MB, nhanh) hoặc Lớn (~78 MB, từ vựng lớn hơn); tải & cài 1 chạm, xoá được; có gói nào dùng gói đó.

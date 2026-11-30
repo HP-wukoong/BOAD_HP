@@ -896,7 +896,7 @@ public class KeyboardView extends View {
         String orig = null;
         if (letters) {
             switch (kk.code) {
-                case K_SHIFT: orig = "o_shift.webp"; break;
+                case K_SHIFT: orig = shift > 0 && skin.get("o_shift_up.webp") != null ? "o_shift_up.webp" : "o_shift.webp"; break;
                 case K_DEL: orig = "o_xoa.webp"; break;
                 case ',': orig = "o_dau_phay.webp"; break;
                 case '.': orig = "o_dau_cham.webp"; break;
@@ -1252,10 +1252,23 @@ public class KeyboardView extends View {
                 float b = s * 0.42f;
                 RectF r = new RectF(cx - b / 2, cy - b / 2, cx + b / 2, cy + b / 2);
                 pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2)); glow(pStroke, true);
-                if (shift == 2) { pFill.setColor(ink); glow(pFill, true); cv.drawRoundRect(r, dp(4), dp(4), pFill); pFill.clearShadowLayer(); }
-                else cv.drawRoundRect(r, dp(4), dp(4), pStroke);
+                if (shift > 0) {   // chu hoa: khung ngoac + chu A cach dieu
+                    float bb = b * 1.15f, rr = bb * 0.22f, gp = bb * 0.2f, x0 = cx - bb / 2, y0 = cy - bb / 2, x1 = cx + bb / 2, y1 = cy + bb / 2;
+                    Path fr = new Path();
+                    fr.moveTo(x0, cy - gp); fr.lineTo(x0, y0 + rr); fr.quadTo(x0, y0, x0 + rr, y0); fr.lineTo(x1 - rr, y0); fr.quadTo(x1, y0, x1, y0 + rr); fr.lineTo(x1, cy - gp);
+                    fr.moveTo(x0, cy + gp); fr.lineTo(x0, y1 - rr); fr.quadTo(x0, y1, x0 + rr, y1); fr.lineTo(x1 - rr, y1); fr.quadTo(x1, y1, x1, y1 - rr); fr.lineTo(x1, cy + gp);
+                    fr.moveTo(cx - 0.2f * bb, cy + 0.22f * bb); fr.lineTo(cx + 0.04f * bb, cy - 0.22f * bb); fr.lineTo(cx + 0.12f * bb, cy + 0.22f * bb); fr.lineTo(cx + 0.2f * bb, cy + 0.22f * bb);
+                    fr.moveTo(cx - 0.24f * bb, cy + 0.05f * bb); fr.lineTo(cx + 0.09f * bb, cy + 0.05f * bb);
+                    pStroke.setStrokeCap(Paint.Cap.ROUND); pStroke.setStrokeJoin(Paint.Join.ROUND);
+                    pStroke.setColor(shift == 2 ? 0xFFFFD23C : ink); glow(pStroke, true);
+                    cv.drawPath(fr, pStroke);
+                    pStroke.clearShadowLayer();
+                    if (shift == 2) { pFill.setColor(0xFFFFD23C); cv.drawCircle(cx, y1 + dp(5), dp(2), pFill); }
+                    return;
+                }
+                cv.drawRoundRect(r, dp(4), dp(4), pStroke);
                 pStroke.clearShadowLayer();
-                centerText(cv, shift > 0 ? "A" : "a", cx, cy, b * 0.78f, fontBold, shift == 2 ? 0xFF0B0D10 : ink, false);
+                centerText(cv, "a", cx, cy, b * 0.78f, fontBold, ink, false);
                 if (shift == 1) { pFill.setColor(ink); cv.drawCircle(cx, r.bottom + dp(5), dp(2), pFill); }
                 return;
             }

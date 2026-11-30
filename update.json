@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "2.6.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.6.0.apk",
-  "sha256": "4f06538b719f5d63be86103ca0e9ccbed72c367b02ddafdadeed65f2a70a77c7",
-  "notes": "Giọng nói: chuyển sang Gboard, gói ngoại tuyến lớn; tinh giản giọng nói; Cài đặt sắp xếp lại, thẻ thu gọn."
+  "versionCode": 20,
+  "versionName": "2.7.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.7.0.apk",
+  "sha256": "4bdd6916b78c19981a3200a241651d24a313ee3cd6aad625a4515c59c7678969",
+  "notes": "Biểu tượng Shift chữ hoa mới; hiệu ứng Phật Như Lai vàng kim."
 }
