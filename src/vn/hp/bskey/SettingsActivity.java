@@ -257,6 +257,7 @@ public class SettingsActivity extends Activity {
         k.addView(toggle("Bảng ghim: không lưu mã OTP / PIN (4–8 chữ số)", "clip_otp", true));
         k.addView(toggle("Bảng ghim: tự xoá mục chưa ghim sau 1 giờ", "clip_expire", false));
         k.addView(toggle("Tự viết hoa đầu câu", "autocap", true));
+        k.addView(toggle("Chế độ tương thích (gõ không gạch chân) — bật nếu app nào gõ tiếng Việt bị lỗi", "compat", false));
         k.addView(toggle("Nhấn đúp dấu cách → dấu chấm", "dsp", true));
         k.addView(toggle("Bong bóng phóng to khi nhấn", "preview", false));
         k.addView(tv("Thanh công cụ có 2 trang: vuốt trái/phải trên thanh để chuyển. Nhấn giữ một biểu tượng rồi kéo để đổi chỗ, kéo xuống trang 2, hoặc thả vào ô ?123, #+=, VI/EN ở hàng dưới để gán công cụ.", 12, SUB, false));

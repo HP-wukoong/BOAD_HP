@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "2.4.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.4.0.apk",
-  "sha256": "7c64a0f6350686a9796ca1c6fb40531d19b7621e1dcd828aa99ee276d8a1f36a",
-  "notes": "Gói giọng nói tiếng Việt ngoại tuyến 1 chạm (không cần Google); tự cập nhật ổn định: tải nền, tự cài, kiểm tra SHA-256."
+  "versionCode": 18,
+  "versionName": "2.5.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.5.0.apk",
+  "sha256": "880f81f5c1ea87b9000ed3e050bb310ade804d464dc8b74c110c81f13f24337c",
+  "notes": "Sửa gõ tiếng Việt trên Chrome (thanh địa chỉ, gợi ý tự động), app làm mất gạch chân; chế độ tương thích."
 }

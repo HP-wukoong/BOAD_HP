@@ -54,6 +54,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     // trang thai truong nhap
     private boolean fieldVN = true, fieldAutoCap = true, fieldCompose = true, fieldSuggest = true, fieldLearn = true;
+    /** fieldUrl: o dia chi (thanh dia chi Chrome...): van go Viet de tim kiem, nhung tu dang URL giu nguyen
+     *  direct: che do tuong thich — khong dung chu gach chan (composing), xoa/chen truc tiep (o TYPE_NULL, app loi) */
+    private boolean fieldUrl, fieldNull, direct, wordNoVn;
+    private String shown = "";
 
     // hoan tac tu sua
     private String acOrig, acFixed, acPrev = "";
@@ -223,17 +227,22 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (voiceReady) { voiceReady = false; openVoice(); }
         int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
         fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
+        fieldUrl = false; fieldNull = cls == 0; shown = ""; wordNoVn = false;
         int startMode = KeyboardView.M_LETTERS;
         if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) {
             fieldVN = false; fieldCompose = false; fieldSuggest = false; fieldLearn = false; startMode = KeyboardView.M_NUM;
         } else if (cls == InputType.TYPE_CLASS_TEXT) {
             boolean pass = v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
-            boolean addr = v == InputType.TYPE_TEXT_VARIATION_URI || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS;
-            if (pass || addr) { fieldVN = false; fieldAutoCap = false; fieldCompose = false; fieldSuggest = false; }
+            boolean mail = v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS;
+            fieldUrl = v == InputType.TYPE_TEXT_VARIATION_URI;
+            if (pass || mail) { fieldVN = false; fieldAutoCap = false; fieldCompose = false; fieldSuggest = false; }
+            // thanh dia chi / o tim kiem dang URI (Chrome, Edge, Firefox...): VAN go tieng Viet duoc
+            if (fieldUrl) { fieldAutoCap = false; fieldSuggest = false; }
             if (pass) fieldLearn = false;
             if ((t & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0) fieldSuggest = false;
         } else if (cls == 0) { fieldSuggest = false; }
         if (Build.VERSION.SDK_INT >= 26 && (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) fieldLearn = false;
+        direct = fieldNull || Prefs.sp(this).getBoolean("compat", false) || compatApp(info.packageName);
         if (!restarting || kv.getMode() == KeyboardView.M_EMOJI) kv.setMode(startMode);
         if (!restarting) kv.exitToolEdit();
         kv.setShift(0);
@@ -268,14 +277,83 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public void onUpdateSelection(int os, int oe, int ns, int ne, int cs, int ce) {
         super.onUpdateSelection(os, oe, ns, ne, cs, ce);
-        if (word.length() > 0 && (ns != ce || ne != ce)) {
-            resetWord();
+        if (word.length() > 0 && !wordStillHere(ns, ne, cs, ce)) {
+            resetWord(); shown = "";
             InputConnection ic = getCurrentInputConnection();
-            if (ic != null) ic.finishComposingText();
+            if (ic != null && !direct) ic.finishComposingText();
             sugValues.clear(); showingPredictions = false;
             updateToolbar();
         }
         if (word.length() == 0) updateShift();
+    }
+
+    /**
+     * Tu dang go con nguyen cho con tro khong?
+     * - Chrome/Edge thanh dia chi boi den phan goi y tu dong SAU con tro (ne > ce): van la dang go -> giu nguyen.
+     * - Mot so app lam mat vung gach chan (cs = -1) nhung chu van o do -> dat lai vung gach chan.
+     */
+    private boolean wordStillHere(int ns, int ne, int cs, int ce) {
+        InputConnection ic = getCurrentInputConnection();
+        if (direct) {
+            if (ns != ne && ns < 0) return false;
+            if (ic == null) return false;
+            CharSequence b = null;
+            try { b = ic.getTextBeforeCursor(shown.length(), 0); } catch (Throwable ignored) { }
+            return b != null && b.toString().equals(shown);
+        }
+        if (cs >= 0 && ns == ce && ne >= ce) return true;
+        if (cs < 0 && ic != null && ns >= word.length()) {
+            CharSequence b = null;
+            try { b = ic.getTextBeforeCursor(word.length(), 0); } catch (Throwable ignored) { }
+            if (b != null && b.toString().equals(word)) { ic.setComposingRegion(ns - word.length(), ns); return true; }
+        }
+        return false;
+    }
+
+    /** ung dung biet la xu ly gach chan kem -> tu dung che do tuong thich */
+    private static final String[] COMPAT_APPS = {"com.termux", "jackpal.androidterm", "com.server.auditor.ssh.client", "org.connectbot"};
+    private boolean compatApp(String pkg) {
+        if (pkg == null) return false;
+        for (String s : COMPAT_APPS) if (s.equals(pkg)) return true;
+        String extra = Prefs.sp(this).getString("compat_apps", "");
+        for (String s : extra.split("[,\\s]+")) if (s.length() > 0 && s.equals(pkg)) return true;
+        return false;
+    }
+
+    /** hien tu dang go: gach chan (composing) hoac xoa-chen truc tiep o che do tuong thich */
+    private void show(InputConnection ic) {
+        if (ic == null) return;
+        if (direct) replaceShown(ic, word); else ic.setComposingText(word, 1);
+    }
+
+    /** doi phan chu da chen (shown) thanh nw: chi xoa phan khac nhau roi chen phan moi */
+    private void replaceShown(InputConnection ic, String nw) {
+        int p0 = 0, m = Math.min(shown.length(), nw.length());
+        while (p0 < m && shown.charAt(p0) == nw.charAt(p0)) p0++;
+        int del = shown.length() - p0;
+        String add = nw.substring(p0);
+        ic.beginBatchEdit();
+        if (del > 0) {
+            if (fieldNull) for (int i = 0; i < del; i++) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+            else ic.deleteSurroundingText(del, 0);
+        }
+        if (add.length() > 0) {
+            if (fieldNull && add.length() == 1 && add.charAt(0) < 128) sendKeyChar(add.charAt(0));
+            else ic.commitText(add, 1);
+        }
+        ic.endBatchEdit();
+        shown = nw;
+    }
+
+    /** o dia chi: tu dang go nam trong mot chuoi kieu URL (co . / : @ ...) -> khong bien doi Telex */
+    private boolean urlToken(InputConnection ic) {
+        CharSequence b = null;
+        try { b = ic.getTextBeforeCursor(64, 0); } catch (Throwable ignored) { }
+        if (b == null) return false;
+        int i = b.length();
+        while (i > 0 && !Character.isWhitespace(b.charAt(i - 1))) i--;
+        String tok = b.subSequence(i, b.length()).toString();
+        return tok.indexOf('.') >= 0 || tok.indexOf('/') >= 0 || tok.indexOf(':') >= 0 || tok.indexOf('@') >= 0 || tok.indexOf('=') >= 0;
     }
 
     // ================= tien ich =================
@@ -283,7 +361,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private boolean suggestOn() { return p.suggest && fieldSuggest; }
     private UserDict udIf() { return p.learn && fieldLearn ? ud : null; }
 
-    private void resetWord() { word = ""; raw.setLength(0); rawValid = true; noCorrectThisWord = false; swipeAlts = null; }
+    private void resetWord() { word = ""; raw.setLength(0); rawValid = true; noCorrectThisWord = false; swipeAlts = null; wordNoVn = false; }
 
     /** tu (chu cai) ngay truoc con tro, "" neu dau cau / dau dong */
     private String lastWordBefore(InputConnection ic) {
@@ -307,11 +385,16 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         try { CharSequence sel = ic.getSelectedText(0); if (sel != null && sel.length() > 0) return false; } catch (Throwable ignored) { }
         String prev = VnEngine.reattachWord(b);
         if (prev == null) return false;
-        ic.beginBatchEdit();
-        ic.deleteSurroundingText(prev.length(), 0);
-        ctxPrev = lastWordBefore(ic);
-        ic.setComposingText(prev, 1);
-        ic.endBatchEdit();
+        if (direct) {
+            shown = prev;
+            ctxPrev = "";
+        } else {
+            ic.beginBatchEdit();
+            ic.deleteSurroundingText(prev.length(), 0);
+            ctxPrev = lastWordBefore(ic);
+            ic.setComposingText(prev, 1);
+            ic.endBatchEdit();
+        }
         word = prev; raw.setLength(0); rawValid = false; noCorrectThisWord = true;
         return true;
     }
@@ -351,7 +434,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         String fin = word;
         String ac = correct ? autocorrectFor(word) : null;
         if (ac != null) fin = ac;
-        if (ic != null) ic.commitText(fin, 1);
+        if (ic != null) { if (direct) replaceShown(ic, fin); else ic.commitText(fin, 1); }
+        shown = "";
         if (ac != null) { acOrig = word; acFixed = fin; acPrev = ctxPrev; } else acOrig = null;
         if (udIf() != null) ud.learn(ctxPrev, fin, 1);
         ctxPrev = fin.toLowerCase(Locale.ROOT);
@@ -527,26 +611,32 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         boolean letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-        boolean vniDigit = p.method == VnEngine.VNI && c >= '0' && c <= '9' && word.length() > 0 && vnActive();
-        boolean composeEn = !vnActive() && letter && fieldCompose && suggestOn();
-        boolean apostrophe = c == '\'' && word.length() > 0 && !vnActive() && fieldCompose;
-        if ((vnActive() && (letter || vniDigit)) || composeEn || apostrophe) {
+        if (word.length() == 0 && letter && fieldUrl) wordNoVn = urlToken(ic);
+        boolean vn = vnActive() && !wordNoVn;
+        boolean vniDigit = p.method == VnEngine.VNI && c >= '0' && c <= '9' && word.length() > 0 && vn;
+        boolean composeEn = !vn && letter && fieldCompose && suggestOn();
+        boolean apostrophe = c == '\'' && word.length() > 0 && !vn && fieldCompose;
+        if ((vn && (letter || vniDigit)) || composeEn || apostrophe) {
             if (word.length() == 0) {
                 acOrig = null;
                 // go bu: con tro dung ngay sau mot tu da chot (vd "Hue" -> lui lai go "e" -> "Huê", "s" -> "Huế")
-                if (vnActive() && letter && reattach(ic)) { /* word da duoc nap lai */ }
+                if (vn && letter && reattach(ic)) { /* word da duoc nap lai */ }
                 else ctxPrev = lastWordBefore(ic);
             }
-            if (vnActive()) {
+            if (vn) {
                 String n = eng.apply(word, c);
                 word = n != null ? n : word + c;
             } else word = word + c;
             if (rawValid) raw.append(c);
             swipeAlts = null;
             pickedSuggestion = false;
-            if (word.length() > 30) commitWord(false); else ic.setComposingText(word, 1);
+            if (word.length() > 30) { show(ic); commitWord(false); } else show(ic);
             updateToolbar();
             return;
+        }
+        // o dia chi: go "google" roi "." -> tra lai chu goc, khong de "gôgle"
+        if (fieldUrl && word.length() > 0 && ".:/@?=&#-_".indexOf(c) >= 0 && rawValid && raw.length() > 0 && !word.equals(raw.toString())) {
+            word = raw.toString(); show(ic);
         }
         boolean hadWord = word.length() > 0;
         commitWord(c == ' ' || ".,!?;:)".indexOf(c) >= 0);
@@ -895,7 +985,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (bc != null && bc.length() == 1 && (Character.isLetterOrDigit(bc.charAt(0)) || ".,!?;:".indexOf(bc.charAt(0)) >= 0)) ic.commitText(" ", 1);
         ctxPrev = lastWordBefore(ic);
         word = pick; raw.setLength(0); rawValid = false; noCorrectThisWord = true; acOrig = null;
-        ic.setComposingText(word, 1);
+        shown = ""; show(ic);
         swipeAlts = new ArrayList<String>();
         for (int i = 1; i < c.size(); i++) {
             String a = c.get(i);
@@ -998,8 +1088,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (word.length() > 0) {
             word = word.substring(0, word.length() - 1);
             rawValid = false; raw.setLength(0);
-            if (word.length() == 0) { ic.commitText("", 1); resetWord(); }
-            else ic.setComposingText(word, 1);
+            if (word.length() == 0) { if (direct) replaceShown(ic, ""); else ic.commitText("", 1); shown = ""; resetWord(); }
+            else show(ic);
             updateToolbar();
             return;
         }
@@ -1012,7 +1102,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                 int n = bs.endsWith(" ") ? acFixed.length() + 1 : acFixed.length();
                 ic.deleteSurroundingText(n, 0);
                 word = acOrig; raw.setLength(0); rawValid = false; noCorrectThisWord = true;
-                ic.setComposingText(word, 1);
+                shown = ""; show(ic);
                 ctxPrev = acPrev;
                 if (udIf() != null) { ud.forget(acFixed); ud.learn(acPrev, acOrig, 2); }
                 acOrig = null;
@@ -1041,7 +1131,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         acOrig = null;
-        if (word.length() > 0) { ic.commitText("", 1); resetWord(); updateToolbar(); return; }
+        if (word.length() > 0) { if (direct) replaceShown(ic, ""); else ic.commitText("", 1); shown = ""; resetWord(); updateToolbar(); return; }
         CharSequence b = ic.getTextBeforeCursor(64, 0);
         if (b == null || b.length() == 0) return;
         int i = b.length();
@@ -1080,7 +1170,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                 String v = sugValues.get(index);
                 if (word.length() == 0 && !showingPredictions) return;
                 if (word.length() > 0 && !showingPredictions) {
-                    ic.commitText(v + " ", 1);
+                    if (direct) { replaceShown(ic, v); shown = ""; ic.commitText(" ", 1); } else ic.commitText(v + " ", 1);
                     if (udIf() != null) ud.learn(ctxPrev, v, v.equals(word) ? 2 : 1);
                 } else {
                     ic.commitText(v + " ", 1);

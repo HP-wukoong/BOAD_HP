@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## v2.5.0 (code 18) – 2026-11-30
+- **Sửa gõ tiếng Việt trên Google Chrome** (thanh địa chỉ / tìm kiếm) và các trình duyệt khác:
+  - Trước đây ô địa chỉ (kiểu URI) bị khoá về English → nay **gõ tiếng Việt được** để tìm kiếm.
+  - Chrome tô đen phần gợi ý tự động phía sau con trỏ làm bàn phím tưởng con trỏ đã đi chỗ khác và bỏ dở từ (Telex không ghép dấu) → nay nhận ra trường hợp này, gõ liền mạch.
+  - Gõ địa chỉ web không bị biến dạng: từ nằm trong chuỗi có `. / : @ =` giữ nguyên; gõ "google" rồi "." tự trả lại "google" (không thành "gôgle").
+- **App làm mất vùng gạch chân** khi đang gõ (một số app chat/WebView): bàn phím tự đặt lại vùng gạch chân thay vì bỏ dở từ.
+- **Chế độ tương thích** (Cài đặt › Bàn phím): gõ không gạch chân — xoá/chèn trực tiếp; tự bật cho ô không có kiểu nhập (terminal, game…). Bật nếu gặp app nào gõ tiếng Việt vẫn lỗi.
+
 ## v2.4.0 (code 17) – 2026-11-30
 - **Gói giọng nói tiếng Việt của GBOAD HP (ngoại tuyến)**: nhận giọng ngay trên máy bằng Vosk — **không cần Google, không cần mạng**. Bấm 1 lần "⬇ Tải & cài gói tiếng Việt (32 MB)" trong Cài đặt › Giọng nói (hoặc chạm vòng tròn trên màn ghi âm khi máy không có dịch vụ nhận giọng) → tự tải, giải nén, cài; xong là nói được ngay. Có "Thử nói ngay" và "Xoá gói".
 - Thứ tự tự động: Google (nếu có) → **GBOAD ngoại tuyến** → dịch vụ khác; máy không có Google như vivo sẽ dùng gói GBOAD.
