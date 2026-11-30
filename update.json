@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "2.7.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.7.0.apk",
-  "sha256": "4bdd6916b78c19981a3200a241651d24a313ee3cd6aad625a4515c59c7678969",
-  "notes": "Biểu tượng Shift chữ hoa mới; hiệu ứng Phật Như Lai vàng kim."
+  "versionCode": 21,
+  "versionName": "2.7.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.7.1.apk",
+  "sha256": "933790ebd8a9bc3f906126d9f202d90d718814d78819d0dfa86f358dfab379b9",
+  "notes": "Hiệu ứng Phật Như Lai dùng tượng theo ảnh mẫu, nét và chi tiết hơn."
 }

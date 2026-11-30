@@ -314,6 +314,7 @@ final class SkUi {
         FxPad(Context c, Typeface tf) {
             super(c);
             d = c.getResources().getDisplayMetrics().density;
+            FxExtra.assets = c.getAssets();
             fx = new Fx(d); fxe = new FxExtra(d, fx); sk = new Sakuga(c, d);
             sp = Prefs.sp(c); font = tf;
             pt.setTextAlign(Paint.Align.CENTER);

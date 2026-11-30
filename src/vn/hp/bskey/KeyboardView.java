@@ -152,6 +152,7 @@ public class KeyboardView extends View {
         if (fontBold == null) fontBold = Typeface.DEFAULT_BOLD;
         if (fontTech == null) fontTech = Typeface.DEFAULT_BOLD;
         fxr = new Fx(d);
+        FxExtra.assets = c.getAssets();
         fxe = new FxExtra(d, fxr);
         sakuga = new Sakuga(c, d);
         skin = new Skin(c.getAssets());

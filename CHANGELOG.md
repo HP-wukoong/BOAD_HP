@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v2.7.1 (code 21) – 2026-11-30
+- **Hiệu ứng Phật Như Lai** làm lại bằng tượng Phật theo ảnh mẫu (tách nền, giữ nguyên chi tiết: tóc xoắn ốc, chuỗi tràng hạt, chữ 卍 trên ngực, toà sen nhiều lớp), phủ ánh vàng kim; vòng hào quang sáng sau đầu như ảnh, tia sáng xoay chậm, cột sáng, viền sáng vàng quanh tượng, hạt vàng bay lên.
+
 ## v2.7.0 (code 20) – 2026-11-30
 - **Phím Shift**: chữ thường giữ biểu tượng "a"; khi bật chữ hoa đổi sang biểu tượng mới — khung ngoặc bo góc + chữ **A** cách điệu phát sáng (giữ để khoá chữ hoa: biểu tượng chuyển vàng).
 - **Hiệu ứng mới "Phật Như Lai vàng kim"**: tượng Phật ngồi thiền trên toà sen vàng kim hiện lên từ phím, hào quang tia sáng xoay, vòng sáng quanh đầu và thân, cột sáng, hạt vàng bay lên. Chọn ở Cài đặt › Giao diện & hiệu ứng (phím chữ hoặc phím chức năng).

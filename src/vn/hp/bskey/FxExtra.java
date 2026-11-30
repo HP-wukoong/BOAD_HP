@@ -418,98 +418,64 @@ final class FxExtra {
         return true;
     }
 
-    // ---------- PHAT TO NHU LAI VANG KIM: tuong ngoi thien tren toa sen, hao quang tia xoay, cot sang, hat vang ----------
-    private Path bBody, bDetail;
-    private final Path bTmp = new Path(), bLotus = new Path();
-
-    private static Path U(Path a, Path b) { a.op(b, Path.Op.UNION); return a; }
-
-    private void buildBuddha() {
-        Path p = new Path(); p.addCircle(0, -0.56f, 0.165f, Path.Direction.CW);              // dau
-        Path q = new Path(); q.addCircle(0, -0.745f, 0.075f, Path.Direction.CW); U(p, q);   // nhuc ke
-        for (int sg = -1; sg <= 1; sg += 2) {                                               // tai dai
-            q = new Path(); q.addRoundRect(new RectF(sg * 0.2f - 0.045f, -0.6f, sg * 0.2f + 0.045f, -0.43f), 0.04f, 0.04f, Path.Direction.CW); U(p, q);
-        }
-        q = new Path(); q.addRect(-0.07f, -0.43f, 0.07f, -0.33f, Path.Direction.CW); U(p, q);   // co
-        Path body = new Path();                                                              // vai, than, ca sa
-        body.moveTo(-0.08f, -0.36f); body.cubicTo(-0.3f, -0.36f, -0.44f, -0.3f, -0.46f, -0.12f);
-        body.cubicTo(-0.5f, 0.05f, -0.47f, 0.16f, -0.42f, 0.22f); body.lineTo(0.42f, 0.22f);
-        body.cubicTo(0.47f, 0.16f, 0.5f, 0.05f, 0.46f, -0.12f); body.cubicTo(0.44f, -0.3f, 0.3f, -0.36f, 0.08f, -0.36f); body.close();
-        U(p, body);
-        q = new Path(); q.addOval(new RectF(-0.66f, 0.08f, 0.66f, 0.42f), Path.Direction.CW); U(p, q);   // chan xep bang
-        bBody = p;
-        Path d0 = new Path();
-        d0.moveTo(-0.3f, -0.3f); d0.quadTo(0.05f, -0.1f, 0.12f, 0.2f);       // nep ca sa
-        d0.moveTo(-0.22f, 0.18f); d0.quadTo(0, 0.08f, 0.22f, 0.18f);         // an thien dinh
-        d0.moveTo(-0.08f, -0.53f); d0.quadTo(-0.05f, -0.51f, -0.02f, -0.53f); // mat nham
-        d0.moveTo(0.02f, -0.53f); d0.quadTo(0.05f, -0.51f, 0.08f, -0.53f);
-        bDetail = d0;
-    }
-
-    private void lotus(Path out, float k) {
-        out.reset();
-        int n = 9;
-        for (int i = 0; i < n; i++) {
-            float u = (i - (n - 1) / 2f) / ((n - 1) / 2f), x = u * 0.72f, w = 0.17f * (1 - Math.abs(u) * 0.25f), h = 0.3f * (1 - Math.abs(u) * 0.35f) * k;
-            Path q = new Path(); q.moveTo(x - w, 0.62f); q.quadTo(x - w * 0.9f, 0.62f - h * 0.6f, x, 0.62f - h); q.quadTo(x + w * 0.9f, 0.62f - h * 0.6f, x + w, 0.62f); q.close();
-            U(out, q);
-        }
-        Path b = new Path(); b.addRoundRect(new RectF(-0.8f, 0.58f, 0.8f, 0.7f), 0.06f, 0.06f, Path.Direction.CW); U(out, b);
-    }
-
-    private final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // ---------- PHAT TO NHU LAI VANG KIM: tuong Phat (anh that, tach nen) tren hao quang vang, cot sang, hat vang ----------
+    static android.content.res.AssetManager assets;
+    private android.graphics.Bitmap bBmp;
+    private boolean bTried;
+    private final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Path bTmp = new Path();
+    private final android.graphics.ColorFilter goldTint = new android.graphics.LightingColorFilter(0xFFF0C8, 0x2A1A00);
 
     private boolean buddha(Canvas c, float cx, float cy, float kh, float t, long seed) {
-        if (t > 900) return false;
-        if (bBody == null) buildBuddha();
+        if (t > 1000) return false;
+        if (bBmp == null && !bTried) {
+            bTried = true;
+            try { bBmp = android.graphics.BitmapFactory.decodeStream(assets.open("fx_buddha.webp")); } catch (Throwable ignored) { }
+        }
         float R = kh * 0.62f;
-        float pop = back(clamp(t / 260f)), fade = 1 - clamp((t - 620) / 280f), ap = Math.min(1, t / 120f) * fade;
-        float S = R * 1.55f * pop;
-        float ox = cx, oy = cy - R * 0.2f - 0.62f * S - R * 0.5f * out3(clamp(t / 900f));
-        if (S < 1) return true;
+        float pop = back(clamp(t / 280f)), fade = 1 - clamp((t - 700) / 300f), ap = Math.min(1, t / 140f) * fade;
+        float Hd = R * 3.4f * (0.55f + 0.45f * pop), Wd = bBmp != null ? Hd * bBmp.getWidth() / bBmp.getHeight() : Hd * 0.73f;
+        float bottom = cy + R * 0.35f - R * 0.45f * out3(clamp(t / 1000f));
+        float top = bottom - Hd, hx = cx, hy = top + Hd * 0.16f;
         // cot sang
-        bp.setShader(new android.graphics.LinearGradient(cx, cy, cx, oy - S * 1.4f, new int[]{0x00FFE9A8, Fx.alpha(0xFFFFD45A, 0.35f * ap), 0x00FFD45A}, new float[]{0, 0.3f, 1}, Shader.TileMode.CLAMP));
-        c.drawRect(cx - S * 0.5f, oy - S * 1.4f, cx + S * 0.5f, cy, bp);
-        // hao quang tia xoay
-        float hy = oy - 0.56f * S;
-        c.save(); c.translate(ox, hy); c.rotate(t * 0.06f);
-        for (int i = 0; i < 32; i++) {
-            double an = i * Math.PI / 16; float L = S * (0.95f + 0.25f * (i % 2)), w = 0.045f;
-            bp.setShader(new android.graphics.LinearGradient(0, 0, (float) Math.cos(an) * L, (float) Math.sin(an) * L, Fx.alpha(0xFFFFF0B0, 0.5f * ap), 0x00FFB300, Shader.TileMode.CLAMP));
+        bp.setShader(new android.graphics.LinearGradient(cx, cy, cx, top - Hd * 0.4f, new int[]{0x00FFE9A8, Fx.alpha(0xFFFFD45A, 0.3f * ap), 0x00FFD45A}, new float[]{0, 0.35f, 1}, Shader.TileMode.CLAMP));
+        c.drawRect(cx - Wd * 0.45f, top - Hd * 0.4f, cx + Wd * 0.45f, cy, bp);
+        // tia hao quang xoay cham
+        c.save(); c.translate(hx, hy); c.rotate(t * 0.05f);
+        for (int i = 0; i < 28; i++) {
+            double an = i * Math.PI / 14; float L = Hd * (0.62f + 0.14f * (i % 2)), w = 0.05f;
+            bp.setShader(new android.graphics.LinearGradient(0, 0, (float) Math.cos(an) * L, (float) Math.sin(an) * L, Fx.alpha(0xFFFFE9A8, 0.35f * ap), 0x00FFB300, Shader.TileMode.CLAMP));
             bTmp.reset(); bTmp.moveTo(0, 0); bTmp.lineTo((float) Math.cos(an - w) * L, (float) Math.sin(an - w) * L); bTmp.lineTo((float) Math.cos(an + w) * L, (float) Math.sin(an + w) * L); bTmp.close();
             c.drawPath(bTmp, bp);
         }
         bp.setShader(null);
         c.restore();
-        bTmp.reset(); bTmp.addCircle(ox, hy, 0.36f * S, Path.Direction.CW); fx.glowStroke(c, bTmp, 0xFFFFC233, 2.2f * d, ap, 8 * d, 0xFFFFF6D0);
-        bTmp.reset(); bTmp.addOval(new RectF(ox - 0.78f * S, oy - 0.98f * S, ox + 0.78f * S, oy + 0.5f * S), Path.Direction.CW); fx.glowStroke(c, bTmp, 0xFFFFB300, 1.4f * d, ap * 0.8f, 6 * d, 0xFFFFE9A8);
-        glowDot(c, ox, oy - 0.3f * S, S * 1.1f, 130, new int[]{0x8CFFD45A, 0x00FFD45A}, null, ap, false);
-        m.setScale(S, S); m.postTranslate(ox, oy);
-        // toa sen
-        lotus(bLotus, out3(clamp((t - 80) / 300f)));
-        bLotus.transform(m);
-        fx.glowStroke(c, bLotus, 0xFFFF9E1A, 1.2f * d, ap, 6 * d, 0xFFFFE08A);
-        bp.setShader(new android.graphics.LinearGradient(ox, oy + 0.3f * S, ox, oy + 0.7f * S, Fx.alpha(0xFFFFD27A, ap), Fx.alpha(0xFFE0700A, ap), Shader.TileMode.CLAMP));
-        c.drawPath(bLotus, bp);
-        // than Phat vang kim
-        bBody.transform(m, bTmp);
-        if (android.os.Build.VERSION.SDK_INT >= 28) {
-            bp.setShader(null); bp.setColor(Fx.alpha(0xFFFFC233, 0.7f * ap));
-            bp.setMaskFilter(new android.graphics.BlurMaskFilter(6 * d, android.graphics.BlurMaskFilter.Blur.NORMAL));
-            c.drawPath(bTmp, bp); bp.setMaskFilter(null);
+        // vong hao quang sang (nhu anh mau), no ra roi dung lai
+        float ringR = Hd * 0.33f * (0.7f + 0.3f * out3(clamp(t / 360f)));
+        glowDot(c, hx, hy, ringR * 1.5f, 140, new int[]{0x66FFD27A, 0x33FFB347, 0x00FFB347}, new float[]{0, 0.6f, 1}, ap, false);
+        bTmp.reset(); bTmp.addCircle(hx, hy, ringR, Path.Direction.CW);
+        fx.glowStroke(c, bTmp, 0xFFFFB84A, 3.2f * d, ap, 12 * d, 0xFFFFF8E6);
+        // tuong Phat
+        RectF dst = new RectF(cx - Wd / 2, top, cx + Wd / 2, bottom);
+        if (bBmp != null) {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {   // vien sang vang kim quanh tuong
+                bp.setColorFilter(new android.graphics.PorterDuffColorFilter(Fx.alpha(0xFFFFC233, 0.55f * ap), PorterDuff.Mode.SRC_IN));
+                bp.setMaskFilter(new android.graphics.BlurMaskFilter(7 * d, android.graphics.BlurMaskFilter.Blur.OUTER));
+                c.drawBitmap(bBmp, null, dst, bp);
+                bp.setMaskFilter(null);
+            }
+            bp.setColorFilter(goldTint); bp.setAlpha((int) (255 * ap));
+            c.drawBitmap(bBmp, null, dst, bp);
+            bp.setColorFilter(null); bp.setAlpha(255);
         }
-        bp.setShader(new android.graphics.LinearGradient(ox, oy - 0.85f * S, ox, oy + 0.7f * S, new int[]{Fx.alpha(0xFFFFF6CC, ap), Fx.alpha(0xFFFFC433, ap), Fx.alpha(0xFFC77A00, ap)}, new float[]{0, 0.45f, 1}, Shader.TileMode.CLAMP));
-        c.drawPath(bTmp, bp); bp.setShader(null);
-        bDetail.transform(m, bTmp);
-        st.setStrokeWidth(0.022f * S); st.setColor(Fx.alpha(0xFF9A5A00, 0.8f * ap)); c.drawPath(bTmp, st);
         // hat vang bay len
         Random r = new Random(seed);
-        for (int i = 0; i < 22; i++) {
-            float st0 = r.nextFloat() * 400, rx = r.nextFloat() * 2 - 1, ry = 1 + r.nextFloat(), rs = r.nextFloat();
-            float kk = (t - st0) / 450f;
+        for (int i = 0; i < 24; i++) {
+            float st0 = r.nextFloat() * 450, rx = r.nextFloat() * 2 - 1, ry = 0.5f + r.nextFloat() * 0.7f, rs = r.nextFloat();
+            float kk = (t - st0) / 500f;
             if (kk < 0 || kk > 1) continue;
             p.setColor(Fx.alpha(0xFFFFE9A0, 1 - kk));
-            c.drawCircle(ox + rx * S * 0.9f, oy + 0.6f * S - kk * S * ry, (1.2f + rs * 1.4f) * d * (1 - kk), p);
+            c.drawCircle(cx + rx * Wd * 0.7f, bottom - kk * Hd * ry, (1.2f + rs * 1.4f) * d * (1 - kk), p);
         }
         return true;
     }
