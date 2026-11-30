@@ -164,4 +164,31 @@ final class VoiceEngine {
         for (String a : acts) { try { c.startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true; } catch (Throwable ignored) { } }
         return false;
     }
+
+    // ---------- Gboard: chuyen sang de dung giong noi cua Gboard, xong tu quay ve ----------
+    static final String PKG_GBOARD = "com.google.android.inputmethod.latin";
+
+    /** 0 = khong co Gboard, 1 = co nhung chua bat trong danh sach ban phim, 2 = da bat */
+    static int gboardState(Context c) {
+        try {
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+            for (android.view.inputmethod.InputMethodInfo i : imm.getEnabledInputMethodList()) if (PKG_GBOARD.equals(i.getPackageName())) return 2;
+            for (android.view.inputmethod.InputMethodInfo i : imm.getInputMethodList()) if (PKG_GBOARD.equals(i.getPackageName())) return 1;
+        } catch (Throwable ignored) { }
+        return 0;
+    }
+
+    static String gboardId(Context c) {
+        try {
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) c.getSystemService(Context.INPUT_METHOD_SERVICE);
+            for (android.view.inputmethod.InputMethodInfo i : imm.getEnabledInputMethodList()) if (PKG_GBOARD.equals(i.getPackageName())) return i.getId();
+        } catch (Throwable ignored) { }
+        return null;
+    }
+
+    /** co dich vu nhan giong cua Google (ban phim goi truc tiep duoc) */
+    static boolean hasGoogleService(Context c) {
+        for (Svc s : all(c)) if (!s.vosk() && !s.onDevice) return true;
+        return false;
+    }
 }

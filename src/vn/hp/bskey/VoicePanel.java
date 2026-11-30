@@ -65,6 +65,8 @@ final class VoicePanel extends View {
     void setListener(Listener l) { listener = l; }
     void setAccent(int a) { accent = a; }
     void setLang(boolean vi) { lang = vi ? "vi-VN" : "en-US"; }
+    private boolean offlineOnly;
+    void setOfflineOnly(boolean b) { offlineOnly = b; }
 
     static boolean hasMic(Context c) {
         return Build.VERSION.SDK_INT < 23 || c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
@@ -83,6 +85,11 @@ final class VoicePanel extends View {
             invalidate(); return;
         }
         svcs = VoiceEngine.ordered(getContext());
+        if (offlineOnly) {   // che do "GBOAD ngoai tuyen": chi dung goi tren may
+            java.util.List<VoiceEngine.Svc> o = new ArrayList<VoiceEngine.Svc>();
+            for (VoiceEngine.Svc s : svcs) if (s.vosk()) o.add(s);
+            svcs = o;
+        }
         svcIdx = 0;
         if (svcs.isEmpty()) { offerDownload("Máy không có dịch vụ nhận giọng của Google"); return; }
         listen();
@@ -96,7 +103,7 @@ final class VoicePanel extends View {
     private void offerDownload(String why) {
         if (lang.startsWith("vi") && !Vosk.installed(getContext())) {
             state = ST_ERR; wantDownload = true;
-            status = Vosk.isDownloading() ? "Đang tải gói giọng nói…" : why + " — CHẠM VÒNG TRÒN để tải gói tiếng Việt (" + Vosk.SIZE_MB + " MB, 1 lần)";
+            status = Vosk.isDownloading() ? "Đang tải gói giọng nói…" : why + " — CHẠM VÒNG TRÒN để tải gói tiếng Việt (" + Vosk.SIZES[Vosk.variant(getContext())] + " MB, 1 lần)";
             invalidate(); return;
         }
         state = ST_ERR; status = why + " — mở hộp thoại hệ thống";

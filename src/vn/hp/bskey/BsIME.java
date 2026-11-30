@@ -85,7 +85,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             p = Prefs.load(BsIME.this);
             eng.method = p.method; eng.modernTone = p.modernTone; eng.checkSpelling = p.spell;
             // thiet lap khong lien quan giao dien: khong ve lai ban phim (tranh giat khi go trong Cai dat)
-            if (key.startsWith("sc_") || key.startsWith("clip_") || key.startsWith("v") && !key.equals("vi") && !key.startsWith("vib") || key.equals("introsec") || key.equals("learn")
+            if (key.startsWith("sc_") || key.startsWith("card_") || key.startsWith("clip_") || key.startsWith("v") && !key.equals("vi") && !key.startsWith("vib") || key.equals("introsec") || key.equals("learn")
                 || key.equals("suggest") || key.equals("autocorrect") || key.equals("addtones") || key.equals("predict") || key.equals("autoupdate")) { if (kv != null) kv.setPrefsQuiet(p); return; }
             if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow") || key.equals("onehand")) applyLayout(); }
             updateLangLabel(false);
@@ -763,8 +763,14 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     private void openVoice() {
         if (voice == null) return;
-        int vm = Prefs.sp(this).getInt("vmode", 0);
-        if (vm == 1) { if (switchToVoiceIme()) return; openGoogleVoiceDialog(p.vietnamese ? "vi-VN" : "en-US"); return; }
+        // vmode2: 0 tu dong, 1 Gboard, 2 GBOAD ngoai tuyen
+        int vm = Prefs.sp(this).getInt("vmode2", 0);
+        boolean googleSvc = VoiceEngine.hasGoogleService(this), pack = Vosk.installed(this);
+        if (vm == 1 || (vm == 0 && !googleSvc && !pack && VoiceEngine.gboardState(this) == 2)) {
+            if (switchToGboard()) return;
+            toast("Chưa bật Gboard — dùng gói giọng nói GBOAD");
+        }
+        voice.setOfflineOnly(vm == 2);
         commitWord(false);
         closeStickers();
         voiceFirst = true;
@@ -829,8 +835,26 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public void onVoiceFallback(String lang) {
         closeVoice();
-        if (Prefs.sp(this).getInt("vmode", 0) != 2 && switchToVoiceIme()) return;
+        if (switchToGboard()) return;
+        if (switchToVoiceIme()) return;
         openGoogleVoiceDialog(lang);
+    }
+
+    /** Chuyen sang Gboard de dung giong noi cua Gboard; nhan 🌐 / giu phim cach tren Gboard de quay ve */
+    private boolean switchToGboard() {
+        String id = VoiceEngine.gboardId(this);
+        if (id == null) return false;
+        try {
+            commitWord(false);
+            if (Build.VERSION.SDK_INT >= 28) switchInputMethod(id);
+            else {
+                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                android.os.IBinder tok = getWindow() != null && getWindow().getWindow() != null ? getWindow().getWindow().getAttributes().token : null;
+                imm.setInputMethod(tok, id);
+            }
+            toast("Bấm 🎤 của Gboard để nói · xong bấm 🌐 (hoặc giữ phím cách) để về GBOAD HP");
+            return true;
+        } catch (Throwable t) { return false; }
     }
 
     /** hop thoai "Noi ngay" cua Google (cung bo nhan giong voi Gboard), ket qua chen vao o nhap khi quay lai */

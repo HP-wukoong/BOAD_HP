@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v2.6.0 (code 19) – 2026-11-30
+- **Giọng nói Gboard (A)**: chọn *Cách nhận giọng → Gboard*: bấm 🎤 trên GBOAD HP sẽ chuyển sang Gboard; bấm 🎤 của Gboard để nói (chất lượng như Gboard), xong bấm 🌐 hoặc giữ phím cách để quay về GBOAD HP. Cài đặt báo Gboard đã bật chưa + nút bật/cài.
+- **Gói ngoại tuyến lớn (C)**: chọn *Loại gói* Nhỏ (32 MB, nhanh) hoặc Lớn (~78 MB, từ vựng lớn hơn); tải & cài 1 chạm, xoá được; có gói nào dùng gói đó.
+- **Tự động** (mặc định): có dịch vụ Google → dùng; không có → gói GBOAD; chưa có gói → chuyển sang Gboard; không có gì → mời tải gói 1 chạm.
+- **Tinh giản phần giọng nói**: bỏ các mục chỉ dành cho dịch vụ Google (gói ngôn ngữ Google, ưu tiên ngoại tuyến, Google voice typing, cài dịch vụ Google…); phần "Dịch vụ Google (nâng cao)" và quyền micro của Google chỉ hiện khi máy có dịch vụ đó.
+- **Sắp xếp lại Cài đặt**: thẻ thu gọn/mở rộng (chạm tiêu đề, nhớ trạng thái), thứ tự mới: Thiết lập & quyền · Gõ tiếng Việt · Gợi ý, tự sửa & gõ tắt · Bàn phím · Giọng nói · Giao diện & hiệu ứng · Emoji, nhãn dán & bảng ghim · Cập nhật · Thử gõ. Gộp Kích hoạt + Cấp quyền; Gõ tắt vào Gợi ý; Bảng ghim vào Nhãn dán; Âm thanh & rung vào Giao diện; các mẹo gom một chỗ; tiêu đề nhỏ trong thẻ.
+
 ## v2.5.0 (code 18) – 2026-11-30
 - **Sửa gõ tiếng Việt trên Google Chrome** (thanh địa chỉ / tìm kiếm) và các trình duyệt khác:
   - Trước đây ô địa chỉ (kiểu URI) bị khoá về English → nay **gõ tiếng Việt được** để tìm kiếm.

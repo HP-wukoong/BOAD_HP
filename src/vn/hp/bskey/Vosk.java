@@ -54,25 +54,35 @@ final class Vosk {
     static String str(Pointer p) { return p == null ? "" : p.getString(0, "UTF-8"); }
 
     // ---------- goi mo hinh ----------
-    static final String[] URLS = {
-        "https://alphacephei.com/vosk/models/vosk-model-small-vn-0.4.zip",
-        "https://huggingface.co/alphacep/vosk-model-small-vn/resolve/main/vosk-model-small-vn-0.4.zip"
-    };
+    /** 0 = goi nho (nhanh, nhe), 1 = goi lon (tu vung lon hon) */
+    static final String[] NAMES = {"vosk-model-small-vn-0.4", "vosk-model-vn-0.4"};
+    static final int[] SIZES = {32, 78};
     static final int SIZE_MB = 32;
 
-    static File dir(Context c) { return new File(c.getFilesDir(), "vosk/vn"); }
+    static String[] urls(int v) {
+        return new String[]{"https://alphacephei.com/vosk/models/" + NAMES[v] + ".zip",
+            "https://huggingface.co/rhasspy/vosk-models/resolve/main/vi/" + NAMES[v] + ".zip"};
+    }
 
-    static boolean installed(Context c) {
-        File d = dir(c);
+    static int variant(Context c) { return Prefs.sp(c).getInt("vmodel", 0) == 1 ? 1 : 0; }
+    static File dir(Context c, int v) { return new File(c.getFilesDir(), v == 1 ? "vosk/vn-big" : "vosk/vn"); }
+    static boolean installed(Context c, int v) {
+        File d = dir(c, v);
         return new File(d, "am/final.mdl").isFile() || new File(d, "final.mdl").isFile() || new File(d, "conf/model.conf").isFile();
     }
+    /** goi dang dung: goi duoc chon neu co, khong thi goi con lai */
+    static int usable(Context c) { int v = variant(c); return installed(c, v) ? v : installed(c, 1 - v) ? 1 - v : -1; }
+    static boolean installed(Context c) { return usable(c) >= 0; }
+    static File dir(Context c) { int v = usable(c); return dir(c, v < 0 ? variant(c) : v); }
 
     interface DlProgress { void progress(int pct, String msg); void done(String err); }
     private static volatile boolean downloading;
     static boolean isDownloading() { return downloading; }
 
     /** tai + giai nen goi tieng Viet (chay nen, bao tien do tren luong chinh) */
-    static void download(final Context ctx, final DlProgress cb) {
+    static void download(Context ctx, DlProgress cb) { download(ctx, variant(ctx), cb); }
+
+    static void download(final Context ctx, final int variant, final DlProgress cb) {
         if (downloading) return;
         downloading = true;
         final Context c = ctx.getApplicationContext();
@@ -81,7 +91,8 @@ final class Vosk {
             String err = null;
             File tmp = new File(c.getCacheDir(), "vosk-vn.zip");
             File work = new File(c.getFilesDir(), "vosk/tmp");
-            for (String u : URLS) {
+            final int mb = SIZES[variant];
+            for (String u : urls(variant)) {
                 err = null;
                 try {
                     HttpURLConnection con = null;
@@ -103,7 +114,7 @@ final class Vosk {
                         out.write(buf, 0, n); done += n;
                         final int pct = total > 0 ? (int) (done * 90 / total) : -1;
                         final long dmb = done >> 20;
-                        if (pct != last) { last = pct; h.post(new Runnable() { public void run() { cb.progress(pct, "Đang tải " + dmb + "/" + SIZE_MB + " MB"); } }); }
+                        if (pct != last) { last = pct; h.post(new Runnable() { public void run() { cb.progress(pct, "Đang tải " + dmb + "/" + mb + " MB"); } }); }
                     }
                     out.close(); in.close(); con.disconnect();
                     h.post(new Runnable() { public void run() { cb.progress(92, "Đang giải nén…"); } });
@@ -126,11 +137,11 @@ final class Vosk {
                         fo.close();
                     }
                     z.close();
-                    File d = dir(c);
+                    File d = dir(c, variant);
                     deleteRec(d); d.getParentFile().mkdirs();
                     if (!work.renameTo(d)) throw new java.io.IOException("Không ghi được thư mục mô hình");
                     tmp.delete();
-                    if (!installed(c)) throw new java.io.IOException("Gói tải về không đúng định dạng");
+                    if (!installed(c, variant)) throw new java.io.IOException("Gói tải về không đúng định dạng");
                     break;
                 } catch (Throwable t) { err = t.getMessage() != null ? t.getMessage() : t.toString(); tmp.delete(); }
             }
@@ -147,10 +158,14 @@ final class Vosk {
         f.delete();
     }
 
-    static void uninstall(Context c) { synchronized (Vosk.class) { if (model != null) { try { Lib.vosk_model_free(model); } catch (Throwable ignored) { } model = null; } } deleteRec(dir(c)); }
+    static void uninstall(Context c, int v) {
+        synchronized (Vosk.class) { if (model != null && dir(c, v).getAbsolutePath().equals(modelPath)) { try { Lib.vosk_model_free(model); } catch (Throwable ignored) { } model = null; modelPath = null; } }
+        deleteRec(dir(c, v));
+    }
 
     // ---------- nhan dang ----------
     private static Pointer model;
+    private static String modelPath;
 
     interface Listener { void ready(); void partial(String t); void fin(String t); void level(float v); void error(String e); }
 
@@ -168,7 +183,9 @@ final class Vosk {
             try {
                 if (!Lib.load()) throw new Exception("Không nạp được thư viện: " + Lib.err);
                 synchronized (Vosk.class) {
-                    if (model == null) model = Lib.vosk_model_new(dir(c).getAbsolutePath());
+                    String path = dir(c).getAbsolutePath();
+                    if (model != null && !path.equals(modelPath)) { Lib.vosk_model_free(model); model = null; }
+                    if (model == null) { model = Lib.vosk_model_new(path); modelPath = path; }
                 }
                 if (model == null) throw new Exception("Không nạp được gói giọng nói");
                 rec = Lib.vosk_recognizer_new(model, 16000f);
