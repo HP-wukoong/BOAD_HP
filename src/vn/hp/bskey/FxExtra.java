@@ -434,12 +434,21 @@ final class FxExtra {
         }
         float R = kh * 0.62f;
         float pop = back(clamp(t / 280f)), fade = 1 - clamp((t - 700) / 300f), ap = Math.min(1, t / 140f) * fade;
-        float Hd = R * 3.4f * (0.55f + 0.45f * pop), Wd = bBmp != null ? Hd * bBmp.getWidth() / bBmp.getHeight() : Hd * 0.73f;
+        float Hd = R * 2.3f * (0.55f + 0.45f * pop), Wd = bBmp != null ? Hd * bBmp.getWidth() / bBmp.getHeight() : Hd * 0.73f;
         float bottom = cy + R * 0.35f - R * 0.45f * out3(clamp(t / 1000f));
         float top = bottom - Hd, hx = cx, hy = top + Hd * 0.16f;
-        // cot sang
-        bp.setShader(new android.graphics.LinearGradient(cx, cy, cx, top - Hd * 0.4f, new int[]{0x00FFE9A8, Fx.alpha(0xFFFFD45A, 0.3f * ap), 0x00FFD45A}, new float[]{0, 0.35f, 1}, Shader.TileMode.CLAMP));
-        c.drawRect(cx - Wd * 0.45f, top - Hd * 0.4f, cx + Wd * 0.45f, cy, bp);
+        // hao quang hinh ngon lua mo (thay cot sang chu nhat): elip mem toa tu toa sen len, tho nhe
+        float breathe = 1 + 0.06f * (float) Math.sin(t / 90.0);
+        c.save(); c.translate(cx, bottom - Hd * 0.45f); c.scale(Wd * 0.75f * breathe, Hd * 0.95f * breathe);
+        bp.setShader(grad(141, new int[]{Fx.alpha(0xFFFFF2C4, 0.55f), Fx.alpha(0xFFFFC85A, 0.28f), 0x00FFA62B}, new float[]{0, 0.45f, 1}));
+        bp.setAlpha((int) (255 * ap)); c.drawCircle(0, 0, 1, bp); bp.setShader(null); bp.setAlpha(255);
+        c.restore();
+        // vong sen anh sang tren mat dat lan ra
+        float kr = clamp(t / 700f);
+        st.setStrokeWidth(2 * d * (1 - kr)); st.setColor(Fx.alpha(0xFFFFD27A, 0.8f * (1 - kr) * fade));
+        c.drawOval(new RectF(cx - Wd * (0.3f + 0.9f * out3(kr)), bottom - Hd * 0.03f - Hd * 0.08f * out3(kr), cx + Wd * (0.3f + 0.9f * out3(kr)), bottom - Hd * 0.03f + Hd * 0.08f * out3(kr)), st);
+        // bui sang xoan oc bay quanh tuong (phia sau)
+        spiral(c, cx, bottom, Wd, Hd, t, ap, true);
         // tia hao quang xoay cham
         c.save(); c.translate(hx, hy); c.rotate(t * 0.05f);
         for (int i = 0; i < 28; i++) {
@@ -468,15 +477,36 @@ final class FxExtra {
             c.drawBitmap(bBmp, null, dst, bp);
             bp.setColorFilter(null); bp.setAlpha(255);
         }
-        // hat vang bay len
+        // bui sang xoan oc phia truoc + hat vang
+        spiral(c, cx, bottom, Wd, Hd, t, ap, false);
         Random r = new Random(seed);
-        for (int i = 0; i < 24; i++) {
+        for (int i = 0; i < 16; i++) {
             float st0 = r.nextFloat() * 450, rx = r.nextFloat() * 2 - 1, ry = 0.5f + r.nextFloat() * 0.7f, rs = r.nextFloat();
             float kk = (t - st0) / 500f;
             if (kk < 0 || kk > 1) continue;
-            p.setColor(Fx.alpha(0xFFFFE9A0, 1 - kk));
-            c.drawCircle(cx + rx * Wd * 0.7f, bottom - kk * Hd * ry, (1.2f + rs * 1.4f) * d * (1 - kk), p);
+            p.setColor(Fx.alpha(0xFFFFE9A0, (1 - kk) * fade));
+            c.drawCircle(cx + rx * Wd * 0.7f, bottom - kk * Hd * ry, (1f + rs * 1.2f) * d * (1 - kk), p);
         }
         return true;
+    }
+
+    /** dai bui sang vang xoan quanh tuong tu duoi len: nua sau ve truoc tuong, nua truoc ve sau */
+    private void spiral(Canvas c, float cx, float bottom, float Wd, float Hd, float t, float ap, boolean back) {
+        int n = 2;
+        for (int s2 = 0; s2 < n; s2++) {
+            for (int i = 0; i < 13; i++) {
+                float u = i / 13f;                                    // vi tri doc theo dai
+                float life = (t / 1000f * 1.3f - u * 0.5f + s2 * 0.12f);
+                if (life < 0 || life > 1) continue;
+                double ang = (u * 3.2 + t / 380.0 + s2 * 1.0) * Math.PI;
+                boolean isBack = Math.sin(ang) < 0;
+                if (isBack != back) continue;
+                float x = cx + (float) Math.cos(ang) * Wd * (0.62f - 0.25f * u);
+                float y = bottom - Hd * (0.05f + 0.95f * u) - (float) Math.sin(ang) * Hd * 0.04f;
+                float a = 0.7f * ap * (1 - Math.abs(life * 2 - 1)) * (0.35f + 0.65f * (1 - u)) * (back ? 0.5f : 1);
+                float rr = d * (1.1f + 0.9f * (1 - u)) * (back ? 0.8f : 1f);
+                glowDot(c, x, y, rr * 2.6f, 142, new int[]{0xFFFFF6D8, 0x99FFC85A, 0x00FFB347}, new float[]{0, 0.35f, 1}, a, true);
+            }
+        }
     }
 }

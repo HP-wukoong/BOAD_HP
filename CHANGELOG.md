@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v2.7.2 (code 22) – 2026-11-30
+- Hiệu ứng Phật Như Lai: **tượng nhỏ lại** (~2/3); bỏ cột sáng hình chữ nhật, thay bằng **hào quang hình ngọn lửa mờ thở nhẹ**, **vòng sen ánh sáng** lan trên mặt phím và **dải bụi sáng vàng xoắn ốc** bay quanh tượng (đi sau rồi vòng ra trước).
+
 ## v2.7.1 (code 21) – 2026-11-30
 - **Hiệu ứng Phật Như Lai** làm lại bằng tượng Phật theo ảnh mẫu (tách nền, giữ nguyên chi tiết: tóc xoắn ốc, chuỗi tràng hạt, chữ 卍 trên ngực, toà sen nhiều lớp), phủ ánh vàng kim; vòng hào quang sáng sau đầu như ảnh, tia sáng xoay chậm, cột sáng, viền sáng vàng quanh tượng, hạt vàng bay lên.
 

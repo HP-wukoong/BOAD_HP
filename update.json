@@ -1,7 +1,7 @@
 {
-  "versionCode": 21,
-  "versionName": "2.7.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.7.1.apk",
-  "sha256": "933790ebd8a9bc3f906126d9f202d90d718814d78819d0dfa86f358dfab379b9",
-  "notes": "Hiệu ứng Phật Như Lai dùng tượng theo ảnh mẫu, nét và chi tiết hơn."
+  "versionCode": 22,
+  "versionName": "2.7.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.7.2.apk",
+  "sha256": "89830753345b9e7efa9da3f797076a8d456385626ed70ee8eafed3f5d82184fc",
+  "notes": "Phật nhỏ lại; hào quang huyền diệu thay cột sáng chữ nhật."
 }
