@@ -1531,6 +1531,7 @@ public class KeyboardView extends View {
     /** ve vet vuot phat sang, nhon dan ve phia duoi */
     private boolean drawTrail(Canvas cv, long now) {
         List<float[]> t; float a;
+        if (gesturePtr != null && ptrs.indexOfValue(gesturePtr) < 0) gesturePtr = null;   // ngon tay da mat ma khong nhan UP
         if (gesturePtr != null) { t = gesturePtr.trail; a = 1; }
         else if (fadeTrail != null && now - trailFade < 260) { t = fadeTrail; a = 1 - (now - trailFade) / 260f; }
         else { fadeTrail = null; return false; }
@@ -1694,6 +1695,14 @@ public class KeyboardView extends View {
         o[ti] = v;
         saveOrder(o);
         if (listener != null) listener.onFeedback(0);
+        invalidate();
+    }
+
+    /** xoa trang thai cham dang do (vet vuot, phim dang nhan) khi ban phim an di */
+    public void resetTouch() {
+        for (int i = 0; i < ptrs.size(); i++) { Ptr p = ptrs.valueAt(i); if (p.key != null) unpress(p.key); }
+        ptrs.clear(); closeAlts();
+        gesturePtr = null; fadeTrail = null;
         invalidate();
     }
 
@@ -2080,8 +2089,10 @@ public class KeyboardView extends View {
                 break;
             }
             case MotionEvent.ACTION_CANCEL:
+                // vi du: vuot vao mep man hinh (cu chi Quay lai cua he thong) -> he thong huy cham
                 for (int i = 0; i < ptrs.size(); i++) { Ptr p = ptrs.valueAt(i); if (p.key != null) unpress(p.key); }
                 ptrs.clear(); closeAlts();
+                gesturePtr = null; fadeTrail = null;
                 break;
         }
         invalidate();

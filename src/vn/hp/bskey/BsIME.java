@@ -257,7 +257,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     @Override public void onFinishInputView(boolean finishing) {
         commitWord(false);
         if (ud != null) ud.saveIfDirty();
-        if (kv != null) kv.exitToolEdit();
+        if (kv != null) { kv.exitToolEdit(); kv.resetTouch(); }
         closeVoice();
         closeTranslate();
         super.onFinishInputView(finishing);

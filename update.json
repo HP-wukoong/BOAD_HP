@@ -1,7 +1,7 @@
 {
-  "versionCode": 22,
-  "versionName": "2.7.2",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.7.2.apk",
-  "sha256": "89830753345b9e7efa9da3f797076a8d456385626ed70ee8eafed3f5d82184fc",
-  "notes": "Phật nhỏ lại; hào quang huyền diệu thay cột sáng chữ nhật."
+  "versionCode": 23,
+  "versionName": "2.7.3",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.7.3.apk",
+  "sha256": "a9370c8c63d27389d3c44c297a1421f5e5f7ed3183d7bb7128e3951f27179b2d",
+  "notes": "Sửa vệt vuốt kẹt trên phím q khi vuốt ra mép màn hình."
 }

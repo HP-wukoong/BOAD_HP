@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v2.7.3 (code 23) – 2026-12-01
+- **Sửa vệt sáng xanh kẹt ở phím q**: chạm phím mép trái rồi vuốt ra mép màn hình (cử chỉ Quay lại của hệ thống) làm hệ thống huỷ thao tác chạm, vệt gõ vuốt không được xoá và nằm lại trên bàn phím. Nay huỷ chạm sẽ xoá vệt; ẩn bàn phím cũng xoá mọi trạng thái chạm dở.
+
 ## v2.7.2 (code 22) – 2026-11-30
 - Hiệu ứng Phật Như Lai: **tượng nhỏ lại** (~2/3); bỏ cột sáng hình chữ nhật, thay bằng **hào quang hình ngọn lửa mờ thở nhẹ**, **vòng sen ánh sáng** lan trên mặt phím và **dải bụi sáng vàng xoắn ốc** bay quanh tượng (đi sau rồi vòng ra trước).
 
