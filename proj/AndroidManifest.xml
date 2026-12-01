@@ -39,6 +39,7 @@
                 <data android:mimeType="image/*"/>
             </intent-filter>
         </activity>
+        <activity android:name="vn.hp.bskey.BgCropActivity" android:exported="false" android:label="Ảnh nền bàn phím" android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:screenOrientation="unspecified" android:configChanges="orientation|screenSize|screenLayout"/>
         <activity android:name="vn.hp.bskey.VoiceActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="vn.hp.bskey.voice" android:noHistory="false"/>
         <provider android:name="vn.hp.bskey.StickerProvider" android:authorities="vn.hp.bskey.stickers" android:exported="false" android:grantUriPermissions="true"/>
     </application>

@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## v2.8.0 (code 25) – 2026-12-01
+- **AKUMA xoay ngang hiện đủ ảnh**: bỏ kiểu phóng to/cắt (bị mờ, mất chi tiết) của 2.7.4. Mặc định **Kéo giãn đủ ảnh** — toàn bộ nền AKUMA hiện nguyên vẹn trên cả bề ngang, phím nằm đúng ô vẽ sẵn như màn dọc; hiệu ứng mở bàn phím cũng giãn theo. Tuỳ chọn **Giữ tỉ lệ (căn giữa)**: bàn phím đúng tỉ lệ gốc, hai bên phủ nền mờ của chính ảnh. (Cài đặt → Giao diện → "AKUMA khi xoay ngang")
+- **Ảnh nền từ thư viện** (Cài đặt → Giao diện → Ảnh nền bàn phím): chọn ảnh, canh khung riêng cho màn dọc và màn ngang theo đúng tỉ lệ thật của bàn phím (kéo/chụm để phóng); ảnh không bao giờ bị kéo méo; nút "Toàn ảnh" giữ trọn ảnh, phần dư phủ nền mờ; "Phủ kín" lấp đầy khung. Có lưới phím xem trước, độ tối ảnh 0–55%, Canh lại / Bỏ ảnh. Dùng được cho mọi giao diện; với AKUMA phím được vẽ khung riêng trên ảnh của bạn. Tự đọc hướng xoay EXIF, ảnh lớn được thu về 2560px.
+- Sửa: bàn phím nổi khi xoay ngang với AKUMA có thể cao gần hết màn hình.
+- Sửa: biểu tượng ẩn bàn phím trên thanh công cụ AKUMA bị méo khi giãn ngang.
+
 ## v2.7.4 (code 24) – 2026-12-01
 - Đổi tên giao diện **"Bộ phím HP (ảnh)" → "AKUMA"**.
 - **AKUMA chạy được khi xoay ngang**: trước đây màn hình ngang tự rơi về giao diện vẽ vì ảnh nền dọc không giãn được. Nay nền AKUMA phủ kín (giữ tỉ lệ, không méo), mặt phím co giãn 3 mảnh của bộ AKUMA, chữ & nhãn (VI/EN, ?123, #+=, space, Đi/Gửi…) đúng tỉ lệ, phím Shift/Xoá theo bộ; bố cục phím rộng vừa màn hình ngang.

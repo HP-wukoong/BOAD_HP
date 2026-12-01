@@ -81,13 +81,13 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     /** doi thiet lap trong Cai dat -> ap dung ngay cho ban phim dang mo (cung tien trinh) */
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefL = new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
         public void onSharedPreferenceChanged(android.content.SharedPreferences s, String key) {
-            if (key == null || key.equals("fx") || key.equals("fy") || key.equals("hpct") || key.equals("tools") || key.equals("recent")) return;
+            if (key == null || key.equals("fx") || key.equals("fy") || key.equals("hpct") || key.equals("tools") || key.equals("recent") || key.startsWith("kbar_")) return;
             p = Prefs.load(BsIME.this);
             eng.method = p.method; eng.modernTone = p.modernTone; eng.checkSpelling = p.spell;
             // thiet lap khong lien quan giao dien: khong ve lai ban phim (tranh giat khi go trong Cai dat)
             if (key.startsWith("sc_") || key.startsWith("card_") || key.startsWith("clip_") || key.startsWith("v") && !key.equals("vi") && !key.startsWith("vib") || key.equals("introsec") || key.equals("learn")
                 || key.equals("suggest") || key.equals("autocorrect") || key.equals("addtones") || key.equals("predict") || key.equals("autoupdate")) { if (kv != null) kv.setPrefsQuiet(p); return; }
-            if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow") || key.equals("onehand")) applyLayout(); }
+            if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow") || key.equals("onehand") || key.equals("landfit") || key.startsWith("bg_")) applyLayout(); }
             updateLangLabel(false);
         }
     };
@@ -143,7 +143,16 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         kv.setFloating(p.floating);
         kv.setHeightPct(p.heightPct);
         host.oneHand = p.floating ? 0 : p.oneHand;
+        syncHostWidth();
         if (ohBar != null) { ohBar.setVisibility(host.oneHand != 0 ? View.VISIBLE : View.GONE); ohBar.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]); }
+        host.requestLayout();
+    }
+
+    /** AKUMA man ngang "giu ti le": thu hep ban phim, hai ben la nen mo cua anh */
+    private void syncHostWidth() {
+        if (host == null || kv == null) return;
+        host.maxKw = host.floating ? 0 : kv.landFitWidth();
+        host.setSideBg(host.maxKw > 0 ? kv.skinBoard() : null);
         host.requestLayout();
     }
 
@@ -168,7 +177,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (kv == null) return;
         switch (what) {
             case KeyboardView.L_HEIGHT:
-                p.heightPct = (int) a; kv.setHeightPct(p.heightPct);
+                p.heightPct = (int) a; kv.setHeightPct(p.heightPct); syncHostWidth();
                 Prefs.sp(this).edit().putInt("hpct", p.heightPct).apply();
                 break;
             case KeyboardView.L_FLOAT:

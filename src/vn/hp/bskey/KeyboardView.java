@@ -162,10 +162,52 @@ public class KeyboardView extends View {
 
     float dp(float v) { return v * d; }
     boolean bs() { return prefs.theme == 0 || prefs.theme == 1; }
-    /** bo phim anh HP (chi man hinh doc) */
-    boolean sk() { return prefs.theme == 0 && skin.ok && getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE; }
-    /** AKUMA o man hinh ngang: anh nen khong keo meo (cat vua), mat phim 3 manh + chu cua bo AKUMA tren bo cuc rong */
-    boolean akLand() { return prefs.theme == 0 && skin.ok && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE; }
+    /** bo phim anh AKUMA (doc va ngang) */
+    boolean sk() { return prefs.theme == 0 && skin.ok; }
+    boolean land() { return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE; }
+    /** chieu cao bang phim AKUMA khi xoay ngang (px), theo canh ngan man hinh */
+    float landBoardH() { android.util.DisplayMetrics dm = getResources().getDisplayMetrics(); return Math.min(dm.widthPixels, dm.heightPixels) * 0.52f * heightPct / 100f; }
+    /** che do "giu ti le" o man ngang: be rong toi da de anh khong bi keo (0 = khong gioi han) */
+    int landFitWidth() { return sk() && land() && prefs.landFit == 1 && !floating && userBg() == null ? (int) (Skin.BW * landBoardH() / Skin.BH) : 0; }
+    Bitmap skinBoard() { return skin.ok ? skin.board() : null; }
+
+    // ===== anh nen tu thu vien =====
+    private Bitmap ubg, ubgSmall; private long ubgVer = -1;
+    Bitmap userBg() {
+        if (!prefs.bgOn) return null;
+        if (ubgVer != prefs.bgVer) {
+            ubgVer = prefs.bgVer; ubg = null; ubgSmall = null;
+            try { ubg = android.graphics.BitmapFactory.decodeFile(new java.io.File(getContext().getFilesDir(), "bg_src.jpg").getPath()); } catch (Throwable t) { ubg = null; }
+        }
+        return ubg;
+    }
+    /** ve anh nen nguoi dung: vung da cat khop dung ti le khung, phan thieu (neu chon "toan anh") phu bang ban mo */
+    private boolean drawUserBg(Canvas cv, int W, int H) {
+        Bitmap b = userBg();
+        if (b == null) return false;
+        float[] c = Prefs.rect4(land() ? prefs.bgL : prefs.bgP);
+        if (c == null) c = Prefs.rect4(land() ? prefs.bgP : prefs.bgL);
+        float iw = b.getWidth(), ih = b.getHeight();
+        if (c == null) c = new float[]{0, 0, 1, 1};
+        // dua vung cat ve dung ti le khung that (mo rong canh thieu, khong bao gio cat mat noi dung da chon)
+        float cw = (c[2] - c[0]) * iw, ch = (c[3] - c[1]) * ih, want = (float) W / H;
+        float cx = (c[0] + c[2]) / 2 * iw, cy = (c[1] + c[3]) / 2 * ih;
+        if (cw / ch < want) cw = ch * want; else ch = cw / want;
+        float l = cx - cw / 2, t = cy - ch / 2, s = W / cw;
+        tmpR.set(-l * s, -t * s, (iw - l) * s, (ih - t) * s);
+        if (tmpR.left > 0.5f || tmpR.top > 0.5f || tmpR.right < W - 0.5f || tmpR.bottom < H - 0.5f) {
+            if (ubgSmall == null) { try { ubgSmall = Bitmap.createScaledBitmap(b, Math.max(8, b.getWidth() / 24), Math.max(8, b.getHeight() / 24), true); } catch (Throwable e) { ubgSmall = null; } }
+            if (ubgSmall != null) {
+                float fs = Math.max(W / (float) ubgSmall.getWidth(), H / (float) ubgSmall.getHeight());
+                float fw = ubgSmall.getWidth() * fs, fh = ubgSmall.getHeight() * fs;
+                cv.drawBitmap(ubgSmall, null, new RectF((W - fw) / 2, (H - fh) / 2, (W + fw) / 2, (H + fh) / 2), pBmp);
+                cv.drawColor(0x66000000);
+            } else cv.drawColor(cBg);
+        }
+        cv.drawBitmap(b, null, tmpR, pBmp);
+        if (prefs.bgDim > 0) cv.drawColor(((int) (prefs.bgDim * 2.55f) << 24));
+        return true;
+    }
     private final Skin skin;
     private float skSx = 1, skSy = 1;
     private Typeface fontLex;
@@ -237,6 +279,14 @@ public class KeyboardView extends View {
         int rows = prefs.numberRow ? 5 : 4;
         floatBarH = floating ? dp(18) : 0;
         base = base * heightPct / 100f;
+        if (sk() && land()) {   // xoay ngang: chieu cao theo canh ngan man hinh; "keo gian" = rong het, "giu ti le" = Host thu hep
+            skSx = w / Skin.BW;
+            skSy = landBoardH() / Skin.BH;
+            if (prefs.landFit == 1 && userBg() == null) skSy = Math.min(skSy, skSx);
+            toolbarH = Skin.TOOLBAR * skSy; plateH = 0;
+            setMeasuredDimension(w, (int) (floatBarH + Skin.BH * skSy));
+            return;
+        }
         if (sk()) {
             skSx = w / Skin.BW;
             float refW = prefs.oneHand != 0 && !floating ? Math.max(w, getResources().getDisplayMetrics().widthPixels) : w;   // mot tay: giu chieu cao
@@ -248,7 +298,12 @@ public class KeyboardView extends View {
         setMeasuredDimension(w, (int) (floatBarH + toolbarH + plateH + dp(base) * rows + dp(8)));
     }
 
-    @Override protected void onSizeChanged(int w, int h, int ow, int oh) { bg = null; rebuild(); }
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+        bg = null; rebuild();
+        if (!floating && w > 0 && h - floatBarH > 0) { // nho ti le khung ban phim de man hinh cat anh nen khop dung
+            try { Prefs.sp(getContext()).edit().putFloat(land() ? "kbar_l" : "kbar_p", w / (h - floatBarH)).apply(); } catch (Throwable ignored) { }
+        }
+    }
 
     private Key k(String l, int c, float w) { return new Key(l, c, w); }
     private Key f(String l, int c, float w) { Key x = new Key(l, c, w); x.func = true; return x; }
@@ -641,26 +696,16 @@ public class KeyboardView extends View {
             stripeAlpha = it < 680 ? 1f : (it < 820 ? 1f : Math.max(0, 1 - (it - 820) / 130f));
             spaceOffset = it < 820 ? dp(46) : dp(46) * (1 - Fx.ease((it - 820) / 130f));
         } else { labelAlpha = 1; stripeAlpha = 0; spaceOffset = 0; }
+        boolean ub = drawUserBg(cv, W, H);
         if (sk()) {
-            Bitmap b = skin.board();
+            Bitmap b = ub ? null : skin.board();
             tmpR.set(0, 0, W, H);
-            if (b != null) cv.drawBitmap(b, null, tmpR, pBmp); else cv.drawColor(cBg);
-            if (mode != M_LETTERS) { // trang so / ky hieu / emoji: phu tam toi len vung phim
+            if (b != null) cv.drawBitmap(b, null, tmpR, pBmp); else if (!ub) cv.drawColor(cBg);
+            if (mode != M_LETTERS && !ub) { // trang so / ky hieu / emoji: phu tam toi len vung phim
                 pFill.setColor(0xF20C0E12);
                 cv.drawRoundRect(new RectF(dp(5), keysTop - dp(2), W - dp(5), H - dp(3)), dp(10), dp(10), pFill);
             }
-        } else if (akLand()) {
-            Bitmap b = skin.board();
-            if (b != null) {   // phu kin, giu ti le, lay phan giua anh
-                float s = Math.max((float) W / b.getWidth(), (float) H / b.getHeight());
-                float bw = b.getWidth() * s, bh = b.getHeight() * s;
-                tmpR.set((W - bw) / 2, (H - bh) / 2, (W + bw) / 2, (H + bh) / 2);
-                cv.drawBitmap(b, null, tmpR, pBmp);
-            } else cv.drawColor(cBg);
-            pFill.setColor(0xB80C0E12);
-            cv.drawRoundRect(new RectF(dp(4), keysTop - dp(3), W - dp(4), H - dp(2)), dp(12), dp(12), pFill);
-            pStroke.setColor(0x553CFF8E); pStroke.setStrokeWidth(dp(1));
-            cv.drawRoundRect(new RectF(dp(4), keysTop - dp(3), W - dp(4), H - dp(2)), dp(12), dp(12), pStroke);
+        } else if (ub) {
         } else if (bs()) {
             if (bg == null || bg.getWidth() != W || bg.getHeight() != H) { try { bg = makeBg(W, H); } catch (Throwable t) { bg = null; } }
             if (bg != null) cv.drawBitmap(bg, 0, 0, null); else cv.drawColor(cBg);
@@ -672,7 +717,7 @@ public class KeyboardView extends View {
             if (t > 0 && !kk.down) anim = true;
             boolean sp = kk.code == K_SPACE && spaceOffset > 0;
             if (sp) { cv.save(); cv.translate(0, spaceOffset); }
-            if (sk() || akLand()) drawKeySkin(cv, kk, t, now); else if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
+            if (sk()) drawKeySkin(cv, kk, t, now); else if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
             if (stripeAlpha > 0 && bs() && kk.emojiIndex < 0 && kk.tab < 0) drawStripes(cv, kk);
             if (sp) cv.restore();
         }
@@ -904,7 +949,7 @@ public class KeyboardView extends View {
 
     private void drawKeySkin(Canvas cv, Key kk, float t, long now) {
         if (kk.emojiIndex >= 0 || kk.tab >= 0) { drawKeyBS(cv, kk, t, now); return; }
-        boolean letters = mode == M_LETTERS, board = letters && sk();
+        boolean letters = mode == M_LETTERS, board = letters && sk() && userBg() == null;
         int la = (int) (255 * labelAlpha);
         RectF r = kk.r;
         // 1. mat phim (doc: phim ve san tren anh nen; ngang: mat phim 3 manh co gian)
@@ -991,7 +1036,7 @@ public class KeyboardView extends View {
             pStroke.clearShadowLayer(); pStroke.setStrokeCap(Paint.Cap.BUTT);
         } else {
             Bitmap b = skin.get("top_an.webp");
-            if (b != null) { float w = b.getWidth() * skSx, h = b.getHeight() * skSy; bmp(cv, "top_an.webp", new RectF(rcx - w / 2, rcy - h / 2, rcx + w / 2, rcy + h / 2), 255); }
+            if (b != null) { float ss = Math.min(skSx, skSy), w = b.getWidth() * ss, h = b.getHeight() * ss; bmp(cv, "top_an.webp", new RectF(rcx - w / 2, rcy - h / 2, rcx + w / 2, rcy + h / 2), 255); }
         }
         float x0 = lang.r.right + dp(6), x1 = right.r.left - dp(6), top = lang.r.top, bot = lang.r.bottom;
         if (showSug) {
@@ -1054,11 +1099,12 @@ public class KeyboardView extends View {
     private void drawIntroSkin(Canvas cv, int W, int H, long t) {
         Bitmap im = skin.intro();
         if (im == null) { drawIntroCover(cv, W, H, t); return; }
-        float sw = im.getWidth(), sh = sw * H / W;
+        float asp = skSy > 0 ? skSx / skSy : 1;   // man ngang keo gian: anh mo cung ti le nhu nen
+        float sw = im.getWidth(), sh = Math.min(im.getHeight(), sw * H / W * asp);
         float sTop = Math.max(0, Math.min(im.getHeight() - sh, Skin.RING_Y - sh * 0.52f));
         Rect src = new Rect(0, (int) sTop, (int) sw, (int) (sTop + sh));
-        float s = W / sw;
-        float cx = Skin.RING_X * s, cy = (Skin.RING_Y - sTop) * s, R = Skin.RING_R * s, seam = Skin.SEAM_X * s;
+        float s = W / sw, sy = H / sh;
+        float cx = Skin.RING_X * s, cy = (Skin.RING_Y - sTop) * sy, R = Skin.RING_R * Math.min(s, sy), seam = Skin.SEAM_X * s;
         float open = t < 680 ? 0 : Fx.ease((t - 680) / 140f);
         int BLUE = 0xFF2EA8FF, BCORE = 0xFFDDF4FF;
         for (int side = 0; side < 2; side++) {
@@ -1090,7 +1136,7 @@ public class KeyboardView extends View {
                 Random r = new Random((int) v[0] + i);
                 float prog = Math.min(1, f * 1.5f - i * 0.1f);
                 if (prog <= 0) continue;
-                float x = v[0] * s + v[2] * prog * 40 * d + (r.nextFloat() * 12 - 6) * d, y = (v[1] - sTop) * s - prog * 28 * d;
+                float x = v[0] * s + v[2] * prog * 40 * d + (r.nextFloat() * 12 - 6) * d, y = (v[1] - sTop) * sy - prog * 28 * d;
                 float rad = (6 + 18 * prog) * d * (0.7f + 0.5f * r.nextFloat());
                 fxr.steamPuff(cv, x, y, rad, 0.6f * (1 - prog));
             }

@@ -238,7 +238,24 @@ public class SettingsActivity extends Activity {
         // ===== 6. GIAO DIEN & HIEU UNG =====
         LinearLayout e = card("Giao diện & hiệu ứng", "✺");
         e.addView(choice("Giao diện", "theme", new String[]{"AKUMA", "Black Shark (vẽ)", "Tối đơn giản", "Sáng"}, 0));
+        e.addView(choice("AKUMA khi xoay ngang", "landfit", new String[]{"Kéo giãn đủ ảnh", "Giữ tỉ lệ (căn giữa)"}, 0));
         e.addView(choice("Màu nhấn", "accent", Prefs.ACCENT_NAMES, 0));
+        e.addView(sub("Ảnh nền bàn phím"));
+        e.addView(tv("Chọn ảnh từ thư viện rồi canh khung cho màn hình dọc và ngang. Ảnh giữ nguyên tỉ lệ, không méo; chọn \"Toàn ảnh\" để không mất chi tiết nào. Áp dụng cho mọi giao diện.", 12, SUB, false));
+        LinearLayout bgr = hrow();
+        bgr.addView(secondary("🖼 Chọn ảnh", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            startActivity(new Intent(SettingsActivity.this, BgCropActivity.class));
+        }}), weight(0));
+        bgr.addView(secondary("✂ Canh lại", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            if (!new java.io.File(getFilesDir(), "bg_src.jpg").exists()) { android.widget.Toast.makeText(SettingsActivity.this, "Chưa có ảnh nền", android.widget.Toast.LENGTH_SHORT).show(); return; }
+            startActivity(new Intent(SettingsActivity.this, BgCropActivity.class).putExtra(BgCropActivity.EXTRA_RECROP, true));
+        }}), weight(dp(8)));
+        bgr.addView(secondary("✕ Bỏ", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            sp.edit().putBoolean("bg_on", false).putLong("bg_ver", System.currentTimeMillis()).apply();
+            android.widget.Toast.makeText(SettingsActivity.this, "Đã bỏ ảnh nền", android.widget.Toast.LENGTH_SHORT).show();
+        }}), weight(dp(8)));
+        e.addView(bgr, full(6));
+        e.addView(choice("Độ tối ảnh nền", "bg_dimi", new String[]{"0%", "15%", "25%", "40%", "55%"}, 2));
         e.addView(toggle("Bật hiệu ứng nhấn phím", "glow", true));
         fxPad = new SkUi.FxPad(this, lex);
         e.addView(fxChoice("Hiệu ứng phím chữ", "fxl", 0, true));
