@@ -1,7 +1,7 @@
 {
-  "versionCode": 26,
-  "versionName": "2.8.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.8.1.apk",
-  "sha256": "37fc5074d09ea3a30c78f5a9f36818ca927f04fa0a9b875310cfe7a7034e9795",
-  "notes": "AKUMA: ký tự phụ nằm trong lòng phím, chữ phím vẽ vector luôn sắc nét."
+  "versionCode": 27,
+  "versionName": "2.8.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.8.2.apk",
+  "sha256": "a78b50928c14e1f49bdf710eebd7ef0184e257d13db298341b8b48c5c4f14809",
+  "notes": "AKUMA dọc: trả lại bộ chữ như 2.7.4; ngang giữ chữ vector sắc nét."
 }

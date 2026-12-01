@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v2.8.2 (code 27) – 2026-12-01
+- AKUMA màn hình dọc: trả lại bộ chữ ảnh gốc và vị trí ký tự phụ như bản 2.7.4. Màn hình ngang giữ chữ vector sắc nét + ký tự phụ trong lòng phím (2.8.1).
+
 ## v2.8.1 (code 26) – 2026-12-01
 - AKUMA: ký tự phụ (số, %, @, #…) ở góc phím giờ nằm **trong lòng phím**, không đè lên viền kim loại — tính theo độ dày viền thật của ảnh nên đúng ở cả màn dọc lẫn ngang.
 - AKUMA: chữ trên phím vẽ bằng **font vector Lexend** (cùng màu, cỡ, vị trí, ánh sáng như bộ chữ ảnh cũ) thay cho ảnh chữ 96×150 → luôn sắc nét, không mờ/nhòe ở mọi kích thước, chiều cao và khi xoay ngang.

@@ -1009,7 +1009,19 @@ public class KeyboardView extends View {
         }
         String l = kk.label;
         if (letters && kk.code > 0 && Character.isLetter((char) kk.code) && shift > 0) l = l.toUpperCase();
-        // chu ve bang font vector (Lexend) theo dung kich thuoc/vi tri bo chu AKUMA: net o moi ti le, khong mo khi co gian
+        // man doc: giu bo chu anh AKUMA goc (nhu 2.7.4)
+        Bitmap g = land() ? null : skin.glyph(l);
+        if (g != null) {
+            float sc = Math.min(r.width() / g.getWidth(), r.height() / g.getHeight());
+            float w = g.getWidth() * sc, h = g.getHeight() * sc;
+            RectF dst = new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2);
+            if (kk.down && !kk.func) { if (yellow == null) yellow = new PorterDuffColorFilter(0xFFFFD23C, PorterDuff.Mode.SRC_IN); pBmp.setColorFilter(yellow); }
+            pBmp.setAlpha(la); cv.drawBitmap(g, null, dst, pBmp); pBmp.setAlpha(255); pBmp.setColorFilter(null);
+            if (kk.hint != null) { pSmall.setTypeface(fontLex); pSmall.setTextSize(dp(8.5f)); pSmall.setColor(Fx.alpha(cHint, labelAlpha)); cv.drawText(kk.hint, r.right - dp(8), r.top + dp(12), pSmall);
+                if (kk.hint2 != null) cv.drawText(kk.hint2, r.left + dp(8), r.top + dp(12), pSmall); }
+            return;
+        }
+        // man ngang (hoac thieu anh chu): font vector Lexend, net o moi ti le
         float gsc = Math.min(r.width() / 96f, r.height() / 150f);
         boolean dn = kk.down && !kk.func;
         pText.setTypeface(fontLex); pText.setTextSize((l.length() > 1 ? 60 : 84) * gsc);
