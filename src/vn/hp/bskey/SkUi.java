@@ -299,6 +299,52 @@ final class SkUi {
     }
 
     /** O thu hieu ung ngay trong Cai dat: phim chu + space + phim xoa, cham de xem, doi lua chon la tu chay mau */
+    /** thanh keo chinh gia tri (kich thuoc hieu ung...): keo ngang, hien % va vong xem truoc kich thuoc */
+    static final class Slider extends View {
+        interface OnChange { void change(int v, boolean done); }
+        private final float d; private final String label; private final int min, max; int value; OnChange cb;
+        private final Paint pf = new Paint(Paint.ANTI_ALIAS_FLAG), pt = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean drag; private Typeface font;
+        Slider(Context c, String label, int min, int max, int value, Typeface tf) {
+            super(c); d = c.getResources().getDisplayMetrics().density; this.label = label; this.min = min; this.max = max; this.value = value; font = tf;
+        }
+        @Override protected void onMeasure(int w, int h) { setMeasuredDimension(View.MeasureSpec.getSize(w), (int) (58 * d)); }
+        private float x0() { return 14 * d; } private float x1() { return getWidth() - 14 * d; }
+        private float pos() { return x0() + (x1() - x0()) * (value - min) / (float) (max - min); }
+        @Override protected void onDraw(Canvas c) {
+            float y = 40 * d, p = pos();
+            pt.setTypeface(font); pt.setTextAlign(Paint.Align.LEFT); pt.setTextSize(14 * d); pt.setColor(0xFFDDE6F0);
+            c.drawText(label, x0() - 4 * d, 17 * d, pt);
+            pt.setTextAlign(Paint.Align.RIGHT); pt.setColor(0xFF3CFF8E); pt.setTextSize(15 * d);
+            c.drawText(value + "%", x1() + 4 * d, 17 * d, pt);
+            pf.setColor(0x33FFFFFF); c.drawRoundRect(x0(), y - 2 * d, x1(), y + 2 * d, 2 * d, 2 * d, pf);
+            pf.setShader(new LinearGradient(x0(), 0, p, 0, 0xFF1E9E5A, 0xFF3CFF8E, Shader.TileMode.CLAMP));
+            c.drawRoundRect(x0(), y - 2.5f * d, p, y + 2.5f * d, 2.5f * d, 2.5f * d, pf); pf.setShader(null);
+            // moc 100%
+            float m = x0() + (x1() - x0()) * (100 - min) / (float) (max - min);
+            pf.setColor(0x88FFFFFF); c.drawRect(m - 0.75f * d, y - 7 * d, m + 0.75f * d, y + 7 * d, pf);
+            float r = (drag ? 13 : 10) * d;
+            pf.setShader(new RadialGradient(p, y, r * 2.2f, 0x663CFF8E, 0x003CFF8E, Shader.TileMode.CLAMP)); c.drawCircle(p, y, r * 2.2f, pf); pf.setShader(null);
+            pf.setColor(0xFF0B0F14); c.drawCircle(p, y, r, pf);
+            pf.setStyle(Paint.Style.STROKE); pf.setStrokeWidth(2.4f * d); pf.setColor(0xFF3CFF8E); c.drawCircle(p, y, r, pf);
+            pf.setStrokeWidth(1.4f * d); c.drawCircle(p, y, r * 0.25f + r * 0.55f * (value - min) / (float) (max - min), pf); pf.setStyle(Paint.Style.FILL);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) { drag = true; getParent().requestDisallowInterceptTouchEvent(true); }
+            if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE || a == MotionEvent.ACTION_UP) {
+                float f = Math.max(0, Math.min(1, (e.getX() - x0()) / (x1() - x0())));
+                int v = Math.round((min + f * (max - min)) / 5f) * 5;
+                if (Math.abs(v - 100) <= 4) v = 100;   // hit vao moc 100%
+                v = Math.max(min, Math.min(max, v));
+                if (v != value) { value = v; performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); if (cb != null) cb.change(v, false); }
+            }
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { drag = false; if (cb != null) cb.change(value, true); }
+            invalidate();
+            return true;
+        }
+    }
+
     static final class FxPad extends View {
         private final float d;
         private final Fx fx; private final FxExtra fxe; private final Sakuga sk;
@@ -343,10 +389,11 @@ final class SkUi {
             if (fxi != Prefs.FX_OFF) {
                 RectF r = rs[i];
                 float kh = Math.min(r.height(), 64 * d);
+                float scl = Prefs.clampSize(sp.getInt(letter ? "fxsl" : "fxsf", 100)) / 100f;
                 if (fxi == 7) {
-                    sk.keyHit(r.centerX(), r.centerY(), kh);
+                    sk.keyHit(r.centerX(), r.centerY(), kh * scl);
                     if (i == 4) sk.word("pon", r.centerX(), r.centerY() - r.height(), 60, -0.14f, 0.8f, Sakuga.FILL, Sakuga.INK);
-                } else live.add(new float[]{r.centerX(), r.centerY(), i == 4 ? r.height() * 1.05f : kh, android.os.SystemClock.uptimeMillis(), fxi == 0 ? 1 : 0, Prefs.fxKind(fxi), rnd.nextInt()});
+                } else live.add(new float[]{r.centerX(), r.centerY(), i == 4 ? r.height() * 1.05f : kh, android.os.SystemClock.uptimeMillis(), fxi == 0 ? 1 : 0, Prefs.fxKind(fxi), rnd.nextInt(), scl});
                 if (live.size() > 8) live.remove(0);
             }
             postInvalidateOnAnimation();
@@ -379,7 +426,10 @@ final class SkUi {
             for (int i = live.size() - 1; i >= 0; i--) {
                 float[] f = live.get(i);
                 long t = now - (long) f[3];
+                boolean scd = f.length > 7 && f[7] != 1;
+                if (scd) { c.save(); c.scale(f[7], f[7], f[0], f[1]); }
                 boolean on = f[5] >= 4 ? fxe.draw(c, (int) f[5], f[0], f[1], f[2], t, (long) f[6]) : fx.press(c, f[0], f[1], f[2], t, f[4] > 0, (long) f[6]);
+                if (scd) c.restore();
                 if (!on) live.remove(i); else anim = true;
             }
             if (sk.draw(c)) anim = true;

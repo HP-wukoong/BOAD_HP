@@ -85,7 +85,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             p = Prefs.load(BsIME.this);
             eng.method = p.method; eng.modernTone = p.modernTone; eng.checkSpelling = p.spell;
             // thiet lap khong lien quan giao dien: khong ve lai ban phim (tranh giat khi go trong Cai dat)
-            if (key.startsWith("sc_") || key.startsWith("card_") || key.startsWith("clip_") || key.startsWith("v") && !key.equals("vi") && !key.startsWith("vib") || key.equals("introsec") || key.equals("learn")
+            if (key.startsWith("sc_") || key.startsWith("card_") || key.startsWith("clip_") || key.startsWith("v") && !key.equals("vi") && !key.startsWith("vib") || key.equals("introsec") || key.equals("learn") || key.equals("fxsl") || key.equals("fxsf")
                 || key.equals("suggest") || key.equals("autocorrect") || key.equals("addtones") || key.equals("predict") || key.equals("autoupdate")) { if (kv != null) kv.setPrefsQuiet(p); return; }
             if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow") || key.equals("onehand") || key.equals("landfit") || key.startsWith("bg_")) applyLayout(); }
             updateLangLabel(false);

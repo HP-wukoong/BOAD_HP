@@ -78,7 +78,7 @@ public class KeyboardView extends View {
         final ArrayList<float[]> trail = new ArrayList<float[]>();
     }
 
-    static final class PressFx { float x, y, kh; long t0; boolean letter; long seed; int kind; }
+    static final class PressFx { float x, y, kh, sc = 1; long t0; boolean letter; long seed; int kind; }
 
     private Listener listener;
     private Prefs prefs = new Prefs();
@@ -2045,7 +2045,8 @@ public class KeyboardView extends View {
         e.letter = fxi == 0;
         e.kind = Prefs.fxKind(fxi);
         e.x = kk.r.centerX(); e.y = kk.r.centerY();
-        if (fxi == 7) { sakuga.keyHit(e.x, e.y, Math.min(kk.r.height(), dp(64))); if (kk.code == K_SPACE || kk.code == K_ENTER) sakuga.word(kk.code == K_ENTER ? "don" : "pon", e.x, e.y - kk.r.height(), 60, -0.14f, 0.8f, Sakuga.FILL, Sakuga.INK); invalidate(); return; }
+        e.sc = (letter ? prefs.fxSizeL : prefs.fxSizeF) / 100f;
+        if (fxi == 7) { sakuga.keyHit(e.x, e.y, Math.min(kk.r.height(), dp(64)) * e.sc); if (kk.code == K_SPACE || kk.code == K_ENTER) sakuga.word(kk.code == K_ENTER ? "don" : "pon", e.x, e.y - kk.r.height(), 60, -0.14f, 0.8f, Sakuga.FILL, Sakuga.INK); invalidate(); return; }
         e.kh = Math.min(kk.r.height(), dp(64));
         if (kk.code == K_SPACE) e.kh = kk.r.height() * 1.05f;
         if (fx.size() > 6) fx.remove(0);
@@ -2056,7 +2057,10 @@ public class KeyboardView extends View {
         boolean any = false;
         for (int i = fx.size() - 1; i >= 0; i--) {
             PressFx e = fx.get(i);
+            boolean sc = e.sc != 1;
+            if (sc) { cv.save(); cv.scale(e.sc, e.sc, e.x, e.y); }   // keo chinh kich thuoc hieu ung: phong deu quanh phim
             boolean live = e.kind >= 4 ? fxe.draw(cv, e.kind, e.x, e.y, e.kh, now - e.t0, e.seed) : fxr.press(cv, e.x, e.y, e.kh, now - e.t0, e.letter, e.seed);
+            if (sc) cv.restore();
             if (!live) fx.remove(i); else any = true;
         }
         if (sakuga.draw(cv)) any = true;

@@ -260,6 +260,8 @@ public class SettingsActivity extends Activity {
         fxPad = new SkUi.FxPad(this, lex);
         e.addView(fxChoice("Hiệu ứng phím chữ", "fxl", 0, true));
         e.addView(fxChoice("Hiệu ứng phím chức năng & space", "fxf", 1, false));
+        e.addView(fxSize("Kích thước hiệu ứng phím chữ", "fxsl", true), full(4));
+        e.addView(fxSize("Kích thước hiệu ứng chức năng & space", "fxsf", false), full(2));
         e.addView(fxPad, full(8));
         e.addView(toggle("Hiệu ứng mở bàn phím", "intro", true));
         e.addView(introSeconds());
@@ -322,6 +324,18 @@ public class SettingsActivity extends Activity {
     }
 
     /** chon hieu ung: bam xoay vong (Tat o cuoi) va chay thu ngay tren o mau */
+    /** keo de chinh kich thuoc hieu ung; vua keo vua xem thu tren o test */
+    private View fxSize(String label, final String key, final boolean letter) {
+        final SkUi.Slider s = new SkUi.Slider(this, label, Prefs.FXS_MIN, Prefs.FXS_MAX, Prefs.clampSize(sp.getInt(key, 100)), lex);
+        final long[] last = {0};
+        s.cb = new SkUi.Slider.OnChange() { public void change(int v, boolean done) {
+            sp.edit().putInt(key, v).apply();
+            long now = android.os.SystemClock.uptimeMillis();
+            if (fxPad != null && (done || now - last[0] > 280)) { last[0] = now; fxPad.demo(letter); }
+        }};
+        return s;
+    }
+
     private View fxChoice(String label, final String key, int def, final boolean letter) {
         LinearLayout r = hrow(); r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, dp(6), 0, dp(6));

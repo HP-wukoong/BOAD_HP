@@ -1,7 +1,7 @@
 {
-  "versionCode": 27,
-  "versionName": "2.8.2",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.8.2.apk",
-  "sha256": "a78b50928c14e1f49bdf710eebd7ef0184e257d13db298341b8b48c5c4f14809",
-  "notes": "AKUMA dọc: trả lại bộ chữ như 2.7.4; ngang giữ chữ vector sắc nét."
+  "versionCode": 28,
+  "versionName": "2.9.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.0.apk",
+  "sha256": "2050623c1c97ca5e12661d8857668fcdfd6dcab2bdf1019b030dfbbb753f5111",
+  "notes": "Kéo chỉnh kích thước hiệu ứng (phím chữ / chức năng & space) 40–250%."
 }

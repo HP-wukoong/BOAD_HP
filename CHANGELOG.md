@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v2.9.0 (code 28) – 2026-12-01
+- **Kéo chỉnh kích thước hiệu ứng** (Cài đặt → Giao diện & hiệu ứng): 2 thanh kéo riêng cho hiệu ứng phím chữ và phím chức năng & space, từ 40% đến 250% (bước 5%, tự hít vào mốc 100%). Vừa kéo vừa xem thử ngay trên ô test; áp dụng tức thì cho bàn phím đang mở, mọi hiệu ứng kể cả Sakuga.
+
 ## v2.8.2 (code 27) – 2026-12-01
 - AKUMA màn hình dọc: trả lại bộ chữ ảnh gốc và vị trí ký tự phụ như bản 2.7.4. Màn hình ngang giữ chữ vector sắc nét + ký tự phụ trong lòng phím (2.8.1).
 

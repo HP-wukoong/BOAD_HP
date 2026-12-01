@@ -40,6 +40,7 @@ public final class Prefs {
     public boolean floating = false;       // ban phim noi
     public int floatX = -1, floatY = -1;   // vi tri ban phim noi (px)
     public int floatWidthPct = 88;
+    public int fxSizeL = 100, fxSizeF = 100;   // kich thuoc hieu ung (%) phim chu / chuc nang
     public int landFit = 0;                // AKUMA man hinh ngang: 0 keo gian du anh, 1 giu ti le (can giua)
     public boolean bgOn = false;           // anh nen tu thu vien
     public String bgP = "", bgL = "";      // vung cat (ti le 0..1 tren anh goc) cho man doc / ngang
@@ -91,6 +92,7 @@ public final class Prefs {
         r.floatX = p.getInt("fx", -1); r.floatY = p.getInt("fy", -1);
         r.floatWidthPct = p.getInt("fw", 88);
         r.landFit = p.getInt("landfit", 0);
+        r.fxSizeL = clampSize(p.getInt("fxsl", 100)); r.fxSizeF = clampSize(p.getInt("fxsf", 100));
         r.bgOn = p.getBoolean("bg_on", false);
         r.bgP = p.getString("bg_p", ""); r.bgL = p.getString("bg_l", "");
         int[] dims = {0, 15, 25, 40, 55};
@@ -110,6 +112,8 @@ public final class Prefs {
     static float[] rect4(String s) {
         try { String[] a = s.split(","); if (a.length != 4) return null; float[] r = new float[4]; for (int i = 0; i < 4; i++) r[i] = Float.parseFloat(a[i]); return r[2] > r[0] && r[3] > r[1] ? r : null; } catch (Throwable t) { return null; }
     }
+    static final int FXS_MIN = 40, FXS_MAX = 250;
+    static int clampSize(int v) { return Math.max(FXS_MIN, Math.min(FXS_MAX, v)); }
     static int clampFx(int v) { return v < 0 || v >= FX_NAMES.length ? 0 : v; }
     /** chi so FX_NAMES -> loai hieu ung FxExtra (0 = Fx goc) */
     static int fxKind(int i) { return i >= 2 && i <= 6 ? i + 2 : i >= 9 && i <= 12 ? i + 1 : 0; }
