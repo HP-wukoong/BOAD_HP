@@ -138,6 +138,7 @@ public class KeyboardView extends View {
         d = c.getResources().getDisplayMetrics().density;
         pText.setTextAlign(Paint.Align.CENTER);
         pSmall.setTextAlign(Paint.Align.CENTER);
+        pText.setSubpixelText(true); pSmall.setSubpixelText(true); pText.setLinearText(false);
         pStroke.setStyle(Paint.Style.STROKE);
         pFx.setStrokeCap(Paint.Cap.ROUND);
         setHapticFeedbackEnabled(false);
@@ -1008,18 +1009,23 @@ public class KeyboardView extends View {
         }
         String l = kk.label;
         if (letters && kk.code > 0 && Character.isLetter((char) kk.code) && shift > 0) l = l.toUpperCase();
-        Bitmap g = skin.glyph(l);
-        if (g != null) {
-            float sc = Math.min(r.width() / g.getWidth(), r.height() / g.getHeight());
-            float w = g.getWidth() * sc, h = g.getHeight() * sc;
-            RectF dst = new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2);
-            if (kk.down && !kk.func) { if (yellow == null) yellow = new PorterDuffColorFilter(0xFFFFD23C, PorterDuff.Mode.SRC_IN); pBmp.setColorFilter(yellow); }
-            pBmp.setAlpha(la); cv.drawBitmap(g, null, dst, pBmp); pBmp.setAlpha(255); pBmp.setColorFilter(null);
-        } else {
-            centerText(cv, l, r.centerX(), r.centerY(), dp(l.length() > 1 ? 14 : 22), fontLex, Fx.alpha(kk.down && !kk.func ? 0xFFFFD23C : GREEN, labelAlpha), true);
+        // chu ve bang font vector (Lexend) theo dung kich thuoc/vi tri bo chu AKUMA: net o moi ti le, khong mo khi co gian
+        float gsc = Math.min(r.width() / 96f, r.height() / 150f);
+        boolean dn = kk.down && !kk.func;
+        pText.setTypeface(fontLex); pText.setTextSize((l.length() > 1 ? 60 : 84) * gsc);
+        pText.setColor(Fx.alpha(dn ? 0xFFFFD23C : 0xFF7DF09E, labelAlpha));
+        pText.setShadowLayer(Math.max(1f, 7 * gsc), 0, 0, Fx.alpha(dn ? 0xFFFFB020 : 0xFF2FD873, 0.55f * labelAlpha));
+        cv.drawText(l, r.centerX(), r.centerY() + 26 * gsc, pText);
+        pText.clearShadowLayer();
+        if (kk.hint != null) {
+            // nam trong long phim (tranh vien kim loai): o long = o phim tru vien ~13px anh goc moi phia
+            RectF in = sk() ? new RectF(r.left + 13 * skSx, r.top + 13 * skSy, r.right - 13 * skSx, r.bottom - 13 * skSy) : r;
+            float hs = Math.min(dp(9), in.height() * 0.24f), pad = Math.max(dp(2), hs * 0.35f);
+            pSmall.setTypeface(fontLex); pSmall.setTextSize(hs); pSmall.setColor(Fx.alpha(cHint, labelAlpha));
+            float hw = pSmall.measureText(kk.hint) / 2, by = in.top + pad + hs * 0.78f;
+            cv.drawText(kk.hint, in.right - pad - hw, by, pSmall);
+            if (kk.hint2 != null) cv.drawText(kk.hint2, in.left + pad + pSmall.measureText(kk.hint2) / 2, by, pSmall);
         }
-        if (kk.hint != null) { pSmall.setTypeface(fontLex); pSmall.setTextSize(dp(8.5f)); pSmall.setColor(Fx.alpha(cHint, labelAlpha)); cv.drawText(kk.hint, r.right - dp(8), r.top + dp(12), pSmall);
-            if (kk.hint2 != null) cv.drawText(kk.hint2, r.left + dp(8), r.top + dp(12), pSmall); }
     }
 
     private void drawToolbarSkin(Canvas cv, int W) {

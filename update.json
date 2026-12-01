@@ -1,7 +1,7 @@
 {
-  "versionCode": 25,
-  "versionName": "2.8.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.8.0.apk",
-  "sha256": "a2fc3104c367b98e31f71fcaf0008e35263213a43d6056ce625a6c128160a518",
-  "notes": "AKUMA ngang hiện đủ ảnh (kéo giãn / giữ tỉ lệ); ảnh nền từ thư viện có canh khung dọc/ngang không méo; sửa lỗi."
+  "versionCode": 26,
+  "versionName": "2.8.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.8.1.apk",
+  "sha256": "37fc5074d09ea3a30c78f5a9f36818ca927f04fa0a9b875310cfe7a7034e9795",
+  "notes": "AKUMA: ký tự phụ nằm trong lòng phím, chữ phím vẽ vector luôn sắc nét."
 }

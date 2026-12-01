@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v2.8.1 (code 26) – 2026-12-01
+- AKUMA: ký tự phụ (số, %, @, #…) ở góc phím giờ nằm **trong lòng phím**, không đè lên viền kim loại — tính theo độ dày viền thật của ảnh nên đúng ở cả màn dọc lẫn ngang.
+- AKUMA: chữ trên phím vẽ bằng **font vector Lexend** (cùng màu, cỡ, vị trí, ánh sáng như bộ chữ ảnh cũ) thay cho ảnh chữ 96×150 → luôn sắc nét, không mờ/nhòe ở mọi kích thước, chiều cao và khi xoay ngang.
+
 ## v2.8.0 (code 25) – 2026-12-01
 - **AKUMA xoay ngang hiện đủ ảnh**: bỏ kiểu phóng to/cắt (bị mờ, mất chi tiết) của 2.7.4. Mặc định **Kéo giãn đủ ảnh** — toàn bộ nền AKUMA hiện nguyên vẹn trên cả bề ngang, phím nằm đúng ô vẽ sẵn như màn dọc; hiệu ứng mở bàn phím cũng giãn theo. Tuỳ chọn **Giữ tỉ lệ (căn giữa)**: bàn phím đúng tỉ lệ gốc, hai bên phủ nền mờ của chính ảnh. (Cài đặt → Giao diện → "AKUMA khi xoay ngang")
 - **Ảnh nền từ thư viện** (Cài đặt → Giao diện → Ảnh nền bàn phím): chọn ảnh, canh khung riêng cho màn dọc và màn ngang theo đúng tỉ lệ thật của bàn phím (kéo/chụm để phóng); ảnh không bao giờ bị kéo méo; nút "Toàn ảnh" giữ trọn ảnh, phần dư phủ nền mờ; "Phủ kín" lấp đầy khung. Có lưới phím xem trước, độ tối ảnh 0–55%, Canh lại / Bỏ ảnh. Dùng được cho mọi giao diện; với AKUMA phím được vẽ khung riêng trên ảnh của bạn. Tự đọc hướng xoay EXIF, ảnh lớn được thu về 2560px.
