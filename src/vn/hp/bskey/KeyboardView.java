@@ -164,6 +164,8 @@ public class KeyboardView extends View {
     boolean bs() { return prefs.theme == 0 || prefs.theme == 1; }
     /** bo phim anh HP (chi man hinh doc) */
     boolean sk() { return prefs.theme == 0 && skin.ok && getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE; }
+    /** AKUMA o man hinh ngang: anh nen khong keo meo (cat vua), mat phim 3 manh + chu cua bo AKUMA tren bo cuc rong */
+    boolean akLand() { return prefs.theme == 0 && skin.ok && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE; }
     private final Skin skin;
     private float skSx = 1, skSy = 1;
     private Typeface fontLex;
@@ -647,6 +649,18 @@ public class KeyboardView extends View {
                 pFill.setColor(0xF20C0E12);
                 cv.drawRoundRect(new RectF(dp(5), keysTop - dp(2), W - dp(5), H - dp(3)), dp(10), dp(10), pFill);
             }
+        } else if (akLand()) {
+            Bitmap b = skin.board();
+            if (b != null) {   // phu kin, giu ti le, lay phan giua anh
+                float s = Math.max((float) W / b.getWidth(), (float) H / b.getHeight());
+                float bw = b.getWidth() * s, bh = b.getHeight() * s;
+                tmpR.set((W - bw) / 2, (H - bh) / 2, (W + bw) / 2, (H + bh) / 2);
+                cv.drawBitmap(b, null, tmpR, pBmp);
+            } else cv.drawColor(cBg);
+            pFill.setColor(0xB80C0E12);
+            cv.drawRoundRect(new RectF(dp(4), keysTop - dp(3), W - dp(4), H - dp(2)), dp(12), dp(12), pFill);
+            pStroke.setColor(0x553CFF8E); pStroke.setStrokeWidth(dp(1));
+            cv.drawRoundRect(new RectF(dp(4), keysTop - dp(3), W - dp(4), H - dp(2)), dp(12), dp(12), pStroke);
         } else if (bs()) {
             if (bg == null || bg.getWidth() != W || bg.getHeight() != H) { try { bg = makeBg(W, H); } catch (Throwable t) { bg = null; } }
             if (bg != null) cv.drawBitmap(bg, 0, 0, null); else cv.drawColor(cBg);
@@ -658,7 +672,7 @@ public class KeyboardView extends View {
             if (t > 0 && !kk.down) anim = true;
             boolean sp = kk.code == K_SPACE && spaceOffset > 0;
             if (sp) { cv.save(); cv.translate(0, spaceOffset); }
-            if (sk()) drawKeySkin(cv, kk, t, now); else if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
+            if (sk() || akLand()) drawKeySkin(cv, kk, t, now); else if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
             if (stripeAlpha > 0 && bs() && kk.emojiIndex < 0 && kk.tab < 0) drawStripes(cv, kk);
             if (sp) cv.restore();
         }
@@ -890,12 +904,12 @@ public class KeyboardView extends View {
 
     private void drawKeySkin(Canvas cv, Key kk, float t, long now) {
         if (kk.emojiIndex >= 0 || kk.tab >= 0) { drawKeyBS(cv, kk, t, now); return; }
-        boolean letters = mode == M_LETTERS;
+        boolean letters = mode == M_LETTERS, board = letters && sk();
         int la = (int) (255 * labelAlpha);
         RectF r = kk.r;
-        // 1. mat phim
+        // 1. mat phim (doc: phim ve san tren anh nen; ngang: mat phim 3 manh co gian)
         String orig = null;
-        if (letters) {
+        if (board) {
             switch (kk.code) {
                 case K_SHIFT: orig = shift > 0 && skin.get("o_shift_up.webp") != null ? "o_shift_up.webp" : "o_shift.webp"; break;
                 case K_DEL: orig = "o_xoa.webp"; break;
@@ -921,6 +935,7 @@ public class KeyboardView extends View {
             return;
         }
         // 2. nhan
+        if (!board && kk.code == K_SHIFT) { drawLabel(cv, kk, now); return; }
         String lab = null;
         if (kk.code == K_TOOL) { drawIcon(cv, kk.tool, r.centerX(), r.centerY(), Math.min(r.width(), r.height()) * 0.5f, GREEN); return; }
         switch (kk.code) {
@@ -934,7 +949,7 @@ public class KeyboardView extends View {
                     : enterLabel.equals("Tiếp") ? "l_tiep.webp" : enterLabel.equals("Xong") ? "l_xong.webp" : null;
                 if (lab == null) { drawLabel(cv, kk, now); return; }
                 break;
-            case K_DEL: if (!letters) { RectF rr = new RectF(r.centerX() - r.height() * 0.5f, r.top, r.centerX() + r.height() * 0.5f, r.bottom); bmp(cv, "o_xoa.webp", rr, la); return; } break;
+            case K_DEL: if (!board) { RectF rr = new RectF(r.centerX() - r.height() * 0.5f, r.top, r.centerX() + r.height() * 0.5f, r.bottom); bmp(cv, "o_xoa.webp", rr, la); return; } break;
             case K_EMOJI: case K_SYM2: drawLabel(cv, kk, now); return;
         }
         if (lab != null) {

@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v2.7.4 (code 24) – 2026-12-01
+- Đổi tên giao diện **"Bộ phím HP (ảnh)" → "AKUMA"**.
+- **AKUMA chạy được khi xoay ngang**: trước đây màn hình ngang tự rơi về giao diện vẽ vì ảnh nền dọc không giãn được. Nay nền AKUMA phủ kín (giữ tỉ lệ, không méo), mặt phím co giãn 3 mảnh của bộ AKUMA, chữ & nhãn (VI/EN, ?123, #+=, space, Đi/Gửi…) đúng tỉ lệ, phím Shift/Xoá theo bộ; bố cục phím rộng vừa màn hình ngang.
+
 ## v2.7.3 (code 23) – 2026-12-01
 - **Sửa vệt sáng xanh kẹt ở phím q**: chạm phím mép trái rồi vuốt ra mép màn hình (cử chỉ Quay lại của hệ thống) làm hệ thống huỷ thao tác chạm, vệt gõ vuốt không được xoá và nằm lại trên bàn phím. Nay huỷ chạm sẽ xoá vệt; ẩn bàn phím cũng xoá mọi trạng thái chạm dở.
 

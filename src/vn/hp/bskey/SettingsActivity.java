@@ -237,7 +237,7 @@ public class SettingsActivity extends Activity {
 
         // ===== 6. GIAO DIEN & HIEU UNG =====
         LinearLayout e = card("Giao diện & hiệu ứng", "✺");
-        e.addView(choice("Giao diện", "theme", new String[]{"Bộ phím HP (ảnh)", "Black Shark (vẽ)", "Tối đơn giản", "Sáng"}, 0));
+        e.addView(choice("Giao diện", "theme", new String[]{"AKUMA", "Black Shark (vẽ)", "Tối đơn giản", "Sáng"}, 0));
         e.addView(choice("Màu nhấn", "accent", Prefs.ACCENT_NAMES, 0));
         e.addView(toggle("Bật hiệu ứng nhấn phím", "glow", true));
         fxPad = new SkUi.FxPad(this, lex);
