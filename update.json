@@ -1,9 +1,9 @@
 {
-  "versionCode": 31,
-  "versionName": "2.9.3",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.3.apk",
-  "sha256": "c6127515a2d64c0745b6a29c9aac7d4abd168de3be8665c6da761cabae53141f",
-  "notes": "Giữ F nhập dấu _; nửa vòng VI/EN đối xứng; đổi PIN; nối Firebase đếm lượt tải.",
+  "versionCode": 32,
+  "versionName": "2.9.4",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.4.apk",
+  "sha256": "10c6c8e3d9df6061b620319071ec560a90a9a509a4350df8a2689cc6e3a340e8",
+  "notes": "Nút VI/EN: EN là nửa vòng còn lại, ghép thành 1 vòng tròn.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

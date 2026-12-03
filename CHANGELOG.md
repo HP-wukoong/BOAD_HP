@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v2.9.4 (code 32) – 2026-12-03
+- AKUMA nút VI/EN: EN giờ là **nửa vòng còn lại** của vòng tròn (VI cung trên-trái 40°→220°, EN cung dưới-phải 220°→40°) — ghép 2 trạng thái lại thành đúng 1 vòng tròn khép kín; nửa vòng VI được xoá sạch khi ở EN.
+
 ## v2.9.3 (code 31) – 2026-12-03
 - Giữ phím **F** giờ nhập **dấu gạch dưới _** (thay cho gạch giữa –).
 - AKUMA: khi chuyển **EN**, nửa vòng vàng ở nút VI/EN lật đối xứng sang bên phải; VI giữ nửa vòng bên trái như cũ.
