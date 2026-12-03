@@ -23,7 +23,7 @@ import java.security.MessageDigest;
  */
 public final class Stats {
     public static final String OWNER = "Nguyễn Hồ Hoài Phúc";
-    static final String PIN_HASH = "f5b9e52b7d9e7231ba2d037809724a3af485dfdc5f4bacb5d2d07f12eb790b4e";
+    static final String PIN_HASH = "e0683d66480fe6d9c23c1ec4c6f770b455a25f7401395ca04973587ce228cb7d";
     private static final long RETRY = 6L * 3600 * 1000;
     private static volatile boolean running;
 
@@ -98,10 +98,26 @@ public final class Stats {
         }}, "gboad-stats-report").start();
     }
 
+    /** dia chi database: "statsDb" (chuoi hoac mang) trong update.json; thu lan luot, nho dia chi dung duoc */
     private static String dbUrl(SharedPreferences sp) {
         String j = sp.getString("upd_json", null);
         if (j == null) { try { refreshManifest(sp); } catch (Throwable ignored) { } j = sp.getString("upd_json", null); }
-        try { String u = new JSONObject(j).optString("statsDb", "").trim(); while (u.endsWith("/")) u = u.substring(0, u.length() - 1); return u.startsWith("https://") ? u : ""; } catch (Throwable t) { return ""; }
+        java.util.ArrayList<String> c = new java.util.ArrayList<String>();
+        try {
+            JSONObject o = new JSONObject(j);
+            JSONArray a = o.optJSONArray("statsDb");
+            if (a != null) for (int i = 0; i < a.length(); i++) c.add(a.optString(i)); else c.add(o.optString("statsDb", ""));
+        } catch (Throwable t) { return ""; }
+        java.util.ArrayList<String> ok = new java.util.ArrayList<String>();
+        for (String u : c) { u = u.trim(); while (u.endsWith("/")) u = u.substring(0, u.length() - 1); if (u.startsWith("https://")) ok.add(u); }
+        if (ok.isEmpty()) return "";
+        String good = sp.getString("st_db", "");
+        if (ok.contains(good)) return good;
+        if (ok.size() == 1) return ok.get(0);
+        for (String u : ok) {
+            try { if (http("GET", u + "/stats/total.json", null, null, new StringBuilder()) == 200) { sp.edit().putString("st_db", u).apply(); return u; } } catch (Throwable ignored) { }
+        }
+        return ok.get(0);
     }
 
     private static void refreshManifest(SharedPreferences sp) throws Exception {

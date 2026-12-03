@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## v2.9.3 (code 31) – 2026-12-03
+- Giữ phím **F** giờ nhập **dấu gạch dưới _** (thay cho gạch giữa –).
+- AKUMA: khi chuyển **EN**, nửa vòng vàng ở nút VI/EN lật đối xứng sang bên phải; VI giữ nửa vòng bên trái như cũ.
+- Đổi mã PIN mục quản lý của chủ sở hữu.
+- Đếm lượt tải: kết nối database Firebase `gboad-hp` (tự dò đúng địa chỉ vùng của database).
+
 ## v2.9.2 (code 30) – 2026-12-03
 - **Ấn ký chủ sở hữu**: "© 2026 GBOAD HP · Chủ sở hữu: Nguyễn Hồ Hoài Phúc" trong app (thẻ Cập nhật), trong thông tin APK (manifest), README và LICENSE.
 - **Đếm lượt tải — mỗi máy 1 lần** (Firebase): mã máy băm một chiều, cài lại/xoá dữ liệu app không bị tính trùng; tự đếm nền khi có mạng. Địa chỉ database cấu hình qua `update.json` (không cần ra bản mới).

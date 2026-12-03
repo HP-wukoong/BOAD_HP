@@ -311,7 +311,7 @@ public class KeyboardView extends View {
 
     // ky tu dac biet nhan giu kieu Gboard
     static final String[] SYM_R1 = {"%", "\\", "|", "=", "[", "]", "<", ">", "{", "}"};
-    static final String[] SYM_R2 = {"@", "#", "đ", "–", "&", "-", "+", "(", ")"};
+    static final String[] SYM_R2 = {"@", "#", "đ", "_", "&", "-", "+", "(", ")"};
     static final String[] SYM_R3 = {"*", "\"", "'", ":", ";", "!", "?"};
 
     private Key symKey(char c, String sy) {
@@ -1060,6 +1060,10 @@ public class KeyboardView extends View {
         chips.clear();
         if (trSrc != null) { pFill.setColor(0xF00B0D10); cv.drawRect(0, 0, W, toolbarH, pFill); drawTranslateBar(cv, dp(6), W - dp(6), dp(6), toolbarH - dp(6), GREEN); return; }
         Chip lang = new Chip(); lang.action = A_LANG; lang.r.set(sbox("top_logo")); chips.add(lang);
+        if (!prefs.vietnamese && userBg() == null) {   // EN: nua vong vang doi xung (lat ngang) so voi VI
+            Bitmap ring = skin.get("lang_en_ring.webp");
+            if (ring != null) cv.drawBitmap(ring, null, new RectF(75 * skSx, 44 * skSy, 151 * skSx, 120 * skSy), pBmp);
+        }
         centerText(cv, prefs.vietnamese ? "VI" : "EN", lang.r.centerX(), lang.r.centerY(), lang.r.height() * 0.3f, fontLex, GREEN, true);
         boolean showSug = suggestions != null && !suggestions.isEmpty() && !toolsForced;
         Chip right = new Chip(); right.action = showSug ? A_TOOLS : A_HIDE; right.r.set(sbox("top_an")); chips.add(right);

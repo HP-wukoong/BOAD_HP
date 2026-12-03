@@ -1,9 +1,13 @@
 {
-  "versionCode": 30,
-  "versionName": "2.9.2",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.2.apk",
-  "sha256": "db3abbef17a9b8e48d0a540a4286c1d6b3911d7f1d94d4d7a1a5012c1de6ea5d",
-  "notes": "Ấn ký chủ sở hữu Nguyễn Hồ Hoài Phúc; đếm lượt tải mỗi máy 1 lần (mục quản lý có PIN).",
-  "statsDb": "",
+  "versionCode": 31,
+  "versionName": "2.9.3",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.3.apk",
+  "sha256": "c6127515a2d64c0745b6a29c9aac7d4abd168de3be8665c6da761cabae53141f",
+  "notes": "Giữ F nhập dấu _; nửa vòng VI/EN đối xứng; đổi PIN; nối Firebase đếm lượt tải.",
+  "statsDb": [
+    "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "https://gboad-hp-default-rtdb.firebaseio.com",
+    "https://gboad-hp-default-rtdb.europe-west1.firebasedatabase.app"
+  ],
   "owner": "Nguyễn Hồ Hoài Phúc"
 }
