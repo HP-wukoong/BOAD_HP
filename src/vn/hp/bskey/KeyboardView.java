@@ -948,6 +948,16 @@ public class KeyboardView extends View {
 
     private PorterDuffColorFilter yellow;
 
+    /** ve bieu tuong anh giu ti le, toi da fw x fh phan cua o phim, can giua */
+    private boolean iconFit(Canvas cv, String name, RectF r, float fw, float fh, int alpha) {
+        Bitmap b = skin.get(name);
+        if (b == null) return false;
+        float sc = Math.min(r.width() * fw / b.getWidth(), r.height() * fh / b.getHeight());
+        float w = b.getWidth() * sc, h = b.getHeight() * sc;
+        bmp(cv, name, new RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2), alpha);
+        return true;
+    }
+
     private void drawKeySkin(Canvas cv, Key kk, float t, long now) {
         if (kk.emojiIndex >= 0 || kk.tab >= 0) { drawKeyBS(cv, kk, t, now); return; }
         boolean letters = mode == M_LETTERS, board = letters && sk() && userBg() == null;
@@ -989,13 +999,19 @@ public class KeyboardView extends View {
             case K_NUM: lab = "l_123.webp"; break;
             case K_SYM: lab = "l_ky_hieu.webp"; break;
             case K_ABC: lab = "l_ABC.webp"; break;
-            case K_SPACE: lab = prefs.vietnamese ? "l_space_vi.webp" : "l_space_en.webp"; break;
+            case K_SPACE: { // bieu tuong [ SPACE ] cua bo AKUMA thay cho chu "Tieng Viet"
+                if (iconFit(cv, "l_space_ic.webp", r, 0.72f, 0.40f, la)) {
+                    if (letters) { pSmall.setTypeface(fontLex); pSmall.setTextSize(dp(7.5f)); pSmall.setColor(Fx.alpha(now - langFlashAt < 1200 ? cAccent : cHint, labelAlpha)); cv.drawText(langLabel, r.centerX(), r.top + r.height() * 0.22f, pSmall); }
+                    return;
+                }
+                lab = prefs.vietnamese ? "l_space_vi.webp" : "l_space_en.webp"; break;
+            }
             case K_ENTER:
                 lab = enterLabel.equals("Gửi") ? "l_gui.webp" : enterLabel.equals("Tìm") ? "l_tim.webp" : enterLabel.equals("Đi") ? "l_di.webp"
                     : enterLabel.equals("Tiếp") ? "l_tiep.webp" : enterLabel.equals("Xong") ? "l_xong.webp" : null;
                 if (lab == null) { drawLabel(cv, kk, now); return; }
                 break;
-            case K_DEL: if (!board) { RectF rr = new RectF(r.centerX() - r.height() * 0.5f, r.top, r.centerX() + r.height() * 0.5f, r.bottom); bmp(cv, "o_xoa.webp", rr, la); return; } break;
+            case K_DEL: if (!board) { if (!iconFit(cv, "l_xoa.webp", r, 0.62f, 0.42f, la)) drawLabel(cv, kk, now); return; } break;
             case K_EMOJI: case K_SYM2: drawLabel(cv, kk, now); return;
         }
         if (lab != null) {

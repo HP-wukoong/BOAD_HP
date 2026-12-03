@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v2.9.1 (code 29) – 2026-12-03
+- AKUMA: sửa phím **Xoá** vẽ lỗi ở bàn số/ký hiệu (lộ cả mảng viền ảnh nền) — giờ là khung phím chuẩn + biểu tượng ⌫ tách riêng từ bộ AKUMA.
+- AKUMA: phím cách ở bàn số/ký hiệu bỏ chữ "Tiếng Việt", thay bằng biểu tượng **[ SPACE ]** của bộ phím (dùng chung cho ảnh nền riêng).
+
 ## v2.9.0 (code 28) – 2026-12-01
 - **Kéo chỉnh kích thước hiệu ứng** (Cài đặt → Giao diện & hiệu ứng): 2 thanh kéo riêng cho hiệu ứng phím chữ và phím chức năng & space, từ 40% đến 250% (bước 5%, tự hít vào mốc 100%). Vừa kéo vừa xem thử ngay trên ô test; áp dụng tức thì cho bàn phím đang mở, mọi hiệu ứng kể cả Sakuga.
 

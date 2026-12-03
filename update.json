@@ -1,7 +1,7 @@
 {
-  "versionCode": 28,
-  "versionName": "2.9.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.0.apk",
-  "sha256": "2050623c1c97ca5e12661d8857668fcdfd6dcab2bdf1019b030dfbbb753f5111",
-  "notes": "Kéo chỉnh kích thước hiệu ứng (phím chữ / chức năng & space) 40–250%."
+  "versionCode": 29,
+  "versionName": "2.9.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.1.apk",
+  "sha256": "b746fb573a5ccf6103ce5f998ceb8da954abcebad9f0edb081dffb5b70adb45d",
+  "notes": "AKUMA: sửa phím Xoá vẽ lỗi ở bàn số; phím cách dùng biểu tượng SPACE thay chữ Tiếng Việt."
 }
