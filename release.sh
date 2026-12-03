@@ -19,8 +19,13 @@ SHA=$(sha256sum "releases/$APK" | cut -d' ' -f1)
 python3 - "$CODE" "$NAME" "$APK" "$SHA" "$NOTES" <<'PY'
 import json, sys
 c, n, apk, sha, notes = sys.argv[1:]
-json.dump({"versionCode": int(c), "versionName": n,
+try: old = json.load(open("update.json"))
+except Exception: old = {}
+old.update({"versionCode": int(c), "versionName": n,
            "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/" + apk,
-           "sha256": sha, "notes": notes}, open("update.json", "w"), ensure_ascii=False, indent=2)
+           "sha256": sha, "notes": notes})
+old.setdefault("statsDb", "")
+old["owner"] = "Nguyễn Hồ Hoài Phúc"
+json.dump(old, open("update.json", "w"), ensure_ascii=False, indent=2)
 PY
 echo "Xong v$NAME (code $CODE). Them dong vao CHANGELOG.md roi: git add -A && git commit -m 'v$NAME' && git push"

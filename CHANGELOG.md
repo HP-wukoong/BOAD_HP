@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v2.9.2 (code 30) – 2026-12-03
+- **Ấn ký chủ sở hữu**: "© 2026 GBOAD HP · Chủ sở hữu: Nguyễn Hồ Hoài Phúc" trong app (thẻ Cập nhật), trong thông tin APK (manifest), README và LICENSE.
+- **Đếm lượt tải — mỗi máy 1 lần** (Firebase): mã máy băm một chiều, cài lại/xoá dữ liệu app không bị tính trùng; tự đếm nền khi có mạng. Địa chỉ database cấu hình qua `update.json` (không cần ra bản mới).
+- **Mục quản lý chỉ chủ sở hữu**: giữ lâu dòng ©… → nhập mã PIN → xem số máy đã cài + tổng lượt tải APK trên GitHub.
+
 ## v2.9.1 (code 29) – 2026-12-03
 - AKUMA: sửa phím **Xoá** vẽ lỗi ở bàn số/ký hiệu (lộ cả mảng viền ảnh nền) — giờ là khung phím chuẩn + biểu tượng ⌫ tách riêng từ bộ AKUMA.
 - AKUMA: phím cách ở bàn số/ký hiệu bỏ chữ "Tiếng Việt", thay bằng biểu tượng **[ SPACE ]** của bộ phím (dùng chung cho ảnh nền riêng).

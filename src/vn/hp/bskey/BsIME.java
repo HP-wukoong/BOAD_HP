@@ -102,6 +102,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         p = Prefs.load(this);
         ud = UserDict.get(this);
         Lexicon.loadAsync(this, p.modernTone);
+        Stats.ping(this);
     }
 
     @Override public void onDestroy() {

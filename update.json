@@ -1,7 +1,9 @@
 {
-  "versionCode": 29,
-  "versionName": "2.9.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.1.apk",
-  "sha256": "b746fb573a5ccf6103ce5f998ceb8da954abcebad9f0edb081dffb5b70adb45d",
-  "notes": "AKUMA: sửa phím Xoá vẽ lỗi ở bàn số; phím cách dùng biểu tượng SPACE thay chữ Tiếng Việt."
+  "versionCode": 30,
+  "versionName": "2.9.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.2.apk",
+  "sha256": "db3abbef17a9b8e48d0a540a4286c1d6b3911d7f1d94d4d7a1a5012c1de6ea5d",
+  "notes": "Ấn ký chủ sở hữu Nguyễn Hồ Hoài Phúc; đếm lượt tải mỗi máy 1 lần (mục quản lý có PIN).",
+  "statsDb": "",
+  "owner": "Nguyễn Hồ Hoài Phúc"
 }

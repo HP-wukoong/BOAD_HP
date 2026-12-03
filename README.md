@@ -1,5 +1,7 @@
 # BOAD_HP – GBOAD HP
 
+**Chủ sở hữu:** Nguyễn Hồ Hoài Phúc (GitHub [HP-wukoong](https://github.com/HP-wukoong)) · © 2026 · Bảo lưu mọi quyền.
+
 Bàn phím Android **tiếng Việt + tiếng Anh** theo phong cách **Black Shark**, viết bằng Java thuần (không có thư viện native) nên chạy được trên máy chỉ hỗ trợ 64-bit như **vivo X200 Pro mini / OriginOS**.
 
 ## Tải về
@@ -63,3 +65,9 @@ Giao diện được vẽ lại bằng code theo phong cách Black Shark, không
 ## Ghi công
 - Nút, công tắc và hiệu ứng anime trong Cài đặt / hiệu ứng nhấn "Sakuga" chuyển thể từ [Sakuga VFX](https://github.com/finktheartist/sakuga-vfx) của Justin Finkelman — giấy phép MIT.
 - Nhận dạng giọng nói ngoại tuyến: [Vosk](https://github.com/alphacep/vosk-api) (Apache-2.0) + mô hình `vosk-model-small-vn-0.4` (tải về máy khi người dùng bấm), gọi qua [JNA](https://github.com/java-native-access/jna) (Apache-2.0).
+
+## Bản quyền
+© 2026 **Nguyễn Hồ Hoài Phúc**. Bảo lưu mọi quyền. Ứng dụng, mã nguồn, giao diện AKUMA và tài nguyên đi kèm thuộc sở hữu của tác giả; không sao chép, phân phối lại hoặc sử dụng thương mại khi chưa có sự đồng ý bằng văn bản. Xem [LICENSE](LICENSE).
+
+## Đếm lượt tải (chủ sở hữu)
+Mỗi máy được tính 1 lần (mã máy băm một chiều, không thu thập thông tin cá nhân) vào Firebase Realtime Database; địa chỉ đặt ở trường `statsDb` trong `update.json`, luật bảo mật ở [`firebase.rules.json`](firebase.rules.json). Xem số liệu: mở app → thẻ *Cập nhật* → **giữ lâu dòng "© … Chủ sở hữu"** → nhập mã PIN.

@@ -52,7 +52,7 @@ public class SettingsActivity extends Activity {
         build();
     }
 
-    @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(true); refreshPerms(); refreshVosk(); }
+    @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(true); refreshPerms(); refreshVosk(); Stats.ping(this); }
 
     private TextView updStatus;
     private SkUi.Button updBtn;
@@ -293,6 +293,11 @@ public class SettingsActivity extends Activity {
         up.addView(updBtn, full(10));
         up.addView(toggle("Tự tải & cài bản mới", "autoupdate", true));
         up.addView(tv("Nguồn: " + Updater.REPO_URL, 11, SUB, false));
+        // an ky chu so huu; giu lau de vao muc quan ly (can ma PIN)
+        TextView own = tv("© 2026 GBOAD HP · Chủ sở hữu: " + Stats.OWNER, 12, 0xFF3DFFB0, false);
+        own.setPadding(0, dp(8), 0, dp(2));
+        own.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { ownerLogin(); return true; } });
+        up.addView(own);
 
         // ---- thu go ----
         LinearLayout tr = card("Thử gõ", "✎");
@@ -334,6 +339,34 @@ public class SettingsActivity extends Activity {
             if (fxPad != null && (done || now - last[0] > 280)) { last[0] = now; fxPad.demo(letter); }
         }};
         return s;
+    }
+
+    // ===== quan ly cua chu so huu =====
+    private void ownerLogin() {
+        final android.widget.EditText pin = new android.widget.EditText(this);
+        pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setHint("Mã PIN chủ sở hữu"); pin.setGravity(Gravity.CENTER); pin.setTextSize(20);
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+            .setTitle("Quản lý — " + Stats.OWNER).setView(pin)
+            .setPositiveButton("Mở", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
+                if (Stats.checkPin(pin.getText().toString())) ownerPanel();
+                else android.widget.Toast.makeText(SettingsActivity.this, "Sai mã PIN", android.widget.Toast.LENGTH_SHORT).show();
+            }})
+            .setNegativeButton("Huỷ", null).show();
+    }
+
+    private void ownerPanel() {
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+            .setTitle("📊 Lượt tải GBOAD HP").setMessage("Đang lấy số liệu…").setPositiveButton("Đóng", null).show();
+        Stats.report(this, new Stats.Cb() { public void done(Stats.Report r) {
+            StringBuilder s = new StringBuilder();
+            s.append("Số máy đã cài (mỗi máy tính 1 lần): ").append(r.devices >= 0 ? String.valueOf(r.devices) : "—").append("\n");
+            if (r.error != null) s.append("⚠ ").append(r.error).append("\n");
+            s.append("\nLượt tải file APK trên trang Releases GitHub (tính cả tải lại): ").append(r.githubDownloads >= 0 ? String.valueOf(r.githubDownloads) : "—").append("\n");
+            s.append("\nMáy này: ").append(r.thisCounted ? "đã được đếm ✓" : "chưa đếm (sẽ tự đếm khi có mạng)");
+            s.append("\n\nChủ sở hữu: ").append(Stats.OWNER);
+            try { dlg.setMessage(s.toString()); } catch (Throwable ignored) { }
+        }});
     }
 
     private View fxChoice(String label, final String key, int def, final boolean letter) {

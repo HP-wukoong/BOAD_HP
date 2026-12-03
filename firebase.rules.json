@@ -1,0 +1,19 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "installs": {
+      "$id": {
+        ".write": "!data.exists()",
+        ".validate": "newData.isNumber() && $id.matches(/^[0-9a-f]{32}$/)"
+      }
+    },
+    "stats": {
+      "total": {
+        ".read": true,
+        ".write": "data.exists() ? newData.val() == data.val() + 1 : newData.val() == 1",
+        ".validate": "newData.isNumber()"
+      }
+    }
+  }
+}
