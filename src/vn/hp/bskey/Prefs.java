@@ -41,6 +41,7 @@ public final class Prefs {
     public int floatX = -1, floatY = -1;   // vi tri ban phim noi (px)
     public int floatWidthPct = 88;
     public int fxSizeL = 100, fxSizeF = 100;   // kich thuoc hieu ung (%) phim chu / chuc nang
+    public int echoMode = 0;              // o xem chu dang nhap: 0 tu dong (ngang/game), 1 luon, 2 tat
     public int landFit = 0;                // AKUMA man hinh ngang: 0 keo gian du anh, 1 giu ti le (can giua)
     public boolean bgOn = false;           // anh nen tu thu vien
     public String bgP = "", bgL = "";      // vung cat (ti le 0..1 tren anh goc) cho man doc / ngang
@@ -92,6 +93,7 @@ public final class Prefs {
         r.floatX = p.getInt("fx", -1); r.floatY = p.getInt("fy", -1);
         r.floatWidthPct = p.getInt("fw", 88);
         r.landFit = p.getInt("landfit", 0);
+        r.echoMode = p.getInt("echo", 0);
         r.fxSizeL = clampSize(p.getInt("fxsl", 100)); r.fxSizeF = clampSize(p.getInt("fxsf", 100));
         r.bgOn = p.getBoolean("bg_on", false);
         r.bgP = p.getString("bg_p", ""); r.bgL = p.getString("bg_l", "");

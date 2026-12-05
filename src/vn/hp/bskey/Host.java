@@ -14,14 +14,29 @@ final class Host extends FrameLayout {
     /** AKUMA man ngang kieu "giu ti le": rong toi da cua ban phim (0 = khong gioi han); hai ben ve nen mo */
     int maxKw = 0; android.graphics.Bitmap sideBg; int sideDim = 0x99000000;
     private android.graphics.Bitmap sideSmall;
+    /** o xem chu dang nhap (tren ban phim) */
+    View echo;
+    /** vung tai tho / camera o man ngang: ban phim tran vien, phim lui vao vung an toan, nen phu kin */
+    int padL, padR; int padColor = 0xFF0B0D10;
     private final android.graphics.Paint sp = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
 
     Host(Context c) { super(c); setClipChildren(false); setWillNotDraw(false); }
 
+    @Override public android.view.WindowInsets onApplyWindowInsets(android.view.WindowInsets in) {
+        int l = 0, rr = 0;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) { l = in.getDisplayCutout().getSafeInsetLeft(); rr = in.getDisplayCutout().getSafeInsetRight(); }
+            l = Math.max(l, in.getSystemWindowInsetLeft()); rr = Math.max(rr, in.getSystemWindowInsetRight());
+        } catch (Throwable ignored) { }
+        if (l != padL || rr != padR) { padL = l; padR = rr; requestLayout(); }
+        return super.onApplyWindowInsets(in);
+    }
+
     @Override protected void onDraw(android.graphics.Canvas cv) {
         if (floating || getChildCount() == 0) return;
         View k = getChildAt(0);
-        if (k.getWidth() >= getWidth() || sideBg == null) return;
+        if (k.getWidth() >= getWidth()) return;
+        if (sideBg == null) { cv.drawColor(padColor); return; }
         // nen mo: anh thu nho roi phong to lai (mo nhanh, khong ton CPU)
         if (sideSmall == null) { try { int w = Math.max(8, sideBg.getWidth() / 24), h = Math.max(8, sideBg.getHeight() / 24); sideSmall = android.graphics.Bitmap.createScaledBitmap(sideBg, w, h, true); } catch (Throwable t) { return; } }
         float W = getWidth(), H = getHeight();
@@ -37,7 +52,7 @@ final class Host extends FrameLayout {
         View k = getChildAt(0);
         for (int i = 1; i < getChildCount(); i++) {
             View o = getChildAt(i);
-            if (o.getVisibility() == GONE || o == side) continue;
+            if (o.getVisibility() == GONE || o == side || o == echo) continue;
             o.measure(MeasureSpec.makeMeasureSpec(k.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(k.getMeasuredHeight(), MeasureSpec.EXACTLY));
         }
     }
@@ -45,7 +60,7 @@ final class Host extends FrameLayout {
         View k = getChildAt(0);
         for (int i = 1; i < getChildCount(); i++) {
             View o = getChildAt(i);
-            if (o.getVisibility() == GONE || o == side) continue;
+            if (o.getVisibility() == GONE || o == side || o == echo) continue;
             o.layout(k.getLeft(), k.getTop(), k.getRight(), k.getBottom());
         }
     }
@@ -54,13 +69,15 @@ final class Host extends FrameLayout {
         if (getChildCount() == 0) { super.onMeasure(wSpec, hSpec); return; }
         if (!floating) {
             View k = getChildAt(0);
-            int W = MeasureSpec.getSize(wSpec);
+            int Wall = MeasureSpec.getSize(wSpec), W = Math.max(1, Wall - padL - padR);
             int kw = oneHand != 0 ? W * ohPct / 100 : W;
             if (maxKw > 0) kw = Math.min(kw, maxKw);
             k.measure(MeasureSpec.makeMeasureSpec(kw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(hSpec), MeasureSpec.getMode(hSpec) == MeasureSpec.UNSPECIFIED ? MeasureSpec.UNSPECIFIED : MeasureSpec.AT_MOST));
             measureOverlay();
             if (side != null && side.getVisibility() != GONE) side.measure(MeasureSpec.makeMeasureSpec(W - kw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(k.getMeasuredHeight(), MeasureSpec.EXACTLY));
-            setMeasuredDimension(W, k.getMeasuredHeight());
+            int eh = 0;
+            if (echo != null && echo.getVisibility() != GONE) { echo.measure(MeasureSpec.makeMeasureSpec(Wall, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)); eh = echo.getMeasuredHeight(); }
+            setMeasuredDimension(Wall, eh + k.getMeasuredHeight());
             return;
         }
         int W = MeasureSpec.getSize(wSpec);
@@ -77,10 +94,12 @@ final class Host extends FrameLayout {
         if (getChildCount() == 0) return;
         if (!floating) {
             View k = getChildAt(0);
-            int W = r - l, kw = k.getMeasuredWidth(), kh = k.getMeasuredHeight();
-            int kx = oneHand == 2 ? W - kw : oneHand == 1 ? 0 : (W - kw) / 2;
-            k.layout(kx, 0, kx + kw, kh);
-            if (side != null && side.getVisibility() != GONE) { int sx = oneHand == 2 ? 0 : kw; side.layout(sx, 0, sx + side.getMeasuredWidth(), kh); }
+            int Wall = r - l, W = Math.max(1, Wall - padL - padR), kw = k.getMeasuredWidth(), kh = k.getMeasuredHeight();
+            int eh = 0;
+            if (echo != null && echo.getVisibility() != GONE) { eh = echo.getMeasuredHeight(); echo.layout(0, 0, Wall, eh); }
+            int kx = padL + (oneHand == 2 ? W - kw : oneHand == 1 ? 0 : (W - kw) / 2);
+            k.layout(kx, eh, kx + kw, eh + kh);
+            if (side != null && side.getVisibility() != GONE) { int sx = padL + (oneHand == 2 ? 0 : kw); side.layout(sx, eh, sx + side.getMeasuredWidth(), eh + kh); }
             invalidate();
             layoutOverlay();
             return;

@@ -182,6 +182,21 @@ public class StickerActivity extends Activity {
     private boolean optSquare = false, optOutline = true;
     private String caption = "";
 
+    private float cropAspect = 0;   // 0 = theo anh goc
+
+    /** cat theo vung nguoi dung chon (co the vuot ra ngoai anh -> phan do trong suot) */
+    private static Bitmap cropOut(Bitmap s, float[] c) {
+        if (c == null) return s;
+        float iw = s.getWidth(), ih = s.getHeight();
+        float cw = (c[2] - c[0]) * iw, ch = (c[3] - c[1]) * ih;
+        if (cw < 4 || ch < 4) return s;
+        float k = Math.min(1f, 1024f / Math.max(cw, ch));
+        Bitmap o = Bitmap.createBitmap(Math.max(1, Math.round(cw * k)), Math.max(1, Math.round(ch * k)), Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(o);
+        cv.drawBitmap(s, null, new android.graphics.RectF(-c[0] * iw * k, -c[1] * ih * k, (iw - c[0] * iw) * k, (ih - c[1] * ih) * k), new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+        return o;
+    }
+
     private void showCreator(Bitmap bm) {
         src = bm;
         LinearLayout root = new LinearLayout(this);
@@ -192,45 +207,88 @@ public class StickerActivity extends Activity {
         root.setBackground(bg);
         TextView t = new TextView(this); t.setText("Tạo nhãn dán"); t.setTextColor(0xFFFFFFFF); t.setTextSize(20); t.setTypeface(font, Typeface.BOLD);
         root.addView(t);
+        TextView hint = new TextView(this); hint.setText("Kéo ảnh để chọn vùng · chụm 2 ngón để phóng to/thu nhỏ"); hint.setTextColor(0x99FFFFFF); hint.setTextSize(12); hint.setTypeface(font);
+        root.addView(hint);
+        // khung cat: keo / chum ngon de chon vung
+        final BgCropActivity.CropView crop = new BgCropActivity.CropView(this);
+        crop.grid = false;
+        GradientDrawable chk = new GradientDrawable(); chk.setColor(0xFF1A1F29); chk.setCornerRadius(px(18));
+        crop.setBackground(chk);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, px(250)); ip.topMargin = px(8);
+        root.addView(crop, ip);
+        // ti le khung
+        LinearLayout ar = new LinearLayout(this); ar.setGravity(Gravity.CENTER_VERTICAL);
+        final String[] an = {"Gốc", "1:1", "4:3", "3:4", "16:9"};
+        final float[] av = {0, 1f, 4f / 3, 3f / 4, 16f / 9};
+        final TextView[] chips = new TextView[an.length];
+        LinearLayout.LayoutParams arp = new LinearLayout.LayoutParams(-1, -2); arp.topMargin = px(8);
+        root.addView(ar, arp);
+        // xem truoc ket qua + tuy chon
+        LinearLayout mid = new LinearLayout(this); mid.setGravity(Gravity.CENTER_VERTICAL);
         final ImageView iv = new ImageView(this);
-        iv.setAdjustViewBounds(true);
-        GradientDrawable chk = new GradientDrawable(); chk.setColor(0xFF2A2F3A); chk.setCornerRadius(px(18));
-        iv.setBackground(chk); iv.setPadding(px(10), px(10), px(10), px(10));
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, px(260)); ip.topMargin = px(12);
-        root.addView(iv, ip);
+        GradientDrawable pv = new GradientDrawable(); pv.setColor(0xFF2A2F3A); pv.setCornerRadius(px(14));
+        iv.setBackground(pv); iv.setPadding(px(6), px(6), px(6), px(6)); iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mid.addView(iv, new LinearLayout.LayoutParams(px(92), px(92)));
+        LinearLayout opts = new LinearLayout(this); opts.setOrientation(LinearLayout.VERTICAL); opts.setPadding(px(12), 0, 0, 0);
         final EditText cap = new EditText(this);
-        cap.setHint("Chữ trên nhãn (tuỳ chọn)"); cap.setTextColor(0xFFFFFFFF); cap.setHintTextColor(0x88FFFFFF); cap.setSingleLine(false); cap.setMaxLines(2);
-        root.addView(cap);
-        final CheckBox sq = box("Cắt vuông", optSquare), ol = box("Viền trắng kiểu sticker", optOutline);
-        root.addView(sq); root.addView(ol);
+        cap.setHint("Chữ trên nhãn (tuỳ chọn)"); cap.setTextColor(0xFFFFFFFF); cap.setHintTextColor(0x88FFFFFF); cap.setSingleLine(false); cap.setMaxLines(2); cap.setTypeface(font);
+        opts.addView(cap);
+        final CheckBox ol = box("Viền trắng kiểu sticker", optOutline);
+        opts.addView(ol);
+        mid.addView(opts, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2); mp.topMargin = px(8);
+        root.addView(mid, mp);
         final Runnable render = new Runnable() { public void run() {
             Bitmap old = preview;
-            preview = StickerStore.compose(src, optSquare, optOutline, caption, font);
+            Bitmap cut = cropOut(src, crop.crop());
+            preview = StickerStore.compose(cut, false, optOutline, caption, font);
+            if (cut != src && cut != preview) cut.recycle();
             iv.setImageBitmap(preview);
             if (old != null && old != preview) old.recycle();
         }};
+        crop.onChange = new Runnable() { public void run() { ui.removeCallbacks(render); ui.postDelayed(render, 220); } };
+        for (int q = 0; q < an.length; q++) {
+            final int qi = q;
+            TextView ch = new TextView(this); ch.setText(an[q]); ch.setTextSize(13); ch.setTypeface(font, Typeface.BOLD); ch.setGravity(Gravity.CENTER);
+            ch.setPadding(px(4), px(7), px(4), px(7));
+            ch.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                cropAspect = av[qi];
+                for (int z = 0; z < chips.length; z++) styleChip(chips[z], z == qi);
+                crop.set(src, cropAspect > 0 ? cropAspect : (float) src.getWidth() / src.getHeight(), null);
+                ui.removeCallbacks(render); ui.postDelayed(render, 60);
+            }});
+            chips[q] = ch; styleChip(ch, av[q] == cropAspect);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1); if (q > 0) cp.leftMargin = px(6);
+            ar.addView(ch, cp);
+        }
+        crop.set(src, cropAspect > 0 ? cropAspect : (float) src.getWidth() / src.getHeight(), null);
         cap.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b2, int c) { }
             public void onTextChanged(CharSequence s, int a, int b2, int c) { }
             public void afterTextChanged(Editable e) { caption = e.toString(); ui.removeCallbacks(render); ui.postDelayed(render, 180); }
         });
-        CompoundButton.OnCheckedChangeListener cl = new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton b2, boolean v) { optSquare = sq.isChecked(); optOutline = ol.isChecked(); render.run(); }
-        };
-        sq.setOnCheckedChangeListener(cl); ol.setOnCheckedChangeListener(cl);
+        ol.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(CompoundButton b2, boolean v) { optOutline = v; render.run(); }
+        });
         LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.END);
         Button cancel = btn("Huỷ", 0x33FFFFFF), save = btn("Lưu nhãn dán", 0xFF3DDC84);
         save.setTextColor(0xFF07140C);
         cancel.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         save.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            try { if (preview == null) render.run(); StickerStore.saveBitmap(StickerActivity.this, preview); done("Đã lưu nhãn dán ✓"); }
+            try { ui.removeCallbacks(render); render.run(); StickerStore.saveBitmap(StickerActivity.this, preview); done("Đã lưu nhãn dán ✓"); }
             catch (Throwable e) { toast("Lỗi lưu: " + msg(e)); }
         }});
         row.addView(cancel); row.addView(save);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2); rp.topMargin = px(10);
         root.addView(row, rp);
         setContentView(root);
-        render.run();
+        ui.postDelayed(render, 120);
+    }
+
+    private void styleChip(TextView t, boolean on) {
+        GradientDrawable g = new GradientDrawable(); g.setCornerRadius(px(12));
+        if (on) g.setColor(0xFF3DDC84); else { g.setColor(0x1AFFFFFF); g.setStroke(px(1), 0x333DDC84); }
+        t.setBackground(g); t.setTextColor(on ? 0xFF07140C : 0xFFDDE3EA);
     }
 
     private CheckBox box(String s, boolean v) {

@@ -238,6 +238,7 @@ public class SettingsActivity extends Activity {
         // ===== 6. GIAO DIEN & HIEU UNG =====
         LinearLayout e = card("Giao diện & hiệu ứng", "✺");
         e.addView(choice("Giao diện", "theme", new String[]{"AKUMA", "Black Shark (vẽ)", "Tối đơn giản", "Sáng"}, 0));
+        e.addView(choice("Ô xem chữ đang nhập (trên bàn phím)", "echo", new String[]{"Tự động (màn ngang, game)", "Luôn hiện", "Tắt"}, 0));
         e.addView(choice("AKUMA khi xoay ngang", "landfit", new String[]{"Kéo giãn đủ ảnh", "Giữ tỉ lệ (căn giữa)"}, 0));
         e.addView(choice("Màu nhấn", "accent", Prefs.ACCENT_NAMES, 0));
         e.addView(sub("Ảnh nền bàn phím"));

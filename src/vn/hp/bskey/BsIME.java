@@ -35,6 +35,10 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private boolean voiceFirst = true;
     private KeyboardView kv;
     private StickerPanel stickers;
+    private EchoBar echo;
+    private long clipReturnAt;
+    private final android.os.Handler echoH = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable echoR = new Runnable() { public void run() { refreshEcho(); } };
     private long stickerReturnAt;
     private Host host;
     private Prefs p = new Prefs();
@@ -87,7 +91,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             // thiet lap khong lien quan giao dien: khong ve lai ban phim (tranh giat khi go trong Cai dat)
             if (key.startsWith("sc_") || key.startsWith("card_") || key.startsWith("clip_") || key.startsWith("v") && !key.equals("vi") && !key.startsWith("vib") || key.equals("introsec") || key.equals("learn") || key.equals("fxsl") || key.equals("fxsf")
                 || key.equals("suggest") || key.equals("autocorrect") || key.equals("addtones") || key.equals("predict") || key.equals("autoupdate")) { if (kv != null) kv.setPrefsQuiet(p); return; }
-            if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow") || key.equals("onehand") || key.equals("landfit") || key.startsWith("bg_")) applyLayout(); }
+            if (kv != null) { kv.setPrefs(p); if (key.equals("floating") || key.equals("height") || key.equals("theme") || key.equals("numrow") || key.equals("onehand") || key.equals("landfit") || key.equals("echo") || key.startsWith("bg_")) applyLayout(); }
             updateLangLabel(false);
         }
     };
@@ -132,6 +136,11 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         ohBar.setVisibility(View.GONE);
         host.addView(ohBar, new android.widget.FrameLayout.LayoutParams(-1, -1));
         host.side = ohBar;
+        echo = new EchoBar(this);
+        echo.setVisibility(View.GONE);
+        host.addView(echo, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        host.echo = echo;
+        edgeToEdge();
         applyLayout();
         return host;
     }
@@ -144,9 +153,70 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         kv.setFloating(p.floating);
         kv.setHeightPct(p.heightPct);
         host.oneHand = p.floating ? 0 : p.oneHand;
+        if (echo != null) {
+            boolean ev = wantEcho(getCurrentInputEditorInfo());
+            echo.setVisibility(ev ? View.VISIBLE : View.GONE);
+            echo.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]);
+            if (ev) scheduleEcho();
+        }
         syncHostWidth();
         if (ohBar != null) { ohBar.setVisibility(host.oneHand != 0 ? View.VISIBLE : View.GONE); ohBar.setAccent(Prefs.ACCENTS[Math.max(0, Math.min(Prefs.ACCENTS.length - 1, p.accent))]); }
         host.requestLayout();
+    }
+
+    /** cua so ban phim tran vien: phu ca vung tai tho/camera khi xoay ngang, thanh dieu huong cung mau ban phim */
+    private void edgeToEdge() {
+        try {
+            android.view.Window w = getWindow() == null ? null : getWindow().getWindow();
+            if (w == null) return;
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.view.WindowManager.LayoutParams lp = w.getAttributes();
+                int want = Build.VERSION.SDK_INT >= 30 ? 3 /* ALWAYS */ : 1 /* SHORT_EDGES */;
+                if (lp.layoutInDisplayCutoutMode != want) { lp.layoutInDisplayCutoutMode = want; w.setAttributes(lp); }
+            }
+            int c = p != null && p.theme == 3 ? 0xFFE3E6EA : 0xFF0B0D10;
+            if (w.getNavigationBarColor() != c) w.setNavigationBarColor(c);
+            if (Build.VERSION.SDK_INT >= 28) w.setNavigationBarDividerColor(c);
+            if (Build.VERSION.SDK_INT >= 26) {
+                View dv = w.getDecorView(); int f = dv.getSystemUiVisibility();
+                f = p != null && p.theme == 3 ? f | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : f & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                dv.setSystemUiVisibility(f);
+            }
+            if (host != null) host.padColor = c;
+        } catch (Throwable ignored) { }
+    }
+
+    // ===== o xem chu dang nhap =====
+    /** hien khi: Luon / Tu dong (man ngang hoac game) — game & app toan man hinh thuong khong day khung nhap len */
+    private boolean wantEcho(EditorInfo info) {
+        if (p.floating || p.echoMode == 2 || info == null || info.inputType == 0) return false;
+        if (p.echoMode == 1) return true;
+        if (getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) return true;
+        return isGame(info.packageName);
+    }
+    private String gameCachePkg; private boolean gameCacheVal;
+    private boolean isGame(String pkg) {
+        if (pkg == null) return false;
+        if (pkg.equals(gameCachePkg)) return gameCacheVal;
+        boolean g = false;
+        try {
+            android.content.pm.ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0);
+            g = (ai.flags & android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0 || (Build.VERSION.SDK_INT >= 26 && ai.category == android.content.pm.ApplicationInfo.CATEGORY_GAME);
+        } catch (Throwable ignored) { }
+        gameCachePkg = pkg; gameCacheVal = g;
+        return g;
+    }
+    private void scheduleEcho() { if (echo != null && echo.getVisibility() == View.VISIBLE) { echoH.removeCallbacks(echoR); echoH.postDelayed(echoR, 35); } }
+    private void refreshEcho() {
+        if (echo == null || echo.getVisibility() != View.VISIBLE) return;
+        InputConnection ic = getCurrentInputConnection();
+        CharSequence b = null, a = null;
+        try { if (ic != null) { b = ic.getTextBeforeCursor(400, 0); a = ic.getTextAfterCursor(160, 0); } } catch (Throwable ignored) { }
+        if (b == null && a == null) b = shown;   // o nhap khong cho doc: hien tu dang go
+        EditorInfo ei = getCurrentInputEditorInfo();
+        int v = ei == null ? 0 : ei.inputType & InputType.TYPE_MASK_VARIATION, cls = ei == null ? 0 : ei.inputType & InputType.TYPE_MASK_CLASS;
+        boolean pw = (cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) || (cls == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        echo.set(b, a, ei == null ? null : ei.hintText, pw);
     }
 
     /** AKUMA man ngang "giu ti le": thu hep ban phim, hai ben la nen mo cua anh */
@@ -214,11 +284,14 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         resetWord(); acOrig = null; sugValues.clear(); showingPredictions = false;
         if (kv == null) return;
         kv.setPrefs(p);
+        edgeToEdge();
         applyLayout();
+        scheduleEcho();
         kv.setRecent(p.recentEmoji.length() == 0 ? new String[0] : p.recentEmoji.split(" "));
         // restarting = ung dung khoi dong lai o nhap (nhieu app chat/WebView lam vay moi khi chen chu):
         // KHONG dong bang giong noi / nhan dan, neu khong se tat micro ngay khi vua chen chu.
-        if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(StickerPanel.TAB_STICKER);
+        if (clipReturnAt != 0 && !getPackageName().equals(info.packageName) && SystemClock.uptimeMillis() - clipReturnAt < 300000) { clipReturnAt = 0; openPanel(StickerPanel.TAB_CLIP); }
+        else if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(StickerPanel.TAB_STICKER);
         else if (!restarting) closeStickers();
         stickerReturnAt = 0;
         if (!restarting) { closeVoice(); closeTranslate(); }
@@ -287,6 +360,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public void onUpdateSelection(int os, int oe, int ns, int ne, int cs, int ce) {
         super.onUpdateSelection(os, oe, ns, ne, cs, ce);
+        scheduleEcho();
         if (word.length() > 0 && !wordStillHere(ns, ne, cs, ce)) {
             resetWord(); shown = "";
             InputConnection ic = getCurrentInputConnection();
@@ -617,6 +691,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     // ================= su kien phim =================
     @Override public void onChar(char c) {
+        scheduleEcho();
         if (trOn) { trChar(c); return; }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
@@ -687,6 +762,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onText(String s) {
+        scheduleEcho();
         if (trOn) { trFlushWord(); trBuf.append(s); trUpdate(); return; }
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
@@ -711,6 +787,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onSpecial(int code) {
+        scheduleEcho();
         InputConnection ic = getCurrentInputConnection();
         switch (code) {
             case KeyboardView.K_DEL: if (trOn) trDelete(); else if (ic != null) delete(ic); break;
@@ -1053,6 +1130,29 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         commitWord(false);
         ic.commitText(t, 1);
         acOrig = null; showingPredictions = false;
+    }
+
+    /** bang ghim: dan roi gui luon. Uu tien hanh dong Gui cua o nhap (ke ca o nhieu dong co nut Gui), khong co thi phim Enter */
+    @Override public void onClipSend(String t) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null || t == null) return;
+        commitWord(false);
+        ic.commitText(t, 1);
+        acOrig = null; showingPredictions = false;
+        EditorInfo ei = getCurrentInputEditorInfo();
+        int a = ei == null ? EditorInfo.IME_ACTION_UNSPECIFIED : ei.imeOptions & EditorInfo.IME_MASK_ACTION;
+        if (ei != null && ei.actionId != 0 && ei.actionLabel != null) { ic.performEditorAction(ei.actionId); return; }
+        if (a != EditorInfo.IME_ACTION_NONE && a != EditorInfo.IME_ACTION_UNSPECIFIED) { ic.performEditorAction(a); return; }
+        sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+    }
+
+    @Override public void onClipEdit(String t) {
+        try {
+            Intent i = new Intent(this, ClipEditActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            if (t != null) i.putExtra(ClipEditActivity.EXTRA_TEXT, t);
+            clipReturnAt = SystemClock.uptimeMillis();
+            startActivity(i);
+        } catch (Throwable ignored) { }
     }
 
     /** dua noi dung bo nho tam hien tai (chu) vao bang ghim */

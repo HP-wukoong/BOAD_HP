@@ -74,6 +74,19 @@ final class ClipStore {
         return r;
     }
 
+    /** ghim tao tay / sua: luon ghim, khong loc OTP; orig != null -> thay noi dung muc cu */
+    synchronized void putManual(String orig, String t) {
+        if (t == null || t.trim().length() == 0) return;
+        if (t.length() > MAX_LEN) t = t.substring(0, MAX_LEN);
+        Item old = null;
+        if (orig != null) for (Item it : items) if (it.text.equals(orig)) old = it;
+        for (int i = items.size() - 1; i >= 0; i--) if (items.get(i) != old && items.get(i).text.equals(t)) items.remove(i);
+        Item it = old != null ? old : new Item();
+        it.text = t; it.pinned = true; it.time = System.currentTimeMillis();
+        if (old == null) items.add(0, it);
+        save();
+    }
+
     synchronized void togglePin(Item it) { it.pinned = !it.pinned; save(); }
     synchronized void remove(Item it) { items.remove(it); save(); }
     /** xoa cac muc chua ghim */

@@ -203,6 +203,11 @@ public final class BgCropActivity extends Activity {
         private final ScaleGestureDetector sg;
         private float lx, ly; private int pid = -1;
         private final float d;
+        /** luoi phim xem truoc (anh nen ban phim); tat khi dung de cat nhan dan */
+        boolean grid = true;
+        /** goi sau moi lan doi vung cat */
+        Runnable onChange;
+        private void changed() { if (onChange != null) onChange.run(); }
 
         CropView(android.content.Context c) {
             super(c);
@@ -213,7 +218,7 @@ public final class BgCropActivity extends Activity {
                     float f = g.getScaleFactor(), ns = Math.max(minScale(), Math.min(maxScale(), sc * f));
                     f = ns / sc;
                     tx = g.getFocusX() - (g.getFocusX() - tx) * f; ty = g.getFocusY() - (g.getFocusY() - ty) * f;
-                    sc = ns; clamp(); invalidate(); return true;
+                    sc = ns; clamp(); invalidate(); changed(); return true;
                 }
             });
         }
@@ -252,7 +257,7 @@ public final class BgCropActivity extends Activity {
             if (img == null || frame.width() <= 0) return;
             sc = cover ? coverScale() : containScale();
             tx = frame.centerX() - img.getWidth() * sc / 2; ty = frame.centerY() - img.getHeight() * sc / 2;
-            invalidate();
+            invalidate(); changed();
         }
 
         /** anh nho hon khung theo chieu nao thi can giua chieu do; lon hon thi phai phu kin khung */
@@ -281,7 +286,7 @@ public final class BgCropActivity extends Activity {
                 case MotionEvent.ACTION_MOVE: {
                     int i = e.findPointerIndex(pid);
                     if (i < 0) break;
-                    if (!sg.isInProgress()) { tx += e.getX(i) - lx; ty += e.getY(i) - ly; clamp(); invalidate(); }
+                    if (!sg.isInProgress()) { tx += e.getX(i) - lx; ty += e.getY(i) - ly; clamp(); invalidate(); changed(); }
                     lx = e.getX(i); ly = e.getY(i);
                     break;
                 }
@@ -308,11 +313,16 @@ public final class BgCropActivity extends Activity {
             out.addRect(0, 0, getWidth(), getHeight(), Path.Direction.CW); out.addRect(frame, Path.Direction.CW);
             pf.setColor(0xC807090D); c.drawPath(out, pf);
             // luoi phim mo de hinh dung vi tri phim
+            if (grid) {
             ps.setStrokeWidth(d); ps.setColor(0x403DFFB0);
             float tb = frame.height() * Skin.TOOLBAR / Skin.BH;
             c.drawLine(frame.left, frame.top + tb, frame.right, frame.top + tb, ps);
             for (int i = 1; i < 4; i++) { float y = frame.top + tb + (frame.height() - tb) * i / 4f; c.drawLine(frame.left, y, frame.right, y, ps); }
             for (int i = 1; i < 10; i++) { float x = frame.left + frame.width() * i / 10f; c.drawLine(x, frame.top + tb, x, frame.top + tb + (frame.height() - tb) / 4f, ps); }
+            } else {   // luoi 1/3 khi cat anh
+                ps.setStrokeWidth(d); ps.setColor(0x55FFFFFF);
+                for (int i = 1; i < 3; i++) { float x = frame.left + frame.width() * i / 3f, y = frame.top + frame.height() * i / 3f; c.drawLine(x, frame.top, x, frame.bottom, ps); c.drawLine(frame.left, y, frame.right, y, ps); }
+            }
             ps.setStrokeWidth(2 * d); ps.setColor(0xFF3DFFB0);
             c.drawRoundRect(frame, 6 * d, 6 * d, ps);
         }

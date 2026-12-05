@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v3.0.0 (code 33) – 2026-12-05
+- **Ô xem chữ đang nhập** ngay trên bàn phím: đồng bộ trực tiếp với ô nhập của app (có con trỏ nhấp nháy, che mật khẩu, hiện gợi ý ô nhập) — cho game & app không đẩy khung nhập lên. Tự bật khi xoay ngang hoặc app là game; tuỳ chọn Luôn hiện / Tắt (Cài đặt → Giao diện).
+- **Bàn phím tràn viền, hòa vào app**: phủ cả vùng tai thỏ/camera khi xoay ngang (không còn khe lộ app bên cạnh), phím lùi vào vùng an toàn; thanh điều hướng cùng màu bàn phím.
+- **Bảng ghim kiểu Gboard**: lưới ô 2 cột (3 cột khi màn rộng), mỗi ô 3 dòng; **nút gửi ➤** trong từng ô (dán + gửi luôn); **nút ＋** tạo ghim thủ công; nhấn giữ ô → Ghim / **Sửa** / Xoá; xong tự quay lại bảng ghim.
+- **Cắt nhãn dán**: kéo ảnh để chọn vùng, chụm 2 ngón phóng to/thu nhỏ, chọn tỉ lệ Gốc / 1:1 / 4:3 / 3:4 / 16:9, xem trước kết quả trực tiếp.
+- Tối ưu: viền RGB chạy 30 hình/giây thay vì vẽ lại liên tục cả bàn phím (giảm lag, nóng máy, hao pin); không đặt lại thuộc tính cửa sổ khi không đổi.
+
 ## v2.9.4 (code 32) – 2026-12-03
 - AKUMA nút VI/EN: EN giờ là **nửa vòng còn lại** của vòng tròn (VI cung trên-trái 40°→220°, EN cung dưới-phải 220°→40°) — ghép 2 trạng thái lại thành đúng 1 vòng tròn khép kín; nửa vòng VI được xoá sạch khi ở EN.
 

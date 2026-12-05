@@ -36,10 +36,14 @@ final class StickerPanel extends View {
         void onEmoji(String e);
         void onPanelDelete();
         void onClipPaste(String text);
+        /** dan roi gui luon (Enter / hanh dong Gui cua o nhap) */
+        void onClipSend(String text);
+        /** mo khung soan ghim: text=null -> tao moi */
+        void onClipEdit(String text);
     }
 
     static final int TAB_EMOJI = 0, TAB_STICKER = 1, TAB_CLIP = 2;
-    private static final int H_ABC = 0, H_TAB = 10, H_PASTE = 20, H_GALLERY = 21, H_CREATE = 22, H_DEL = 23, H_CLEAR = 24;
+    private static final int H_ABC = 0, H_TAB = 10, H_PASTE = 20, H_GALLERY = 21, H_CREATE = 22, H_DEL = 23, H_CLEAR = 24, H_ADD = 25;
 
     private final float d;
     private Listener listener;
@@ -62,7 +66,8 @@ final class StickerPanel extends View {
     private int delIndex = -1, menuIndex = -1;
     private final List<RectF> hRect = new ArrayList<RectF>();
     private final List<Integer> hId = new ArrayList<Integer>();
-    private final RectF menuPin = new RectF(), menuDel = new RectF();
+    private final RectF menuPin = new RectF(), menuDel = new RectF(), menuEdit = new RectF();
+    private int sendDown = -1;
     private float downX, downY, lastY; private boolean dragging; private int downItem = -1, downBtn = -1;
     private boolean longFired;
     private final Runnable longPress = new Runnable() { public void run() {
@@ -91,6 +96,16 @@ final class StickerPanel extends View {
     void setAccent(int a) { accent = a; invalidate(); }
     void setRecent(String[] r) { recent = r == null ? new String[0] : r; if (tab == TAB_EMOJI) invalidate(); }
     int getTab() { return tab; }
+    /** so cot o ghim (kieu Gboard): 2 cot, man rong 3 cot */
+    private int ccols() { return getWidth() > 560 * d ? 3 : 2; }
+    private float cw() { return (getWidth() - d * 8) / ccols(); }
+    /** o cua muc ghim thu i (toa do man hinh) */
+    private RectF clipRect(int i) {
+        int col = i % ccols(), row = i / ccols();
+        float x = d * 4 + col * cw(), y = headerH + d * 4 - scroll[TAB_CLIP] + row * clipRowH;
+        return new RectF(x + d * 3, y + d * 3, x + cw() - d * 3, y + clipRowH - d * 3);
+    }
+    private RectF sendRect(RectF r) { float s = d * 30; return new RectF(r.right - s - d * 5, r.bottom - s - d * 5, r.right - d * 5, r.bottom - d * 5); }
 
     void show(int t) {
         tab = t;
@@ -133,14 +148,14 @@ final class StickerPanel extends View {
         float content;
         if (t == TAB_STICKER) content = ((items.size() + cols - 1) / cols) * cell + d * 8;
         else if (t == TAB_EMOJI) content = ((emojis().length + ecols - 1) / ecols) * ((getWidth() - d * 8) / ecols) + d * 8;
-        else content = clips.size() * clipRowH + d * 8;
+        else content = ((clips.size() + ccols() - 1) / ccols()) * clipRowH + d * 8;
         return Math.max(0, content - (getHeight() - contentTop(t)));
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
         headerH = Math.min(46 * d, h * 0.2f);
         catH = 36 * d;
-        clipRowH = 56 * d;
+        clipRowH = 92 * d;
         cell = (w - d * 8) / cols;
     }
 
@@ -208,13 +223,14 @@ final class StickerPanel extends View {
         if (tab != TAB_CLIP) {   // bang ghim de rieng: chi Emoji + Nhan dan moi co the chuyen qua lai
             for (int i = 0; i < 2; i++) { RectF r = new RectF(x, y0, x + bw, y0 + bh); addH(r, H_TAB + i); x += bw + d * 3; }
         }
-        int[] acts = tab == TAB_STICKER ? new int[]{H_PASTE, H_GALLERY, H_CREATE} : tab == TAB_EMOJI ? new int[]{H_DEL} : new int[]{H_CLEAR};
+        int[] acts = tab == TAB_STICKER ? new int[]{H_PASTE, H_GALLERY, H_CREATE} : tab == TAB_EMOJI ? new int[]{H_DEL} : new int[]{H_ADD, H_CLEAR};
         float rx = W - d * 6;
         for (int i = acts.length - 1; i >= 0; i--) { RectF r = new RectF(rx - bw, y0, rx, y0 + bh); addH(r, acts[i]); rx -= bw + gap; }
         for (int i = 0; i < hRect.size(); i++) drawHButton(c, hRect.get(i), hId.get(i));
         if (tab == TAB_CLIP) {
             pT.setTextSize(d * 14); pT.setColor(0xFFE9FCFF); pT.setTypeface(Typeface.create(font, Typeface.BOLD));
-            c.drawText("BẢNG GHIM · " + clips.size(), W / 2f, headerH / 2 + d * 5, pT);
+            float tl = hRect.get(0).right + d * 6, tr = hRect.get(hRect.size() - 1).left - d * 6;
+            c.drawText("BẢNG GHIM · " + clips.size(), (tl + tr) / 2f, headerH / 2 + d * 5, pT);
             pT.setTypeface(font);
         }
         pF.setColor((accent & 0x00FFFFFF) | 0x66000000); c.drawRect(0, headerH - d, W, headerH, pF);
@@ -280,6 +296,10 @@ final class StickerPanel extends View {
                 p.moveTo(cx - 4.4f * u, cy); p.lineTo(cx - 1.8f * u, cy - 3f * u); p.lineTo(cx + 4f * u, cy - 3f * u); p.lineTo(cx + 4f * u, cy + 3f * u); p.lineTo(cx - 1.8f * u, cy + 3f * u); p.close();
                 p.moveTo(cx - 0.2f * u, cy - 1.4f * u); p.lineTo(cx + 2.4f * u, cy + 1.4f * u); p.moveTo(cx + 2.4f * u, cy - 1.4f * u); p.lineTo(cx - 0.2f * u, cy + 1.4f * u);
                 neon(c, p, w);
+                break;
+            case H_ADD: // dau cong: tao ghim thu cong
+                p.moveTo(cx, cy - 3.6f * u); p.lineTo(cx, cy + 3.6f * u); p.moveTo(cx - 3.6f * u, cy); p.lineTo(cx + 3.6f * u, cy);
+                neon(c, p, w * 1.15f);
                 break;
             case H_CLEAR: // thung rac
                 p.moveTo(cx - 3.6f * u, cy - 2.6f * u); p.lineTo(cx + 3.6f * u, cy - 2.6f * u);
@@ -369,42 +389,71 @@ final class StickerPanel extends View {
         }
     }
 
-    // ---- bang ghim ----
+    // ---- bang ghim: luoi o kieu Gboard ----
     private void drawClips(Canvas c, int W, int H) {
-        if (clips.isEmpty()) { empty(c, W, headerH, H, new String[]{"Bảng ghim trống.", "Chép (Copy) chữ ở bất kỳ đâu — sẽ hiện ở đây để dán lại.", "Nhấn giữ một mục để ghim 📌 hoặc xoá."}); return; }
-        float y = headerH + d * 4 - scroll[TAB_CLIP];
+        if (clips.isEmpty()) { empty(c, W, headerH, H, new String[]{"Bảng ghim trống.", "Chép (Copy) chữ ở bất kỳ đâu — sẽ hiện ở đây.", "Nút ＋ để tự tạo ghim · nhấn giữ một ô để ghim / sửa / xoá."}); return; }
         pT.setTextAlign(Paint.Align.LEFT);
-        for (int i = 0; i < clips.size(); i++, y += clipRowH) {
-            if (y + clipRowH < headerH || y > H) continue;
+        for (int i = 0; i < clips.size(); i++) {
+            RectF r = clipRect(i);
+            if (r.bottom < headerH || r.top > H) continue;
             ClipStore.Item it = clips.get(i);
-            RectF r = new RectF(d * 6, y + d * 3, W - d * 6, y + clipRowH - d * 3);
+            float rad = d * 14;
             pF.setColor(downItem == i ? 0x33FFFFFF : it.pinned ? ((accent & 0x00FFFFFF) | 0x1F000000) : 0x14FFFFFF);
-            c.drawRoundRect(r, d * 12, d * 12, pF);
-            if (it.pinned) { pS.setColor((accent & 0x00FFFFFF) | 0x99000000); pS.setStrokeWidth(d); c.drawRoundRect(r, d * 12, d * 12, pS); }
-            float tx = r.left + d * 12, maxW = r.width() - d * (it.pinned ? 44 : 24);
-            pT.setTextSize(d * 13.5f); pT.setColor(0xFFEFF4F8);
-            String t = it.text.replace('\n', ' ').replace('\t', ' ').trim();
-            String l1 = cut(t, maxW), rest = t.substring(Math.min(t.length(), l1.length())).trim();
-            String l2 = rest.length() > 0 ? cut(rest, maxW) : null;
-            if (l2 != null && l2.length() < rest.length()) l2 = cut(rest, maxW - pT.measureText("…")) + "…";
-            float base = l2 == null ? r.centerY() + d * 5 : r.centerY() - d * 2;
-            c.drawText(l1, tx, base, pT);
-            if (l2 != null) { pT.setColor(0xAAEFF4F8); c.drawText(l2, tx, base + d * 17, pT); }
-            if (it.pinned) { pE.setTextSize(d * 14); c.drawText("📌", r.right - d * 18, r.top + d * 20, pE); }
+            c.drawRoundRect(r, rad, rad, pF);
+            pS.setStrokeWidth(d); pS.setColor(it.pinned ? (accent & 0x00FFFFFF) | 0x99000000 : 0x22FFFFFF); c.drawRoundRect(r, rad, rad, pS);
+            // chu: toi da 3 dong, dong cuoi co dau …
+            float tx = r.left + d * 11, maxW = r.width() - d * (it.pinned ? 36 : 22);
+            pT.setTextSize(d * 13); pT.setColor(0xFFEFF4F8);
+            String t = it.text.replace('\t', ' ').trim();
+            String[] ls = lines(t, maxW, 3);
+            float base = r.top + d * 22;
+            for (int q = 0; q < ls.length; q++) { pT.setColor(q == 0 ? 0xFFEFF4F8 : 0xCCEFF4F8); c.drawText(ls[q], tx, base + q * d * 18, pT); }
+            if (it.pinned) { pE.setTextSize(d * 12); c.drawText("📌", r.right - d * 14, r.top + d * 19, pE); }
+            // nut gui
+            RectF s = sendRect(r);
+            pF.setColor(sendDown == i ? accent : (accent & 0x00FFFFFF) | 0x33000000); c.drawOval(s, pF);
+            pS.setColor(accent); pS.setStrokeWidth(d * 1.2f); c.drawOval(s, pS);
+            Path pl = new Path(); float u = s.width() / 10f, ox = s.centerX() - u * 0.3f, oy = s.centerY();
+            pl.moveTo(ox - 3.2f * u, oy - 3.2f * u); pl.lineTo(ox + 3.6f * u, oy); pl.lineTo(ox - 3.2f * u, oy + 3.2f * u); pl.lineTo(ox - 1.8f * u, oy); pl.close();
+            pF.setColor(sendDown == i ? 0xFF0B0D10 : 0xFFE9FCFF); c.drawPath(pl, pF);
             if (menuIndex == i) {
-                pF.setColor(0xE60B0D11); c.drawRoundRect(r, d * 12, d * 12, pF);
-                float bw = Math.min(d * 130, r.width() * 0.42f), bh = r.height() - d * 12;
-                menuPin.set(r.centerX() - bw - d * 6, r.centerY() - bh / 2, r.centerX() - d * 6, r.centerY() + bh / 2);
-                menuDel.set(r.centerX() + d * 6, r.centerY() - bh / 2, r.centerX() + bw + d * 6, r.centerY() + bh / 2);
-                pF.setColor(accent); c.drawRoundRect(menuPin, bh / 2, bh / 2, pF);
-                pF.setColor(0xFFFF3B5C); c.drawRoundRect(menuDel, bh / 2, bh / 2, pF);
-                pT.setTextAlign(Paint.Align.CENTER); pT.setTextSize(d * 13);
-                pT.setColor(0xFF0B0D10); c.drawText(it.pinned ? "Bỏ ghim" : "📌 Ghim", menuPin.centerX(), menuPin.centerY() + d * 4.5f, pT);
-                pT.setColor(0xFFFFFFFF); c.drawText("Xoá", menuDel.centerX(), menuDel.centerY() + d * 4.5f, pT);
+                pF.setColor(0xF00B0D11); c.drawRoundRect(r, rad, rad, pF);
+                float gap = d * 5, bw = (r.width() - gap * 4) / 3, bh = Math.min(d * 40, r.height() - d * 20);
+                float y0 = r.centerY() - bh / 2;
+                menuPin.set(r.left + gap, y0, r.left + gap + bw, y0 + bh);
+                menuEdit.set(menuPin.right + gap, y0, menuPin.right + gap + bw, y0 + bh);
+                menuDel.set(menuEdit.right + gap, y0, menuEdit.right + gap + bw, y0 + bh);
+                pF.setColor(accent); c.drawRoundRect(menuPin, d * 12, d * 12, pF);
+                pF.setColor(0xFF2A6CFF); c.drawRoundRect(menuEdit, d * 12, d * 12, pF);
+                pF.setColor(0xFFFF3B5C); c.drawRoundRect(menuDel, d * 12, d * 12, pF);
+                pT.setTextAlign(Paint.Align.CENTER); pT.setTextSize(d * 11.5f);
+                pT.setColor(0xFF0B0D10); c.drawText(it.pinned ? "Bỏ ghim" : "Ghim", menuPin.centerX(), menuPin.centerY() + d * 4, pT);
+                pT.setColor(0xFFFFFFFF); c.drawText("Sửa", menuEdit.centerX(), menuEdit.centerY() + d * 4, pT);
+                c.drawText("Xoá", menuDel.centerX(), menuDel.centerY() + d * 4, pT);
                 pT.setTextAlign(Paint.Align.LEFT);
             }
         }
         pT.setTextAlign(Paint.Align.CENTER);
+    }
+
+    /** ngat dong theo do rong (giu xuong dong goc), toi da n dong, dong cuoi them … neu con */
+    private String[] lines(String t, float w, int n) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+        String rest = t;
+        while (rest.length() > 0 && out.size() < n) {
+            int nl = rest.indexOf('\n');
+            String seg = nl >= 0 ? rest.substring(0, nl) : rest;
+            String l = cut(seg, w);
+            if (l.length() == 0) l = seg.length() > 0 ? seg.substring(0, 1) : "";
+            out.add(l);
+            rest = l.length() < seg.length() ? seg.substring(l.length()).trim() + (nl >= 0 ? rest.substring(nl) : "") : (nl >= 0 ? rest.substring(nl + 1) : "");
+        }
+        if (rest.trim().length() > 0 && out.size() == n) {
+            String last = out.get(n - 1);
+            while (last.length() > 0 && pT.measureText(last + "…") > w) last = last.substring(0, last.length() - 1);
+            out.set(n - 1, last + "…");
+        }
+        return out.toArray(new String[0]);
     }
 
     private String cut(String t, float w) {
@@ -468,8 +517,10 @@ final class StickerPanel extends View {
             if (col < 0 || col >= cols || r < 0) return -1;
             int i = r * cols + col; return i < items.size() ? i : -1;
         }
-        int i = (int) ((y - headerH - d * 4 + scroll[TAB_CLIP]) / clipRowH);
-        return i >= 0 && i < clips.size() ? i : -1;
+        int col = (int) ((x - d * 4) / cw()), row = (int) ((y - headerH - d * 4 + scroll[TAB_CLIP]) / clipRowH);
+        if (col < 0 || col >= ccols() || row < 0) return -1;
+        int i = row * ccols() + col;
+        return i < clips.size() ? i : -1;
     }
 
     private int catAt(float x, float y) {
@@ -489,23 +540,24 @@ final class StickerPanel extends View {
                 else if (downBtn < 0 && catAt(x, y) < 0) {
                     if (menuIndex >= 0 && tab == TAB_CLIP) { invalidate(); return true; }
                     downItem = itemAt(x, y);
-                    if (downItem >= 0) postDelayed(longPress, 450);
+                    sendDown = tab == TAB_CLIP && downItem >= 0 && sendRect(clipRect(downItem)).contains(x, y) ? downItem : -1;
+                    if (downItem >= 0 && sendDown < 0) postDelayed(longPress, 450);
                 }
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (!dragging && Math.abs(y - downY) > d * 8 && downBtn < 0) { dragging = true; removeCallbacks(longPress); downItem = -1; }
+                if (!dragging && Math.abs(y - downY) > d * 8 && downBtn < 0) { dragging = true; removeCallbacks(longPress); downItem = -1; sendDown = -1; }
                 if (dragging) { scroll[tab] = Math.max(0, Math.min(maxScroll(tab), scroll[tab] - (y - lastY))); invalidate(); }
                 lastY = y;
                 return true;
             case MotionEvent.ACTION_UP:
                 removeCallbacks(longPress); removeCallbacks(repeatDel);
                 if (!dragging && !longFired) tap(x, y);
-                downBtn = -1; downItem = -1; dragging = false;
+                downBtn = -1; downItem = -1; dragging = false; sendDown = -1;
                 invalidate();
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                removeCallbacks(longPress); removeCallbacks(repeatDel); downBtn = -1; downItem = -1; dragging = false; invalidate();
+                removeCallbacks(longPress); removeCallbacks(repeatDel); downBtn = -1; downItem = -1; dragging = false; sendDown = -1; invalidate();
                 return true;
         }
         return true;
@@ -521,6 +573,7 @@ final class StickerPanel extends View {
             else if (downBtn == H_GALLERY) { if (listener != null) listener.onStickerImport(1); }
             else if (downBtn == H_CREATE) { if (listener != null) listener.onStickerImport(2); }
             else if (downBtn == H_CLEAR) { ClipStore.get(getContext()).clearUnpinned(); reload(); }
+            else if (downBtn == H_ADD) { menuIndex = -1; if (listener != null) listener.onClipEdit(null); }
             return;
         }
         int cat = catAt(x, y);
@@ -538,8 +591,13 @@ final class StickerPanel extends View {
                 ClipStore.Item ci = menuIndex < clips.size() ? clips.get(menuIndex) : null;
                 if (ci != null && menuPin.contains(x, y)) ClipStore.get(getContext()).togglePin(ci);
                 else if (ci != null && menuDel.contains(x, y)) ClipStore.get(getContext()).remove(ci);
+                else if (ci != null && menuEdit.contains(x, y) && listener != null) { menuIndex = -1; listener.onClipEdit(ci.text); }
                 reload();
-            } else if (it >= 0 && listener != null) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); listener.onClipPaste(clips.get(it).text); }
+            } else if (it >= 0 && listener != null) {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                if (sendDown == it && sendRect(clipRect(it)).contains(x, y)) listener.onClipSend(clips.get(it).text);
+                else listener.onClipPaste(clips.get(it).text);
+            }
         }
     }
 }

@@ -1,9 +1,9 @@
 {
-  "versionCode": 32,
-  "versionName": "2.9.4",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v2.9.4.apk",
-  "sha256": "10c6c8e3d9df6061b620319071ec560a90a9a509a4350df8a2689cc6e3a340e8",
-  "notes": "Nút VI/EN: EN là nửa vòng còn lại, ghép thành 1 vòng tròn.",
+  "versionCode": 33,
+  "versionName": "3.0.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.0.0.apk",
+  "sha256": "5e01bbda975d805090ecd6ae72a6ad3fee24b1cdad59cb5d964febb0137d066a",
+  "notes": "Ô xem chữ đang nhập (game/màn ngang); bàn phím tràn viền; bảng ghim kiểu Gboard có nút gửi & tạo ghim; cắt nhãn dán kéo chọn vùng; tối ưu mượt.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

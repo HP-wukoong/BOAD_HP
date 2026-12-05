@@ -711,7 +711,7 @@ public class KeyboardView extends View {
             if (bg == null || bg.getWidth() != W || bg.getHeight() != H) { try { bg = makeBg(W, H); } catch (Throwable t) { bg = null; } }
             if (bg != null) cv.drawBitmap(bg, 0, 0, null); else cv.drawColor(cBg);
         } else cv.drawColor(cBg);
-        if (prefs.rgb) anim |= drawRgb(cv, W, now);
+        boolean rgbAnim = prefs.rgb && drawRgb(cv, W, now);
         if (it < 0 || it >= 680) drawToolbar(cv, W);
         for (Key kk : keys) {
             float t = kk.down ? 1f : Math.max(0f, 1f - (now - kk.upAt) / 220f);
@@ -731,7 +731,8 @@ public class KeyboardView extends View {
         if (toolEdit) drawToolEdit(cv, W, H);
         if (floating) cv.restore();
         if (now - langFlashAt < 1200) anim = true;
-        if (anim) postInvalidateOnAnimation();
+        // hieu ung dang chay: ve theo khung hinh; chi con vien RGB: 30 hinh/giay (tiet kiem pin, giam nong may)
+        if (anim) postInvalidateOnAnimation(); else if (rgbAnim && isShown()) postInvalidateDelayed(33);
     }
 
     static Path roundPath(RectF r, float rad) { Path p = new Path(); p.addRoundRect(r, rad, rad, Path.Direction.CW); return p; }
