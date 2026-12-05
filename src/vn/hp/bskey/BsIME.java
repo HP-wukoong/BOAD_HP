@@ -1180,6 +1180,16 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         } catch (Throwable t) { toast("Không mở được: " + t.getMessage()); }
     }
 
+    @Override public void onStickerEdit(java.io.File f) {
+        commitWord(false);
+        try {
+            Intent i = new Intent(this, StickerActivity.class).setAction(StickerActivity.ACT_EDIT).putExtra(StickerActivity.EXTRA_FILE, f.getName());
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+            stickerReturnAt = SystemClock.uptimeMillis();
+            startActivity(i);
+        } catch (Throwable t) { toast("Không mở được: " + t.getMessage()); }
+    }
+
     /** chen nhan dan: commitContent neu o nhap ho tro, neu khong chep vao bo nho tam */
     @Override public void onSticker(java.io.File f) {
         InputConnection ic = getCurrentInputConnection();

@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.0.1 (code 34) – 2026-12-05
+- **Sửa nhãn dán đã tạo**: nhấn giữ một nhãn dán → ✎ Sửa / ✕ Xoá. Màn sửa có đủ công cụ như lúc tạo (kéo chọn vùng, phóng to, tỉ lệ khung, chữ, viền); **Lưu thay đổi** thay nhãn cũ (giữ nguyên vị trí) hoặc **Lưu bản mới** giữ cả bản cũ. Ảnh động (GIF/WebP động) chỉ có Xoá. Ảnh vừa sửa hiện ngay, không bị ảnh cũ trong bộ nhớ đệm.
+
 ## v3.0.0 (code 33) – 2026-12-05
 - **Ô xem chữ đang nhập** ngay trên bàn phím: đồng bộ trực tiếp với ô nhập của app (có con trỏ nhấp nháy, che mật khẩu, hiện gợi ý ô nhập) — cho game & app không đẩy khung nhập lên. Tự bật khi xoay ngang hoặc app là game; tuỳ chọn Luôn hiện / Tắt (Cài đặt → Giao diện).
 - **Bàn phím tràn viền, hòa vào app**: phủ cả vùng tai thỏ/camera khi xoay ngang (không còn khe lộ app bên cạnh), phím lùi vào vùng an toàn; thanh điều hướng cùng màu bàn phím.

@@ -33,6 +33,8 @@ final class StickerPanel extends View {
         void onStickerClose();
         /** 0 = dan tu bo nho tam, 1 = chon tu thu vien, 2 = tao moi */
         void onStickerImport(int kind);
+        /** sua nhan dan da tao (anh tinh) */
+        void onStickerEdit(File f);
         void onEmoji(String e);
         void onPanelDelete();
         void onClipPaste(String text);
@@ -66,6 +68,10 @@ final class StickerPanel extends View {
     private int delIndex = -1, menuIndex = -1;
     private final List<RectF> hRect = new ArrayList<RectF>();
     private final List<Integer> hId = new ArrayList<Integer>();
+    private final RectF sEdit = new RectF(), sDel = new RectF();
+    /** khoa bo nho dem kem thoi diem sua -> anh vua chinh sua hien ngay */
+    private static String ckey(File f) { return f.getName() + "@" + f.lastModified(); }
+    private static boolean editable(File f) { String e = StickerStore.ext(f.getName()); return e.equals("png") || e.equals("jpg") || e.equals("jpeg") || e.equals("webp"); }
     private final RectF menuPin = new RectF(), menuDel = new RectF(), menuEdit = new RectF();
     private int sendDown = -1;
     private float downX, downY, lastY; private boolean dragging; private int downItem = -1, downBtn = -1;
@@ -164,7 +170,7 @@ final class StickerPanel extends View {
     @Override protected boolean verifyDrawable(Drawable who) { return true; }
 
     private Object thumb(final File f) {
-        final String key = f.getName();
+        final String key = ckey(f);
         Object o = cache.get(key);
         if (o != null || loading.contains(key) || worker == null) return o;
         loading.add(key);
@@ -355,7 +361,7 @@ final class StickerPanel extends View {
             int r = i / cols, col = i % cols;
             float x = d * 4 + col * cell, y = top + r * cell;
             if (y + cell < headerH || y > H) {
-                Object o = cache.get(items.get(i).getName());
+                Object o = cache.get(ckey(items.get(i)));
                 if (o instanceof Animatable) ((Animatable) o).stop();
                 continue;
             }
@@ -381,10 +387,17 @@ final class StickerPanel extends View {
                 pF.setColor(0xCC000000); c.drawRoundRect(badge, d * 5, d * 5, pF);
                 pT.setColor(accent); c.drawText(e.equals("gif") ? "GIF" : "WEBP", badge.centerX(), badge.bottom - d * 3.2f, pT);
             }
-            if (delIndex == i) {
-                pF.setColor(0x99000000); c.drawRoundRect(cr, d * 12, d * 12, pF);
-                pF.setColor(0xFFFF3B5C); c.drawCircle(cr.centerX(), cr.centerY(), d * 16, pF);
-                pT.setTextSize(d * 18); pT.setColor(0xFFFFFFFF); c.drawText("✕", cr.centerX(), cr.centerY() + d * 6.5f, pT);
+            if (delIndex == i) {   // nhan giu: Sua (anh tinh) + Xoa
+                pF.setColor(0xB3000000); c.drawRoundRect(cr, d * 12, d * 12, pF);
+                boolean ed = editable(items.get(i));
+                float rr = Math.min(d * 15, cr.width() * 0.2f), cy = cr.centerY();
+                if (ed) { sEdit.set(cr.centerX() - rr * 2.3f - rr, cy - rr, cr.centerX() - rr * 2.3f + rr, cy + rr); sDel.set(cr.centerX() + rr * 2.3f - rr, cy - rr, cr.centerX() + rr * 2.3f + rr, cy + rr); }
+                else { sEdit.setEmpty(); sDel.set(cr.centerX() - rr, cy - rr, cr.centerX() + rr, cy + rr); }
+                pT.setTextSize(rr * 1.1f); pT.setColor(0xFFFFFFFF);
+                if (ed) { pF.setColor(0xFF2A6CFF); c.drawOval(sEdit, pF); c.drawText("✎", sEdit.centerX(), sEdit.centerY() + rr * 0.4f, pT); }
+                pF.setColor(0xFFFF3B5C); c.drawOval(sDel, pF); c.drawText("✕", sDel.centerX(), sDel.centerY() + rr * 0.4f, pT);
+                pT.setTextSize(d * 9.5f); pT.setColor(0xCCFFFFFF);
+                c.drawText(ed ? "Sửa       Xoá" : "Xoá", cr.centerX(), cr.bottom - d * 7, pT);
             }
         }
     }
@@ -583,7 +596,12 @@ final class StickerPanel extends View {
             if (it >= 0 && listener != null) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); listener.onEmoji(emojis()[it]); }
         } else if (tab == TAB_STICKER) {
             if (delIndex >= 0) {
-                if (it == delIndex) { File f = items.get(it); cache.remove(f.getName()); f.delete(); reload(); }
+                if (it == delIndex) {
+                    File f = items.get(it);
+                    if (sDel.contains(x, y)) { cache.remove(ckey(f)); f.delete(); reload(); }
+                    else if (!sEdit.isEmpty() && sEdit.contains(x, y) && listener != null) { delIndex = -1; listener.onStickerEdit(f); }
+                    else delIndex = -1;
+                }
                 else delIndex = -1;
             } else if (it >= 0 && listener != null) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); listener.onSticker(items.get(it)); }
         } else {

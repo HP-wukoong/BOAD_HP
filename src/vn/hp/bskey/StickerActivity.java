@@ -37,7 +37,10 @@ import java.util.List;
  * thu vien may; va man tao nhan dan (cat vuong, vien trang, chu).
  */
 public class StickerActivity extends Activity {
-    static final String ACT_CLIP = "vn.hp.bskey.STICKER_CLIP", ACT_PICK = "vn.hp.bskey.STICKER_PICK", ACT_CREATE = "vn.hp.bskey.STICKER_CREATE";
+    static final String ACT_CLIP = "vn.hp.bskey.STICKER_CLIP", ACT_PICK = "vn.hp.bskey.STICKER_PICK", ACT_CREATE = "vn.hp.bskey.STICKER_CREATE", ACT_EDIT = "vn.hp.bskey.STICKER_EDIT";
+    static final String EXTRA_FILE = "file";
+    /** dang sua nhan dan co san: luu se thay the file nay */
+    private File editFile;
     private static final int REQ_PICK = 1, REQ_CREATE = 2;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private float d;
@@ -57,6 +60,14 @@ public class StickerActivity extends Activity {
         } else if (Intent.ACTION_SEND_MULTIPLE.equals(a)) {
             ArrayList<Uri> us = it.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (us == null || us.isEmpty()) done("Không có ảnh để lưu"); else importUris(us, false);
+        } else if (ACT_EDIT.equals(a)) {
+            String n = it.getStringExtra(EXTRA_FILE);
+            File f = n != null && StickerStore.validName(n) ? new File(StickerStore.dir(this), n) : null;
+            Bitmap bm = null;
+            try { if (f != null && f.isFile()) { byte[] by = StickerStore.readAll(new java.io.FileInputStream(f)); String kd = StickerStore.sniff(by); if (kd != null && !StickerStore.animated(by, kd)) bm = StickerStore.decode(by, 1024); } } catch (Throwable ignored) { }
+            if (bm == null) { done("Nhãn dán này không chỉnh sửa được (ảnh động hoặc đã bị xoá)"); return; }
+            editFile = f; optOutline = false;   // nhan cu da co vien san
+            showCreator(bm);
         } else if (ACT_PICK.equals(a) || ACT_CREATE.equals(a)) {
             Intent p = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             p.addCategory(Intent.CATEGORY_OPENABLE);
@@ -205,7 +216,7 @@ public class StickerActivity extends Activity {
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF0B1020, 0xFF151034, 0xFF06131A});
         bg.setCornerRadius(px(26));
         root.setBackground(bg);
-        TextView t = new TextView(this); t.setText("Tạo nhãn dán"); t.setTextColor(0xFFFFFFFF); t.setTextSize(20); t.setTypeface(font, Typeface.BOLD);
+        TextView t = new TextView(this); t.setText(editFile != null ? "Sửa nhãn dán" : "Tạo nhãn dán"); t.setTextColor(0xFFFFFFFF); t.setTextSize(20); t.setTypeface(font, Typeface.BOLD);
         root.addView(t);
         TextView hint = new TextView(this); hint.setText("Kéo ảnh để chọn vùng · chụm 2 ngón để phóng to/thu nhỏ"); hint.setTextColor(0x99FFFFFF); hint.setTextSize(12); hint.setTypeface(font);
         root.addView(hint);
@@ -271,14 +282,31 @@ public class StickerActivity extends Activity {
             public void onCheckedChanged(CompoundButton b2, boolean v) { optOutline = v; render.run(); }
         });
         LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.END);
-        Button cancel = btn("Huỷ", 0x33FFFFFF), save = btn("Lưu nhãn dán", 0xFF3DDC84);
+        Button cancel = btn("Huỷ", 0x33FFFFFF), save = btn(editFile != null ? "Lưu thay đổi" : "Lưu nhãn dán", 0xFF3DDC84);
         save.setTextColor(0xFF07140C);
         cancel.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
         save.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            try { ui.removeCallbacks(render); render.run(); StickerStore.saveBitmap(StickerActivity.this, preview); done("Đã lưu nhãn dán ✓"); }
+            try {
+                ui.removeCallbacks(render); render.run();
+                File nf = StickerStore.saveBitmap(StickerActivity.this, preview);
+                if (editFile != null) {   // thay the: giu vi tri (thoi gian) cua nhan cu
+                    long t0 = editFile.lastModified();
+                    editFile.delete(); nf.setLastModified(Math.max(t0, 1000));
+                    done("Đã cập nhật nhãn dán ✓");
+                } else done("Đã lưu nhãn dán ✓");
+            }
             catch (Throwable e) { toast("Lỗi lưu: " + msg(e)); }
         }});
-        row.addView(cancel); row.addView(save);
+        row.addView(cancel);
+        if (editFile != null) {   // giu ban cu, luu them ban moi
+            Button copy = btn("Lưu bản mới", 0x332A6CFF);
+            copy.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                try { ui.removeCallbacks(render); render.run(); StickerStore.saveBitmap(StickerActivity.this, preview); done("Đã lưu thêm nhãn dán mới ✓"); }
+                catch (Throwable e) { toast("Lỗi lưu: " + msg(e)); }
+            }});
+            row.addView(copy);
+        }
+        row.addView(save);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2); rp.topMargin = px(10);
         root.addView(row, rp);
         setContentView(root);
