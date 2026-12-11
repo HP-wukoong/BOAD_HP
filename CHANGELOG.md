@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v3.1.4 (code 41) – 2026-12-11
+- **Sửa dứt điểm lỗi gõ Shopee** nhờ bản ghi chẩn đoán: Shopee xử lý **phím Xoá (sự kiện phím) chậm hơn và lệch thứ tự** so với lệnh chèn chữ — "buoc"+w: chèn "ươc" xong rồi mới xoá → ra "buoư". Khi bật chẩn đoán, các lệnh đọc kèm theo vô tình bắt app xử lý tuần tự nên lỗi biến mất.
+  - Bỏ cách xoá bằng phím Xoá (chỉ giữ cho ô nhập không hỗ trợ văn bản như terminal/game); xoá bằng lệnh văn bản cùng đường với lệnh chèn.
+  - Thêm "rào chắn" đồng bộ sau mỗi lần sửa chữ ở chế độ trực tiếp: đợi app xử lý xong rồi mới làm bước tiếp.
+
 ## v3.1.3 (code 40) – 2026-12-11
 - **Chẩn đoán gõ** (Cài đặt → mục Chế độ tương thích → "Bật chẩn đoán 15 phút"): ghi lại từng bước giữa bàn phím và ô nhập của app — phím bấm, lệnh chèn/xoá kèm kết quả, vị trí con trỏ app báo về, chữ thật trước con trỏ sau mỗi lệnh. Ẩn bàn phím là bản ghi tự gửi lên GitHub thành Issue riêng để nhà phát triển xem chính xác app phản hồi ra sao. Tự tắt sau 15 phút.
 

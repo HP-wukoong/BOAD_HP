@@ -511,6 +511,9 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (direct) replaceShown(ic, word); else ic.setComposingText(word, 1);
     }
 
+    /** "rao chan": mot lenh doc dong bo buoc app xu ly xong moi lenh truoc do (tranh lech thu tu o app React Native...) */
+    private static void barrier(InputConnection ic) { try { ic.getTextBeforeCursor(1, 0); } catch (Throwable ignored) { } }
+
     /** cac chu cai lien nhau ngay truoc con tro (chu THAT dang nam trong o nhap); null neu app khong cho doc */
     private String actualTail(InputConnection ic, int max) {
         CharSequence b = null;
@@ -536,15 +539,19 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         // vung gach chan con sot (cua app hoac che do cu) lam deleteSurroundingText xoa NHAM chu dung truoc no -> bo truoc
         if (!fieldNull) ic.finishComposingText();
         if (del > 0) {
-            // che do truc tiep: xoa bang PHIM Xoa that (moi app deu xu ly dung thu tu, ke ca React Native / Flutter / web)
-            if (fieldNull || direct) for (int i = 0; i < del; i++) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
-            else ic.deleteSurroundingText(del, 0);
+            // phim Xoa (KeyEvent) di duong khac va bi xu ly TRE so voi commitText (ban ghi chan doan Shopee) -> chi dung cho o TYPE_NULL
+            if (fieldNull) for (int i = 0; i < del; i++) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+            else {
+                ic.deleteSurroundingText(del, 0);
+                if (direct) barrier(ic);   // doi app xu ly xong lenh xoa roi moi chen
+            }
         }
         if (add.length() > 0) {
             if (fieldNull && add.length() == 1 && add.charAt(0) < 128) sendKeyChar(add.charAt(0));
             else ic.commitText(add, 1);
         }
         ic.endBatchEdit();
+        if (direct && !fieldNull) barrier(ic);
         shown = nw;
         lastEditAt = SystemClock.uptimeMillis();
         if (nw.length() > 0) verifyLater(nw);
