@@ -1,9 +1,9 @@
 {
-  "versionCode": 37,
-  "versionName": "3.1.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.0.apk",
-  "sha256": "2ad5e7ba9d4d47b03a6ba760f3dcb2823b0f6edc3fd41f952ecea8099dda0f92",
-  "notes": "Tự phát hiện lỗi (sập app, gõ lệch) và gửi nhật ký về GitHub Issue để sửa nhanh.",
+  "versionCode": 38,
+  "versionName": "3.1.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.1.apk",
+  "sha256": "68b5a80ce64166a494f86de3337398b606a5ed217eacd108709273e04b8a1117",
+  "notes": "Nhật ký lỗi gửi ngay lập tức; GitHub gom mỗi 5 phút.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

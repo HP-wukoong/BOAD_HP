@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v3.1.1 (code 38) – 2026-12-11
+- Nhật ký lỗi **gửi ngay lập tức** (gom các lỗi xảy ra cùng lúc trong 1,5 giây) thay vì chờ 10 phút; mất mạng thì tự thử lại. Lỗi sập app gửi ngay lần mở kế tiếp.
+- GitHub gom nhật ký thành Issue **mỗi 5 phút** (trước: mỗi giờ).
+
 ## v3.1.0 (code 37) – 2026-12-11
 - **Tự phát hiện & báo lỗi**:
   - Bắt mọi lỗi làm sập bàn phím/app (kèm vết lỗi stack trace).

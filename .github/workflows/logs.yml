@@ -1,7 +1,7 @@
 name: Gom nhat ky loi
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 permissions:
   issues: write

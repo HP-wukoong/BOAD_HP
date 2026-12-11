@@ -23,7 +23,7 @@ import java.util.ArrayList;
 final class ErrLog {
     private static final String FILE = "errlog.jsonl";
     private static final int MAX_LINES = 150, MAX_PER_DAY = 40;
-    private static volatile boolean flushing;
+    private static volatile boolean flushing; private static volatile long lastTry;
     private static Context app;
 
     static void init(Context c) {
@@ -75,7 +75,15 @@ final class ErrLog {
             lines.add(o.toString());
             while (lines.size() > MAX_LINES) lines.remove(0);
             write(c, lines);
+            if (!"crash".equals(kind)) soon(c);   // gui ngay (gom cac loi xay ra cung luc trong 1,5 giay)
         } catch (Throwable ignored) { }
+    }
+
+    private static final android.os.Handler H = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Runnable soonR;
+    private static void soon(final Context c) {
+        if (soonR == null) soonR = new Runnable() { public void run() { flush(c); } };
+        H.removeCallbacks(soonR); H.postDelayed(soonR, 1500);
     }
 
     /** gui cac dong dang cho len database (chay nen, toi da 10 phut/lan) */
@@ -83,11 +91,8 @@ final class ErrLog {
         final Context c = ctx.getApplicationContext();
         if (flushing || !enabled(c)) return;
         final SharedPreferences sp = Prefs.sp(c);
-        long now = System.currentTimeMillis();
-        if (now - sp.getLong("el_flush", 0) < 10 * 60 * 1000L) return;
         if (read(c).isEmpty()) return;
         flushing = true;
-        sp.edit().putLong("el_flush", now).apply();
         new Thread(new Runnable() { public void run() {
             try {
                 String db = Stats.dbUrl(sp);
@@ -104,7 +109,10 @@ final class ErrLog {
                     for (int i = lines.size(); i < cur.size(); i++) keep.add(cur.get(i));
                     write(c, keep);
                 }
-            } catch (Throwable ignored) { } finally { flushing = false; }
+            } catch (Throwable ignored) { } finally {
+                flushing = false;
+                if (!read(c).isEmpty() && System.currentTimeMillis() - lastTry > 60000) { lastTry = System.currentTimeMillis(); soon(c); }   // con sot (vd mat mang) -> thu lai sau
+            }
         }}, "gboad-errlog").start();
     }
 
