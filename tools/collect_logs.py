@@ -59,6 +59,7 @@ def sig(o):
 groups = {}
 for key, o in logs.items():
     if not isinstance(o, dict): continue
+    if o.get("kind") == "selftest": continue
     groups.setdefault(sig(o), []).append((key, o))
 
 open_issues = gh("/issues?state=open&labels=auto-log&per_page=100") or []
