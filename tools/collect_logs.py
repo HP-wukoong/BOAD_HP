@@ -32,6 +32,9 @@ for u in dbs:
     except Exception as e:
         print("thu", u, "->", e)
 if db is None: print("Khong doc duoc database"); sys.exit(1)
+print("database:", db)
+try: print("so may da dem:", req(db + "/stats/total.json"))
+except Exception as e: print("stats:", e)
 if not logs: print("Khong co log moi"); sys.exit(0)
 
 def sig(o):
