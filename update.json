@@ -1,9 +1,9 @@
 {
-  "versionCode": 38,
-  "versionName": "3.1.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.1.apk",
-  "sha256": "68b5a80ce64166a494f86de3337398b606a5ed217eacd108709273e04b8a1117",
-  "notes": "Nhật ký lỗi gửi ngay lập tức; GitHub gom mỗi 5 phút.",
+  "versionCode": 39,
+  "versionName": "3.1.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.2.apk",
+  "sha256": "8cd44e552837f33ae780202bd29384d4ab95007de094c5fe7e914ac966316e86",
+  "notes": "Sửa lỗi gõ Shopee (bước ra buoưs): xoá bằng phím Xoá thật, bỏ qua vị trí trễ của app.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

@@ -380,6 +380,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     @Override public void onUpdateSelection(int os, int oe, int ns, int ne, int cs, int ce) {
         super.onUpdateSelection(os, oe, ns, ne, cs, ce);
         scheduleEcho();
+        // che do truc tiep: cap nhat vi tri ngay sau lan sua cua chinh ta la tieng vong (app bao tre) -> bo qua
+        if (direct && !fieldNull && word.length() > 0 && ns == ne && SystemClock.uptimeMillis() - lastEditAt < 500) { if (word.length() == 0) updateShift(); return; }
         if (word.length() > 0 && !wordStillHere(ns, ne, cs, ce)) {
             // app tu sua/bo chu ngay sau lan go cua ta (Flutter, React Native, WebView...) -> lech pha
             if (!direct && ns == ne && SystemClock.uptimeMillis() - lastEditAt < 350) noteDesync();
@@ -429,7 +431,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     /** ung dung biet la xu ly gach chan kem -> tu dung che do tuong thich */
-    private static final String[] COMPAT_APPS = {"com.termux", "jackpal.androidterm", "com.server.auditor.ssh.client", "org.connectbot"};
+    private static final String[] COMPAT_APPS = {"com.termux", "jackpal.androidterm", "com.server.auditor.ssh.client", "org.connectbot",
+        "com.shopee.vn", "com.shopee.id", "com.shopee.ph", "com.shopee.th", "com.shopee.my", "com.shopee.sg"};
     private boolean compatApp(String pkg) {
         if (pkg == null) return false;
         for (String s : Prefs.sp(this).getString("compat_auto", "").split(",")) if (s.equals(pkg)) return true;
@@ -469,7 +472,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (after != null && after.length() > 0 && VnEngine.isWordChar(after.charAt(0))) return;   // dang sua giua tu
         if (vLogged++ < 3) logTyping("mismatch", want, act);
     }};
-    private void verifyLater(String expect) { vExpect = expect; echoH.removeCallbacks(verifyR); echoH.postDelayed(verifyR, 220); }
+    private void verifyLater(String expect) { vExpect = expect; echoH.removeCallbacks(verifyR); echoH.postDelayed(verifyR, direct ? 700 : 250); }
 
     private void logTyping(String kind, String want, String act) {
         try {
@@ -507,8 +510,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     /** doi phan chu da chen (shown) thanh nw: chi xoa phan khac nhau roi chen phan moi */
     private void replaceShown(InputConnection ic, String nw) {
-        if (!fieldNull) {
-            // doi chieu voi chu that: app co the da sua/bo chu (React Native, Flutter...) -> tinh lai tu noi dung thuc
+        if (!fieldNull && SystemClock.uptimeMillis() - lastEditAt > 600) {
+            // chi doi chieu khi nguoi dung da dung tay (app co the doc tre ngay sau lan sua truoc)
             String act = actualTail(ic, Math.max(shown.length(), nw.length()) + 12);
             if (act != null && !act.endsWith(shown)) shown = act.length() <= shown.length() + 12 ? act : shown;
         }
@@ -520,7 +523,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         // vung gach chan con sot (cua app hoac che do cu) lam deleteSurroundingText xoa NHAM chu dung truoc no -> bo truoc
         if (!fieldNull) ic.finishComposingText();
         if (del > 0) {
-            if (fieldNull) for (int i = 0; i < del; i++) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+            // che do truc tiep: xoa bang PHIM Xoa that (moi app deu xu ly dung thu tu, ke ca React Native / Flutter / web)
+            if (fieldNull || direct) for (int i = 0; i < del; i++) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             else ic.deleteSurroundingText(del, 0);
         }
         if (add.length() > 0) {
@@ -529,6 +533,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         }
         ic.endBatchEdit();
         shown = nw;
+        lastEditAt = SystemClock.uptimeMillis();
         if (nw.length() > 0) verifyLater(nw);
     }
 
@@ -812,7 +817,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                 if (vn && letter && reattach(ic)) { /* word da duoc nap lai */ }
                 else ctxPrev = lastWordBefore(ic);
             }
-            else if (direct && !fieldNull && vn) {
+            else if (direct && !fieldNull && vn && SystemClock.uptimeMillis() - lastEditAt > 600) {
                 // che do truc tiep: dong bo tu dang go voi chu THAT truoc con tro truoc khi ap phim dau
                 String act = actualTail(ic, word.length() + 12);
                 if (act != null && !act.equals(shown) && act.length() > 0 && act.length() <= 12) { word = act; shown = act; raw.setLength(0); rawValid = false; noCorrectThisWord = true; }

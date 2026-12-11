@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v3.1.2 (code 39) – 2026-12-11
+- Sửa lỗi gõ ở Shopee theo video người dùng quay: gõ b-u-o-c-w-s ra "buoưs" thay vì "bước" — Shopee báo vị trí con trỏ/đọc chữ **trễ** ngay sau mỗi lần bàn phím sửa chữ, bàn phím tưởng mất từ nên phím **w** bị coi là từ mới ("ư") và đè lên chữ c.
+  - **Chế độ trực tiếp xoá bằng phím Xoá thật** (như bấm tay) thay cho lệnh xoá ngầm → mọi app (React Native, Flutter, web) xử lý đúng thứ tự.
+  - Bỏ qua "tiếng vọng" vị trí con trỏ app gửi về trong 0,5 giây sau mỗi lần sửa; chỉ đọc lại chữ thật khi người dùng đã dừng tay.
+  - Shopee (mọi quốc gia) mặc định dùng chế độ trực tiếp.
+  - Bộ tự kiểm tra đợi app ổn định (0,7 giây) rồi mới so chữ → báo lỗi chính xác hơn.
+
 ## v3.1.1 (code 38) – 2026-12-11
 - Nhật ký lỗi **gửi ngay lập tức** (gom các lỗi xảy ra cùng lúc trong 1,5 giây) thay vì chờ 10 phút; mất mạng thì tự thử lại. Lỗi sập app gửi ngay lần mở kế tiếp.
 - GitHub gom nhật ký thành Issue **mỗi 5 phút** (trước: mỗi giờ).
