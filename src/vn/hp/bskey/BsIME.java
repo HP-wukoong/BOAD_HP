@@ -98,6 +98,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public void onCreate() {
         super.onCreate();
+        ErrLog.init(this);
         try { Prefs.sp(this).registerOnSharedPreferenceChangeListener(prefL); } catch (Throwable ignored) { }
         vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -107,6 +108,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         ud = UserDict.get(this);
         Lexicon.loadAsync(this, p.modernTone);
         Stats.ping(this);
+        ErrLog.flush(this);
     }
 
     @Override public void onDestroy() {
@@ -341,7 +343,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         } else if (cls == 0) { fieldSuggest = false; }
         if (Build.VERSION.SDK_INT >= 26 && (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) fieldLearn = false;
         direct = fieldNull || Prefs.sp(this).getBoolean("compat", false) || compatApp(info.packageName);
-        if (!restarting) desyncs = 0;
+        if (!restarting) { desyncs = 0; vLogged = 0; }
         if (keepW != null && direct && keepShown.length() == 0) shown = word;
         if (!restarting || kv.getMode() == KeyboardView.M_EMOJI) kv.setMode(startMode);
         if (!restarting) kv.exitToolEdit();
@@ -440,6 +442,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private long lastEditAt; private int desyncs;
     /** 2 lan lech pha lien tiep trong cung o nhap -> tu chuyen app nay sang che do truc tiep (nho cho lan sau) */
     private void noteDesync() {
+        logTyping("desync", null, null);
         if (++desyncs < 2) return;
         direct = true; desyncs = 0;
         try { InputConnection ic = getCurrentInputConnection(); if (ic != null) ic.finishComposingText(); } catch (Throwable ignored) { }
@@ -451,10 +454,44 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (!("," + cur + ",").contains("," + pkg + ",")) sp.edit().putString("compat_auto", cur.length() == 0 ? pkg : cur + "," + pkg).apply();
     }
 
+    // ===== tu kiem tra sau moi lan sua chu: chu that trong o nhap co dung nhu bàn phim muon khong =====
+    private String vExpect; private int vSeq, vLogged;
+    private final Runnable verifyR = new Runnable() { public void run() {
+        if (vExpect == null || fieldNull || word.length() == 0) return;
+        String want = direct ? shown : word;
+        if (!want.equals(vExpect)) return;   // da go them phim -> lan kiem sau se lo
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        String act = actualTail(ic, want.length() + 12);
+        if (act == null || act.equals(want)) return;
+        CharSequence after = null;
+        try { after = ic.getTextAfterCursor(1, 0); } catch (Throwable ignored) { }
+        if (after != null && after.length() > 0 && VnEngine.isWordChar(after.charAt(0))) return;   // dang sua giua tu
+        if (vLogged++ < 3) logTyping("mismatch", want, act);
+    }};
+    private void verifyLater(String expect) { vExpect = expect; echoH.removeCallbacks(verifyR); echoH.postDelayed(verifyR, 220); }
+
+    private void logTyping(String kind, String want, String act) {
+        try {
+            EditorInfo ei = getCurrentInputEditorInfo();
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("app", ei == null ? "?" : ei.packageName);
+            o.put("inputType", ei == null ? 0 : ei.inputType);
+            o.put("direct", direct); o.put("method", p == null ? -1 : p.method);
+            String msg;
+            if (want != null) {
+                if (ErrLog.withText(this)) msg = "mong muon '" + want + "' nhung o nhap co '" + act + "' (raw '" + raw + "')";
+                else msg = "mong muon " + want.length() + " ky tu, o nhap co " + (act == null ? -1 : act.length()) + " ky tu";
+            } else msg = "app bao vi tri/doi chu ngay sau lan go";
+            ErrLog.log(this, kind, msg, null, o);
+        } catch (Throwable ignored) { }
+    }
+
     /** hien tu dang go: gach chan (composing) hoac xoa-chen truc tiep o che do tuong thich */
     private void show(InputConnection ic) {
         if (ic == null) return;
         lastEditAt = SystemClock.uptimeMillis();
+        if (!direct) verifyLater(word);
         if (direct) replaceShown(ic, word); else ic.setComposingText(word, 1);
     }
 
@@ -492,6 +529,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         }
         ic.endBatchEdit();
         shown = nw;
+        if (nw.length() > 0) verifyLater(nw);
     }
 
     /** o dia chi: tu dang go nam trong mot chuoi kieu URL (co . / : @ ...) -> khong bien doi Telex */

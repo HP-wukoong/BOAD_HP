@@ -52,7 +52,7 @@ public class SettingsActivity extends Activity {
         build();
     }
 
-    @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(true); refreshPerms(); refreshVosk(); Stats.ping(this); }
+    @Override protected void onResume() { super.onResume(); updateStatus(); checkUpdate(true); refreshPerms(); refreshVosk(); Stats.ping(this); ErrLog.init(this); ErrLog.flush(this); }
 
     private TextView updStatus;
     private SkUi.Button updBtn;
@@ -183,6 +183,8 @@ public class SettingsActivity extends Activity {
         g.addView(toggle("Đặt dấu kiểu mới (hoà, khoẻ, thuý)", "modern", true));
         g.addView(toggle("Kiểm tra chính tả — chỉ bỏ dấu khi đúng âm tiết", "spell", true));
         g.addView(toggle("Chế độ tương thích (gõ không gạch chân) — bật nếu app nào gõ tiếng Việt bị lỗi", "compat", false));
+        g.addView(toggle("Tự gửi nhật ký lỗi để sửa nhanh (không chứa nội dung bạn gõ)", "errlog", true));
+        g.addView(toggle("Kèm chữ đang gõ khi phát hiện lỗi gõ (chỉ nên bật trên máy của bạn)", "errlog_text", false));
         String ca = sp.getString("compat_auto", "");
         final TextView caT = tv(ca.length() == 0 ? "Tự học: chưa có app nào cần chế độ tương thích." : "Tự học — app tự chuyển sang tương thích: " + ca.replace(",", ", "), 11, SUB, false);
         g.addView(caT);

@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## v3.1.0 (code 37) – 2026-12-11
+- **Tự phát hiện & báo lỗi**:
+  - Bắt mọi lỗi làm sập bàn phím/app (kèm vết lỗi stack trace).
+  - **Tự kiểm tra sau mỗi lần sửa chữ**: 0,2 giây sau khi bàn phím chèn/sửa một từ, đối chiếu chữ thật trong ô nhập; lệch (như lỗi Shopee) → ghi lại app, loại ô nhập, chế độ gõ.
+  - Ghi lại lệch pha khi app tự làm mới ô nhập.
+  - Nhật ký gửi về database Firebase (chỉ ghi, không ai đọc công khai), GitHub Action mỗi giờ gom thành **Issue nhãn `auto-log`** trong repo; lỗi trùng được gộp, đếm số lần/số máy/phiên bản.
+  - Riêng tư: mặc định **không gửi chữ bạn gõ**; công tắc "Kèm chữ đang gõ khi lỗi" (tắt sẵn) để bật trên máy chủ sở hữu. Giới hạn 40 sự kiện/ngày/máy. Tắt hẳn được trong Cài đặt.
+
 ## v3.0.3 (code 36) – 2026-12-11
 - Sửa tiếp lỗi gõ ở ô tìm kiếm Shopee & app tương tự ("được" ra "đuoọw", "bước" ra "buuơs"):
   - Trước khi xoá/sửa chữ luôn **bỏ vùng gạch chân còn sót** của app — Android sẽ xoá nhầm các chữ ĐỨNG TRƯỚC vùng gạch chân, gây lặp/sai chữ.

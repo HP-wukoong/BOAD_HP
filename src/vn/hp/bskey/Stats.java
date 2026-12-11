@@ -99,7 +99,7 @@ public final class Stats {
     }
 
     /** dia chi database: "statsDb" (chuoi hoac mang) trong update.json; thu lan luot, nho dia chi dung duoc */
-    private static String dbUrl(SharedPreferences sp) {
+    static String dbUrl(SharedPreferences sp) {
         String j = sp.getString("upd_json", null);
         if (j == null) { try { refreshManifest(sp); } catch (Throwable ignored) { } j = sp.getString("upd_json", null); }
         java.util.ArrayList<String> c = new java.util.ArrayList<String>();
@@ -143,7 +143,7 @@ public final class Stats {
     }
 
     /** etag[0]: GET -> nhan ETag; PUT -> gui if-match */
-    private static int http(String method, String u, String body, String[] etag, StringBuilder out) throws Exception {
+    static int http(String method, String u, String body, String[] etag, StringBuilder out) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
         h.setConnectTimeout(10000); h.setReadTimeout(15000);
         h.setRequestMethod(method);
