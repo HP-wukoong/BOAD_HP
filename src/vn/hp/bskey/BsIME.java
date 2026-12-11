@@ -281,6 +281,20 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         p = Prefs.load(this);
         eng.method = p.method; eng.modernTone = p.modernTone; eng.checkSpelling = p.spell;
         Lexicon.loadAsync(this, p.modernTone);
+        // app khoi dong lai o nhap giua chung (React Native, Flutter lam moi lan doi chu): giu tu dang go neu chu van con nguyen
+        String keepW = null, keepShown = shown;
+        if (restarting && word.length() > 0) {
+            InputConnection icr = getCurrentInputConnection();
+            String target = direct ? shown : word;
+            CharSequence b = null, a = null;
+            try { if (icr != null) { b = icr.getTextBeforeCursor(target.length() + 1, 0); a = icr.getTextAfterCursor(1, 0); } } catch (Throwable ignored) { }
+            if (b != null && b.toString().endsWith(target) && (b.length() == target.length() || !VnEngine.isWordChar(b.charAt(0)))
+                && (a == null || a.length() == 0 || !VnEngine.isWordChar(a.charAt(0))) && info.initialSelStart == info.initialSelEnd) {
+                keepW = word;
+                if (!direct && info.initialSelStart >= word.length()) icr.setComposingRegion(info.initialSelStart - word.length(), info.initialSelStart);
+            }
+        }
+        String keepRaw = raw.toString(); boolean keepRV = rawValid, keepNC = noCorrectThisWord, keepNV = wordNoVn;
         resetWord(); acOrig = null; sugValues.clear(); showingPredictions = false;
         if (kv == null) return;
         kv.setPrefs(p);
@@ -311,6 +325,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
         fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
         fieldUrl = false; fieldNull = cls == 0; shown = ""; wordNoVn = false;
+        if (keepW != null) { word = keepW; shown = keepShown; raw.append(keepRaw); rawValid = keepRV; noCorrectThisWord = keepNC; wordNoVn = keepNV; }
         int startMode = KeyboardView.M_LETTERS;
         if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) {
             fieldVN = false; fieldCompose = false; fieldSuggest = false; fieldLearn = false; startMode = KeyboardView.M_NUM;
@@ -326,6 +341,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         } else if (cls == 0) { fieldSuggest = false; }
         if (Build.VERSION.SDK_INT >= 26 && (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) fieldLearn = false;
         direct = fieldNull || Prefs.sp(this).getBoolean("compat", false) || compatApp(info.packageName);
+        if (!restarting) desyncs = 0;
+        if (keepW != null && direct && keepShown.length() == 0) shown = word;
         if (!restarting || kv.getMode() == KeyboardView.M_EMOJI) kv.setMode(startMode);
         if (!restarting) kv.exitToolEdit();
         kv.setShift(0);
@@ -362,6 +379,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         super.onUpdateSelection(os, oe, ns, ne, cs, ce);
         scheduleEcho();
         if (word.length() > 0 && !wordStillHere(ns, ne, cs, ce)) {
+            // app tu sua/bo chu ngay sau lan go cua ta (Flutter, React Native, WebView...) -> lech pha
+            if (!direct && ns == ne && SystemClock.uptimeMillis() - lastEditAt < 350) noteDesync();
             resetWord(); shown = "";
             InputConnection ic = getCurrentInputConnection();
             if (ic != null && !direct) ic.finishComposingText();
@@ -378,6 +397,19 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
      */
     private boolean wordStillHere(int ns, int ne, int cs, int ce) {
         InputConnection ic = getCurrentInputConnection();
+        if (!direct && cs >= 0 && ns == ce && ne >= ce && ce - cs == word.length()) return true;   // binh thuong
+        // doi chieu NOI DUNG thuc te (khong tin vi tri): nhieu app bao vi tri tre/sai nhung chu van dung
+        if (ns == ne && ic != null) {
+            String target = direct ? shown : word;
+            CharSequence b = null, a = null;
+            try { b = ic.getTextBeforeCursor(target.length() + 1, 0); a = ic.getTextAfterCursor(1, 0); } catch (Throwable ignored) { }
+            if (b != null && target.length() > 0 && b.toString().endsWith(target)
+                && (b.length() == target.length() || !VnEngine.isWordChar(b.charAt(0)))
+                && (a == null || a.length() == 0 || !VnEngine.isWordChar(a.charAt(0)))) {
+                if (!direct && cs < 0 && ns >= word.length()) ic.setComposingRegion(ns - word.length(), ns);
+                return true;
+            }
+        }
         if (direct) {
             if (ns != ne && ns < 0) return false;
             if (ic == null) return false;
@@ -398,15 +430,30 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private static final String[] COMPAT_APPS = {"com.termux", "jackpal.androidterm", "com.server.auditor.ssh.client", "org.connectbot"};
     private boolean compatApp(String pkg) {
         if (pkg == null) return false;
+        for (String s : Prefs.sp(this).getString("compat_auto", "").split(",")) if (s.equals(pkg)) return true;
         for (String s : COMPAT_APPS) if (s.equals(pkg)) return true;
         String extra = Prefs.sp(this).getString("compat_apps", "");
         for (String s : extra.split("[,\\s]+")) if (s.length() > 0 && s.equals(pkg)) return true;
         return false;
     }
 
+    private long lastEditAt; private int desyncs;
+    /** 2 lan lech pha lien tiep trong cung o nhap -> tu chuyen app nay sang che do truc tiep (nho cho lan sau) */
+    private void noteDesync() {
+        if (++desyncs < 2) return;
+        direct = true; desyncs = 0;
+        EditorInfo ei = getCurrentInputEditorInfo();
+        String pkg = ei == null ? null : ei.packageName;
+        if (pkg == null || pkg.equals(getPackageName())) return;
+        android.content.SharedPreferences sp = Prefs.sp(this);
+        String cur = sp.getString("compat_auto", "");
+        if (!("," + cur + ",").contains("," + pkg + ",")) sp.edit().putString("compat_auto", cur.length() == 0 ? pkg : cur + "," + pkg).apply();
+    }
+
     /** hien tu dang go: gach chan (composing) hoac xoa-chen truc tiep o che do tuong thich */
     private void show(InputConnection ic) {
         if (ic == null) return;
+        lastEditAt = SystemClock.uptimeMillis();
         if (direct) replaceShown(ic, word); else ic.setComposingText(word, 1);
     }
 

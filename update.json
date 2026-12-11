@@ -1,9 +1,9 @@
 {
-  "versionCode": 34,
-  "versionName": "3.0.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.0.1.apk",
-  "sha256": "dfe73bf07cc1f82f75693ae101d1287993c8013d25c4a15a81103dcfa870445f",
-  "notes": "Nhấn giữ nhãn dán để Sửa / Xoá; lưu thay thế hoặc lưu bản mới.",
+  "versionCode": 35,
+  "versionName": "3.0.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.0.2.apk",
+  "sha256": "042e4c488e55dd6686f64dfba9f9604d2b1a928cc1f492954da48f38eaa4b9ba",
+  "notes": "Sửa lỗi gõ tiếng Việt bị lệch trong app React Native/Flutter (Shopee...): đối chiếu nội dung, giữ từ khi app làm mới ô nhập, tự học chế độ tương thích.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

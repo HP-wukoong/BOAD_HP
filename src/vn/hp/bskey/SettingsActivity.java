@@ -183,6 +183,12 @@ public class SettingsActivity extends Activity {
         g.addView(toggle("Đặt dấu kiểu mới (hoà, khoẻ, thuý)", "modern", true));
         g.addView(toggle("Kiểm tra chính tả — chỉ bỏ dấu khi đúng âm tiết", "spell", true));
         g.addView(toggle("Chế độ tương thích (gõ không gạch chân) — bật nếu app nào gõ tiếng Việt bị lỗi", "compat", false));
+        String ca = sp.getString("compat_auto", "");
+        final TextView caT = tv(ca.length() == 0 ? "Tự học: chưa có app nào cần chế độ tương thích." : "Tự học — app tự chuyển sang tương thích: " + ca.replace(",", ", "), 11, SUB, false);
+        g.addView(caT);
+        if (ca.length() > 0) g.addView(secondary("Xoá danh sách tự học", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            sp.edit().remove("compat_auto").apply(); caT.setText("Tự học: đã xoá danh sách.");
+        }}), full(4));
         g.addView(tv("Gõ bù: lỡ cách ra rồi lùi con trỏ về sau chữ, gõ tiếp vẫn thêm dấu được (Hue → e → Huê → s → Huế).", 12, SUB, false));
         g.addView(tv("Telex: aa=â aw=ă ee=ê oo=ô ow=ơ uw=ư dd=đ · s sắc f huyền r hỏi x ngã j nặng z xoá dấu\nVNI: 1 sắc 2 huyền 3 hỏi 4 ngã 5 nặng 6 mũ 7 móc 8 trăng 9 đ 0 xoá", 12, SUB, false));
 

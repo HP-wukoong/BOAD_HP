@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## v3.0.2 (code 35) – 2026-12-11
+- **Sửa lỗi gõ tiếng Việt bị lệch trong một số app** (vd ô tìm kiếm Shopee: "nuow" ra "nuoư" thay vì "nươ"). Nguyên nhân: các app viết bằng React Native / Flutter / WebView tự làm mới ô nhập hoặc báo vị trí con trỏ trễ sau mỗi phím, bàn phím tưởng người dùng đã rời từ nên "quên" chữ đang gõ, phím dấu tiếp theo bị áp vào một từ mới.
+  - Kiểm tra theo **nội dung chữ thật** quanh con trỏ thay vì chỉ tin vị trí app báo → chữ còn nguyên thì giữ từ đang gõ.
+  - App khởi động lại ô nhập giữa chừng: giữ nguyên từ đang gõ nếu chữ vẫn còn.
+  - **Tự học chế độ tương thích**: app nào lệch pha 2 lần liên tiếp sẽ tự chuyển sang gõ trực tiếp (không gạch chân) và được nhớ cho lần sau; xem/xoá danh sách trong Cài đặt → mục Chế độ tương thích.
+
 ## v3.0.1 (code 34) – 2026-12-05
 - **Sửa nhãn dán đã tạo**: nhấn giữ một nhãn dán → ✎ Sửa / ✕ Xoá. Màn sửa có đủ công cụ như lúc tạo (kéo chọn vùng, phóng to, tỉ lệ khung, chữ, viền); **Lưu thay đổi** thay nhãn cũ (giữ nguyên vị trí) hoặc **Lưu bản mới** giữ cả bản cũ. Ảnh động (GIF/WebP động) chỉ có Xoá. Ảnh vừa sửa hiện ngay, không bị ảnh cũ trong bộ nhớ đệm.
 
