@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v3.1.6 (code 43) – 2026-12-11
+- **Tìm ra gốc lỗi gõ Shopee** (bản ghi chẩn đoán nhẹ): ô tìm kiếm Shopee khai báo loại ô nhập "0x220000" — lớp 0 (giống terminal/game) nhưng thực chất là ô văn bản đầy đủ. Bàn phím tưởng là ô chỉ-nhận-phím nên xoá bằng phím Xoá → Shopee xử lý phím Xoá trễ hơn lệnh chèn → "buoc"+w = "buoư", "dd"... cũng lệch.
+  - Nay chỉ coi là ô chỉ-nhận-phím khi loại ô nhập = 0 tuyệt đối hoặc app không báo vị trí con trỏ; Shopee & app tương tự được sửa chữ bằng lệnh văn bản đúng thứ tự.
+
 ## v3.1.5 (code 42) – 2026-12-11
 - Chẩn đoán gõ "nhẹ": không đọc lại ô nhập sau mỗi lệnh nữa (việc đọc làm app xử lý tuần tự nên che mất lỗi); chỉ ghi lệnh + vị trí app báo về + ảnh chụp nội dung ô nhập khi ngừng gõ 0,4 giây → bắt được lỗi đúng như khi dùng bình thường.
 

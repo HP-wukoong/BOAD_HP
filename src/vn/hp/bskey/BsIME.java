@@ -337,7 +337,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (voiceReady) { voiceReady = false; openVoice(); }
         int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
         fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
-        fieldUrl = false; fieldNull = cls == 0; shown = ""; wordNoVn = false;
+        // TYPE_NULL that (terminal, game): chi nhan phim. Mot so app (Shopee...) khai bao lop 0 kem co khac nhung van la o van ban day du
+        fieldUrl = false; fieldNull = cls == 0 && (t == 0 || info.initialSelStart < 0); shown = ""; wordNoVn = false;
         if (keepW != null) { word = keepW; shown = keepShown; raw.append(keepRaw); rawValid = keepRV; noCorrectThisWord = keepNC; wordNoVn = keepNV; }
         int startMode = KeyboardView.M_LETTERS;
         if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) {

@@ -1,9 +1,9 @@
 {
-  "versionCode": 42,
-  "versionName": "3.1.5",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.5.apk",
-  "sha256": "a9c7c97e1200569e99de36c569377886a3ce8faa22b3b892d37e2ec59c7d6181",
-  "notes": "Chẩn đoán gõ nhẹ: bắt lỗi đúng như khi dùng bình thường.",
+  "versionCode": 43,
+  "versionName": "3.1.6",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.6.apk",
+  "sha256": "b769065ca1e0b9fc7eca3df2de5c90950751b6f150b250af062a7a7bddc9f319",
+  "notes": "Sửa gốc lỗi gõ Shopee: ô nhập khai báo lớp 0 bị coi như terminal, nay sửa chữ bằng lệnh văn bản.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",
