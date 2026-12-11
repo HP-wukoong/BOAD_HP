@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.1.3 (code 40) – 2026-12-11
+- **Chẩn đoán gõ** (Cài đặt → mục Chế độ tương thích → "Bật chẩn đoán 15 phút"): ghi lại từng bước giữa bàn phím và ô nhập của app — phím bấm, lệnh chèn/xoá kèm kết quả, vị trí con trỏ app báo về, chữ thật trước con trỏ sau mỗi lệnh. Ẩn bàn phím là bản ghi tự gửi lên GitHub thành Issue riêng để nhà phát triển xem chính xác app phản hồi ra sao. Tự tắt sau 15 phút.
+
 ## v3.1.2 (code 39) – 2026-12-11
 - Sửa lỗi gõ ở Shopee theo video người dùng quay: gõ b-u-o-c-w-s ra "buoưs" thay vì "bước" — Shopee báo vị trí con trỏ/đọc chữ **trễ** ngay sau mỗi lần bàn phím sửa chữ, bàn phím tưởng mất từ nên phím **w** bị coi là từ mới ("ư") và đè lên chữ c.
   - **Chế độ trực tiếp xoá bằng phím Xoá thật** (như bấm tay) thay cho lệnh xoá ngầm → mọi app (React Native, Flutter, web) xử lý đúng thứ tự.

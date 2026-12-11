@@ -1,9 +1,9 @@
 {
-  "versionCode": 39,
-  "versionName": "3.1.2",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.2.apk",
-  "sha256": "8cd44e552837f33ae780202bd29384d4ab95007de094c5fe7e914ac966316e86",
-  "notes": "Sửa lỗi gõ Shopee (bước ra buoưs): xoá bằng phím Xoá thật, bỏ qua vị trí trễ của app.",
+  "versionCode": 40,
+  "versionName": "3.1.3",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.3.apk",
+  "sha256": "e49cd6822bf9bca23bffc729985393a268f76dfc6d5b18e14f60bf9c301375b0",
+  "notes": "Chế độ chẩn đoán gõ: ghi từng bước giữa bàn phím và app, tự gửi lên GitHub.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

@@ -278,8 +278,19 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public boolean onEvaluateFullscreenMode() { return false; }
 
+    // ===== che do chan doan go =====
+    private boolean traceOn; private InputConnection trBase; private Trace.IC trWrap;
+    @Override public InputConnection getCurrentInputConnection() {
+        InputConnection b = super.getCurrentInputConnection();
+        if (!traceOn || b == null) return b;
+        if (b != trBase) { trBase = b; trWrap = new Trace.IC(b); }
+        return trWrap;
+    }
+
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        traceOn = Trace.on(this);
+        if (traceOn) { Trace.app = info.packageName; Trace.add("START " + info.packageName + " restarting=" + restarting + " inputType=0x" + Integer.toHexString(info.inputType) + " imeOpt=0x" + Integer.toHexString(info.imeOptions) + " sel=" + info.initialSelStart + "," + info.initialSelEnd + " word=" + Trace.q(word) + " shown=" + Trace.q(shown)); }
         p = Prefs.load(this);
         eng.method = p.method; eng.modernTone = p.modernTone; eng.checkSpelling = p.spell;
         Lexicon.loadAsync(this, p.modernTone);
@@ -357,6 +368,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onFinishInputView(boolean finishing) {
+        if (traceOn) { Trace.add("FINISH direct=" + direct); Trace.upload(this); }
         commitWord(false);
         if (ud != null) ud.saveIfDirty();
         if (kv != null) { kv.exitToolEdit(); kv.resetTouch(); }
@@ -379,6 +391,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public void onUpdateSelection(int os, int oe, int ns, int ne, int cs, int ce) {
         super.onUpdateSelection(os, oe, ns, ne, cs, ce);
+        if (traceOn) Trace.add("SEL old=" + os + "," + oe + " new=" + ns + "," + ne + " comp=" + cs + "," + ce + " word=" + Trace.q(word) + " shown=" + Trace.q(shown) + " sinceEdit=" + (SystemClock.uptimeMillis() - lastEditAt));
         scheduleEcho();
         // che do truc tiep: cap nhat vi tri ngay sau lan sua cua chinh ta la tieng vong (app bao tre) -> bo qua
         if (direct && !fieldNull && word.length() > 0 && ns == ne && SystemClock.uptimeMillis() - lastEditAt < 500) { if (word.length() == 0) updateShift(); return; }
@@ -800,6 +813,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     // ================= su kien phim =================
     @Override public void onChar(char c) {
+        if (traceOn) Trace.add("KEY '" + c + "' word=" + Trace.q(word) + " shown=" + Trace.q(shown) + " direct=" + direct);
         scheduleEcho();
         if (trOn) { trChar(c); return; }
         InputConnection ic = getCurrentInputConnection();
@@ -902,6 +916,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onSpecial(int code) {
+        if (traceOn) Trace.add("SPECIAL " + code + " word=" + Trace.q(word) + " shown=" + Trace.q(shown));
         scheduleEcho();
         InputConnection ic = getCurrentInputConnection();
         switch (code) {

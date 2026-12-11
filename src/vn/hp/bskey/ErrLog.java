@@ -60,7 +60,7 @@ final class ErrLog {
             SharedPreferences sp = Prefs.sp(c);
             long day = System.currentTimeMillis() / 86400000L;
             int n = sp.getLong("el_day", 0) == day ? sp.getInt("el_n", 0) : 0;
-            if (n >= MAX_PER_DAY) return;
+            if (n >= MAX_PER_DAY && !"trace".equals(kind)) return;
             sp.edit().putLong("el_day", day).putInt("el_n", n + 1).commit();
             JSONObject o = info != null ? new JSONObject(info.toString()) : new JSONObject();
             o.put("t", System.currentTimeMillis());
@@ -73,7 +73,7 @@ final class ErrLog {
             o.put("id", Stats.deviceId(c).substring(0, 8));
             ArrayList<String> lines = read(c);
             lines.add(o.toString());
-            while (lines.size() > MAX_LINES) lines.remove(0);
+            while (lines.size() > MAX_LINES + 30) lines.remove(0);
             write(c, lines);
             if (!"crash".equals(kind)) soon(c);   // gui ngay (gom cac loi xay ra cung luc trong 1,5 giay)
         } catch (Throwable ignored) { }

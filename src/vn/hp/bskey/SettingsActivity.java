@@ -184,6 +184,22 @@ public class SettingsActivity extends Activity {
         g.addView(toggle("Kiểm tra chính tả — chỉ bỏ dấu khi đúng âm tiết", "spell", true));
         g.addView(toggle("Chế độ tương thích (gõ không gạch chân) — bật nếu app nào gõ tiếng Việt bị lỗi", "compat", false));
         g.addView(toggle("Tự gửi nhật ký lỗi để sửa nhanh (không chứa nội dung bạn gõ)", "errlog", true));
+        final TextView trT = tv("", 12, 0xFF3DFFB0, false);
+        final Runnable trUpd = new Runnable() { public void run() {
+            long left = sp.getLong("trace_until", 0) - System.currentTimeMillis();
+            trT.setText(left > 0 ? "🔬 Đang chẩn đoán gõ — còn " + (left / 60000 + 1) + " phút. Gõ thử ở app bị lỗi rồi ẩn bàn phím: bản ghi tự gửi đi." : "🔬 Chẩn đoán gõ: ghi chi tiết từng bước giữa bàn phím và app (gồm chữ bạn gõ) để gửi cho nhà phát triển. Tự tắt sau 15 phút.");
+        }};
+        trUpd.run();
+        g.addView(trT);
+        LinearLayout trR = hrow();
+        trR.addView(secondary("Bật chẩn đoán 15 phút", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            sp.edit().putLong("trace_until", System.currentTimeMillis() + 15 * 60000L).apply(); trUpd.run();
+            android.widget.Toast.makeText(SettingsActivity.this, "Đã bật. Vào app bị lỗi, gõ thử vài từ rồi ẩn bàn phím.", android.widget.Toast.LENGTH_LONG).show();
+        }}), weight(0));
+        trR.addView(secondary("Tắt", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            sp.edit().remove("trace_until").apply(); trUpd.run();
+        }}), weight(dp(8)));
+        g.addView(trR, full(4));
         g.addView(toggle("Kèm chữ đang gõ khi phát hiện lỗi gõ (chỉ nên bật trên máy của bạn)", "errlog_text", false));
         String ca = sp.getString("compat_auto", "");
         final TextView caT = tv(ca.length() == 0 ? "Tự học: chưa có app nào cần chế độ tương thích." : "Tự học — app tự chuyển sang tương thích: " + ca.replace(",", ", "), 11, SUB, false);

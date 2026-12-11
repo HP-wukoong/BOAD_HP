@@ -56,10 +56,23 @@ def sig(o):
     if k in ("desync", "mismatch"): base = o.get("app", "?")
     return k, base
 
+# ban ghi chan doan go: moi lan ghi -> 1 issue rieng, ghep cac phan theo thu tu
+traces = {}
+for key, o in logs.items():
+    if isinstance(o, dict) and o.get("kind") == "trace":
+        traces.setdefault(o.get("trace", "?"), []).append(o)
+for tid, parts in traces.items():
+    parts.sort(key=lambda o: o.get("part", 0))
+    body = "".join(p.get("detail", "") for p in parts)
+    head = parts[0]
+    gh("/issues", "POST", {"title": "[auto-log] trace · %s · %s" % (head.get("app", "?"), tid), "labels": ["auto-log", "trace"],
+        "body": "Bản ghi chẩn đoán gõ · v%s · %s · sdk %s · %d/%s phần\n\n```\n%s\n```" % (head.get("v"), head.get("dev"), head.get("sdk"), len(parts), head.get("parts"), body[:60000])})
+    print("trace", tid, len(parts))
+
 groups = {}
 for key, o in logs.items():
     if not isinstance(o, dict): continue
-    if o.get("kind") == "selftest": continue
+    if o.get("kind") in ("selftest", "trace"): continue
     groups.setdefault(sig(o), []).append((key, o))
 
 open_issues = gh("/issues?state=open&labels=auto-log&per_page=100") or []
