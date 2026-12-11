@@ -442,6 +442,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private void noteDesync() {
         if (++desyncs < 2) return;
         direct = true; desyncs = 0;
+        try { InputConnection ic = getCurrentInputConnection(); if (ic != null) ic.finishComposingText(); } catch (Throwable ignored) { }
         EditorInfo ei = getCurrentInputEditorInfo();
         String pkg = ei == null ? null : ei.packageName;
         if (pkg == null || pkg.equals(getPackageName())) return;
@@ -457,13 +458,30 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (direct) replaceShown(ic, word); else ic.setComposingText(word, 1);
     }
 
+    /** cac chu cai lien nhau ngay truoc con tro (chu THAT dang nam trong o nhap); null neu app khong cho doc */
+    private String actualTail(InputConnection ic, int max) {
+        CharSequence b = null;
+        try { b = ic.getTextBeforeCursor(max, 0); } catch (Throwable ignored) { }
+        if (b == null) return null;
+        int i = b.length();
+        while (i > 0 && VnEngine.isWordChar(b.charAt(i - 1))) i--;
+        return b.subSequence(i, b.length()).toString();
+    }
+
     /** doi phan chu da chen (shown) thanh nw: chi xoa phan khac nhau roi chen phan moi */
     private void replaceShown(InputConnection ic, String nw) {
+        if (!fieldNull) {
+            // doi chieu voi chu that: app co the da sua/bo chu (React Native, Flutter...) -> tinh lai tu noi dung thuc
+            String act = actualTail(ic, Math.max(shown.length(), nw.length()) + 12);
+            if (act != null && !act.endsWith(shown)) shown = act.length() <= shown.length() + 12 ? act : shown;
+        }
         int p0 = 0, m = Math.min(shown.length(), nw.length());
         while (p0 < m && shown.charAt(p0) == nw.charAt(p0)) p0++;
         int del = shown.length() - p0;
         String add = nw.substring(p0);
         ic.beginBatchEdit();
+        // vung gach chan con sot (cua app hoac che do cu) lam deleteSurroundingText xoa NHAM chu dung truoc no -> bo truoc
+        if (!fieldNull) ic.finishComposingText();
         if (del > 0) {
             if (fieldNull) for (int i = 0; i < del; i++) sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
             else ic.deleteSurroundingText(del, 0);
@@ -521,6 +539,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             ctxPrev = "";
         } else {
             ic.beginBatchEdit();
+            ic.finishComposingText();   // tranh xoa nham khi app con giu vung gach chan cu
             ic.deleteSurroundingText(prev.length(), 0);
             ctxPrev = lastWordBefore(ic);
             ic.setComposingText(prev, 1);
@@ -754,6 +773,12 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                 // go bu: con tro dung ngay sau mot tu da chot (vd "Hue" -> lui lai go "e" -> "Huê", "s" -> "Huế")
                 if (vn && letter && reattach(ic)) { /* word da duoc nap lai */ }
                 else ctxPrev = lastWordBefore(ic);
+            }
+            else if (direct && !fieldNull && vn) {
+                // che do truc tiep: dong bo tu dang go voi chu THAT truoc con tro truoc khi ap phim dau
+                String act = actualTail(ic, word.length() + 12);
+                if (act != null && !act.equals(shown) && act.length() > 0 && act.length() <= 12) { word = act; shown = act; raw.setLength(0); rawValid = false; noCorrectThisWord = true; }
+                else if (act != null && act.length() == 0) { resetWord(); shown = ""; ctxPrev = lastWordBefore(ic); }
             }
             if (vn) {
                 String n = eng.apply(word, c);

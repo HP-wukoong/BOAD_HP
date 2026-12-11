@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v3.0.3 (code 36) – 2026-12-11
+- Sửa tiếp lỗi gõ ở ô tìm kiếm Shopee & app tương tự ("được" ra "đuoọw", "bước" ra "buuơs"):
+  - Trước khi xoá/sửa chữ luôn **bỏ vùng gạch chân còn sót** của app — Android sẽ xoá nhầm các chữ ĐỨNG TRƯỚC vùng gạch chân, gây lặp/sai chữ.
+  - Chế độ trực tiếp: **đọc chữ thật trước con trỏ ở mỗi phím** và tính lại phần cần sửa từ đó, không dựa vào trí nhớ của bàn phím → app có tự đổi chữ cũng không bị lệch.
+
 ## v3.0.2 (code 35) – 2026-12-11
 - **Sửa lỗi gõ tiếng Việt bị lệch trong một số app** (vd ô tìm kiếm Shopee: "nuow" ra "nuoư" thay vì "nươ"). Nguyên nhân: các app viết bằng React Native / Flutter / WebView tự làm mới ô nhập hoặc báo vị trí con trỏ trễ sau mỗi phím, bàn phím tưởng người dùng đã rời từ nên "quên" chữ đang gõ, phím dấu tiếp theo bị áp vào một từ mới.
   - Kiểm tra theo **nội dung chữ thật** quanh con trỏ thay vì chỉ tin vị trí app báo → chữ còn nguyên thì giữ từ đang gõ.
