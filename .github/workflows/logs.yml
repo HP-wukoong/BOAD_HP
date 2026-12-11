@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      selftest:
+        description: 'Kiem tra luat ghi'
+        required: false
+        default: ''
 permissions:
   issues: write
   contents: read
@@ -15,4 +20,5 @@ jobs:
         env:
           FB_SECRET: ${{ secrets.FB_SECRET }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SELFTEST: ${{ github.event.inputs.selftest }}
         run: python3 tools/collect_logs.py

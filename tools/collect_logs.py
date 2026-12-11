@@ -35,6 +35,16 @@ if db is None: print("Khong doc duoc database"); sys.exit(1)
 print("database:", db)
 try: print("so may da dem:", req(db + "/stats/total.json"))
 except Exception as e: print("stats:", e)
+if os.environ.get("SELFTEST"):
+    import time
+    test = {"t": int(time.time()*1000), "kind": "selftest", "msg": "kiem tra luat ghi", "v": "test", "app": "x", "direct": False}
+    try:
+        r = urllib.request.Request(db + "/logs.json", data=json.dumps(test).encode(), method="POST", headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(r, timeout=20) as f: print("selftest ghi khong can khoa:", f.status, f.read().decode())
+    except urllib.error.HTTPError as e: print("selftest bi tu choi:", e.code, e.read().decode())
+    logs = req(db + "/logs.json?auth=" + SECRET)
+    print("so log hien co:", len(logs or {}), [v.get("kind") for v in (logs or {}).values()][:20])
+    sys.exit(0)
 if not logs: print("Khong co log moi"); sys.exit(0)
 
 def sig(o):
