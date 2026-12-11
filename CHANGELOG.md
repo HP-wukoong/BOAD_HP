@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.1.5 (code 42) – 2026-12-11
+- Chẩn đoán gõ "nhẹ": không đọc lại ô nhập sau mỗi lệnh nữa (việc đọc làm app xử lý tuần tự nên che mất lỗi); chỉ ghi lệnh + vị trí app báo về + ảnh chụp nội dung ô nhập khi ngừng gõ 0,4 giây → bắt được lỗi đúng như khi dùng bình thường.
+
 ## v3.1.4 (code 41) – 2026-12-11
 - **Sửa dứt điểm lỗi gõ Shopee** nhờ bản ghi chẩn đoán: Shopee xử lý **phím Xoá (sự kiện phím) chậm hơn và lệch thứ tự** so với lệnh chèn chữ — "buoc"+w: chèn "ươc" xong rồi mới xoá → ra "buoư". Khi bật chẩn đoán, các lệnh đọc kèm theo vô tình bắt app xử lý tuần tự nên lỗi biến mất.
   - Bỏ cách xoá bằng phím Xoá (chỉ giữ cho ô nhập không hỗ trợ văn bản như terminal/game); xoá bằng lệnh văn bản cùng đường với lệnh chèn.

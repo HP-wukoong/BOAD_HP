@@ -50,7 +50,8 @@ final class Trace {
     /** boc InputConnection: moi lenh ban phim gui deu duoc ghi lai kem ket qua */
     static final class IC extends InputConnectionWrapper {
         IC(InputConnection t) { super(t, true); }
-        private CharSequence before() { try { return super.getTextBeforeCursor(16, 0); } catch (Throwable t) { return "?"; } }
+        /** ban ghi "nhe": KHONG doc lai chu sau moi lenh (viec doc lam app xu ly tuan tu -> che mat loi); chi ghi lenh */
+        private String before() { return ""; }
         @Override public boolean setComposingText(CharSequence text, int p) { boolean r = super.setComposingText(text, p); add("setComposingText(" + q(text) + ")=" + r + " -> " + q(before())); return r; }
         @Override public boolean commitText(CharSequence text, int p) { boolean r = super.commitText(text, p); add("commitText(" + q(text) + ")=" + r + " -> " + q(before())); return r; }
         @Override public boolean deleteSurroundingText(int a, int b) { boolean r = super.deleteSurroundingText(a, b); add("deleteSurrounding(" + a + "," + b + ")=" + r + " -> " + q(before())); return r; }

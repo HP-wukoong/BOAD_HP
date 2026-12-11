@@ -819,8 +819,15 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     // ================= su kien phim =================
+    private final Runnable traceSnap = new Runnable() { public void run() {
+        InputConnection b = super_ic();
+        CharSequence s = null; try { if (b != null) s = b.getTextBeforeCursor(20, 0); } catch (Throwable ignored) { }
+        Trace.add("SNAP o nhap=" + Trace.q(s) + " word=" + Trace.q(word) + " shown=" + Trace.q(shown));
+    }};
+    private InputConnection super_ic() { return super.getCurrentInputConnection(); }
+
     @Override public void onChar(char c) {
-        if (traceOn) Trace.add("KEY '" + c + "' word=" + Trace.q(word) + " shown=" + Trace.q(shown) + " direct=" + direct);
+        if (traceOn) { Trace.add("KEY '" + c + "' word=" + Trace.q(word) + " shown=" + Trace.q(shown) + " direct=" + direct); echoH.removeCallbacks(traceSnap); echoH.postDelayed(traceSnap, 400); }
         scheduleEcho();
         if (trOn) { trChar(c); return; }
         InputConnection ic = getCurrentInputConnection();
