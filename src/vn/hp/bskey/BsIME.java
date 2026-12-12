@@ -395,7 +395,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (traceOn) Trace.add("SEL old=" + os + "," + oe + " new=" + ns + "," + ne + " comp=" + cs + "," + ce + " word=" + Trace.q(word) + " shown=" + Trace.q(shown) + " sinceEdit=" + (SystemClock.uptimeMillis() - lastEditAt));
         scheduleEcho();
         // che do truc tiep: cap nhat vi tri ngay sau lan sua cua chinh ta la tieng vong (app bao tre) -> bo qua
-        if (direct && !fieldNull && word.length() > 0 && ns == ne && SystemClock.uptimeMillis() - lastEditAt < 500) { if (word.length() == 0) updateShift(); return; }
+        if (direct && !fieldNull && word.length() > 0 && ns == ne && ns >= shown.length() && SystemClock.uptimeMillis() - lastEditAt < 500) { if (word.length() == 0) updateShift(); return; }
         if (word.length() > 0 && !wordStillHere(ns, ne, cs, ce)) {
             // app tu sua/bo chu ngay sau lan go cua ta (Flutter, React Native, WebView...) -> lech pha
             if (!direct && ns == ne && SystemClock.uptimeMillis() - lastEditAt < 350) noteDesync();
@@ -481,6 +481,11 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (ic == null) return;
         String act = actualTail(ic, want.length() + 12);
         if (act == null || act.equals(want)) return;
+        if (act.length() == 0) {   // o nhap da bi xoa trang (vd vua bam Gui trong app chat) -> khong phai loi, bo tu dang go
+            CharSequence all = null;
+            try { all = ic.getTextBeforeCursor(1, 0); } catch (Throwable ignored) { }
+            if (all != null && all.length() == 0) { resetWord(); shown = ""; updateShift(); return; }
+        }
         CharSequence after = null;
         try { after = ic.getTextAfterCursor(1, 0); } catch (Throwable ignored) { }
         if (after != null && after.length() > 0 && VnEngine.isWordChar(after.charAt(0))) return;   // dang sua giua tu

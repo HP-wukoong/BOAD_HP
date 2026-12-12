@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.1.7 (code 44) – 2026-12-12
+- Từ nhật ký lỗi tự động (ChatGPT): bấm **Gửi ngay sau khi gõ** (ô nhập bị xoá trắng trong vòng nửa giây) — bàn phím bỏ qua báo vị trí con trỏ "0" vì tưởng là tiếng vọng, giữ lại từ cũ và báo lỗi nhầm. Nay: vị trí con trỏ lùi về trước từ đang gõ luôn được xử lý; ô nhập trống → bỏ từ đang gõ, không báo lỗi.
+
 ## v3.1.6 (code 43) – 2026-12-11
 - **Tìm ra gốc lỗi gõ Shopee** (bản ghi chẩn đoán nhẹ): ô tìm kiếm Shopee khai báo loại ô nhập "0x220000" — lớp 0 (giống terminal/game) nhưng thực chất là ô văn bản đầy đủ. Bàn phím tưởng là ô chỉ-nhận-phím nên xoá bằng phím Xoá → Shopee xử lý phím Xoá trễ hơn lệnh chèn → "buoc"+w = "buoư", "dd"... cũng lệch.
   - Nay chỉ coi là ô chỉ-nhận-phím khi loại ô nhập = 0 tuyệt đối hoặc app không báo vị trí con trỏ; Shopee & app tương tự được sửa chữ bằng lệnh văn bản đúng thứ tự.
