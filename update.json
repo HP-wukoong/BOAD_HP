@@ -1,9 +1,9 @@
 {
-  "versionCode": 47,
-  "versionName": "3.2.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.2.1.apk",
-  "sha256": "34288c6803dade41b8df40974b381655b85edccb1652a290ba8c607c69404b2d",
-  "notes": "Nút nhãn dán luôn mở bảng Nhãn dán trước.",
+  "versionCode": 48,
+  "versionName": "3.2.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.2.2.apk",
+  "sha256": "acf4a24ff908a49f62827310a7a46d2380d60e7c34c1cd9d56488db431ffac15",
+  "notes": "Bảng nhãn dán: ảnh tĩnh thu nhỏ lưu sẵn hiện ngay, ảnh động nạp sau — hết cảnh nhảy vòng tải.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

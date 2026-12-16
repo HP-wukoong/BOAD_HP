@@ -57,7 +57,12 @@ final class StickerPanel extends View {
     private final LruCache<String, Object> cache = new LruCache<String, Object>(48);
     private final HashSet<String> loading = new HashSet<String>();
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private Handler worker;
+    private Handler worker, sworker;
+    /** anh tinh (khung dau) cua moi nhan: luon co de hien ngay, luu dia trong cache/thumbs -> lan sau mo tuc thi */
+    private final LruCache<String, Bitmap> stat = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        @Override protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); }
+    };
+    private final HashSet<String> sLoading = new HashSet<String>();
     private final Paint pF = new Paint(Paint.ANTI_ALIAS_FLAG), pS = new Paint(Paint.ANTI_ALIAS_FLAG), pT = new Paint(Paint.ANTI_ALIAS_FLAG), pB = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint pE = new Paint(Paint.ANTI_ALIAS_FLAG);
     private int accent = 0xFF3DDC84;
@@ -134,11 +139,14 @@ final class StickerPanel extends View {
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (worker == null) { HandlerThread t = new HandlerThread("stickers"); t.start(); worker = new Handler(t.getLooper()); }
+        if (sworker == null) { HandlerThread t = new HandlerThread("sticker-thumbs"); t.start(); sworker = new Handler(t.getLooper()); }
     }
 
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         if (worker != null) { worker.getLooper().quitSafely(); worker = null; }
+        if (sworker != null) { sworker.getLooper().quitSafely(); sworker = null; }
+        sLoading.clear();
         stopAll(); cache.evictAll(); loading.clear(); loadAt.clear();
     }
 
@@ -172,6 +180,44 @@ final class StickerPanel extends View {
     // drawable dong (AnimatedImageDrawable) goi lai de ve khung moi
     @Override public void invalidateDrawable(Drawable who) { invalidate(); }
     @Override protected boolean verifyDrawable(Drawable who) { return true; }
+
+    /** anh tinh thu nho: bo nho -> dia (cache/thumbs) -> giai ma khung dau */
+    private Bitmap still(final File f) {
+        final String key = ckey(f);
+        Bitmap b = stat.get(key);
+        if (b != null || sworker == null || sLoading.contains(key)) return b;
+        sLoading.add(key);
+        final int sz = Math.max(64, (int) cell);
+        final File disk = new File(new File(getContext().getCacheDir(), "thumbs"), key.replaceAll("[^A-Za-z0-9._-]", "_") + ".png");
+        sworker.post(new Runnable() { public void run() {
+            Bitmap r = null;
+            try {
+                if (disk.isFile()) r = BitmapFactory.decodeFile(disk.getPath());
+                if (r == null) {
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        r = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f), new ImageDecoder.OnHeaderDecodedListener() {
+                            public void onHeaderDecoded(ImageDecoder dec, ImageDecoder.ImageInfo info, ImageDecoder.Source src) {
+                                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                                float s = Math.min(1f, (float) sz / Math.max(w, h));
+                                dec.setTargetSize(Math.max(1, (int) (w * s)), Math.max(1, (int) (h * s)));
+                                dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                            }
+                        });
+                    } else {
+                        BitmapFactory.Options op = new BitmapFactory.Options(); op.inJustDecodeBounds = true;
+                        BitmapFactory.decodeFile(f.getPath(), op);
+                        int s = 1; while (Math.max(op.outWidth, op.outHeight) / (s * 2) >= sz) s *= 2;
+                        op = new BitmapFactory.Options(); op.inSampleSize = s;
+                        r = BitmapFactory.decodeFile(f.getPath(), op);
+                    }
+                    if (r != null) try { disk.getParentFile().mkdirs(); java.io.FileOutputStream o = new java.io.FileOutputStream(disk); r.compress(Bitmap.CompressFormat.PNG, 100, o); o.close(); } catch (Throwable ignored) { }
+                }
+            } catch (Throwable ignored) { }
+            final Bitmap res = r;
+            ui.post(new Runnable() { public void run() { sLoading.remove(key); if (res != null) { stat.put(key, res); invalidate(); } } });
+        }});
+        return null;
+    }
 
     private Object thumb(final File f) {
         final String key = ckey(f);
@@ -376,7 +422,11 @@ final class StickerPanel extends View {
             }
             RectF cr = new RectF(x + d * 3, y + d * 3, x + cell - d * 3, y + cell - d * 3);
             pF.setColor(downItem == i ? 0x33FFFFFF : 0x14FFFFFF); c.drawRoundRect(cr, d * 12, d * 12, pF);
-            Object o = thumb(items.get(i));
+            String ext = StickerStore.ext(items.get(i).getName());
+            boolean maybeAnim = ext.equals("gif") || ext.equals("webp");
+            Bitmap st = still(items.get(i));
+            Object o = maybeAnim && st != null ? thumb(items.get(i)) : null;   // anh tinh truoc, anh dong nap sau
+            if (o == null || "x".equals(o)) o = st;
             RectF in = new RectF(cr.left + d * 5, cr.top + d * 5, cr.right - d * 5, cr.bottom - d * 5);
             if (o instanceof Drawable) {
                 Drawable dr = (Drawable) o;

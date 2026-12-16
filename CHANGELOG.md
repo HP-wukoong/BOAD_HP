@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## v3.2.2 (code 48) – 2026-12-16
+- Bảng nhãn dán (theo video người dùng): các nhãn đầu bảng chỉ hiện lần lượt từng cái rồi lại về vòng tải. Làm lại cách nạp ảnh:
+  - Mỗi nhãn có **ảnh tĩnh thu nhỏ** nạp trên luồng riêng, **lưu sẵn vào bộ nhớ đệm trên máy** → hiện ngay, lần sau mở tức thì, không phụ thuộc ảnh động.
+  - Ảnh động (GIF/WebP) chỉ nạp **sau khi đã có ảnh tĩnh**; chưa xong / lỗi thì vẫn hiện ảnh tĩnh thay vì vòng tải.
+  - PNG/JPG không nạp kiểu ảnh động nữa (nhẹ hơn).
+
 ## v3.2.1 (code 47) – 2026-12-16
 - Nút nhãn dán trên thanh công cụ **luôn mở bảng Nhãn dán trước** (không mở lại tab Emoji lần trước); cần emoji thì bấm nút Emoji trong bảng.
 
