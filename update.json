@@ -1,9 +1,9 @@
 {
-  "versionCode": 44,
-  "versionName": "3.1.7",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.7.apk",
-  "sha256": "f05f587ca0ef2d668d64a4dc42a656724506b21ba059cd4f3478efecb13d56a2",
-  "notes": "Sửa: bấm Gửi ngay sau khi gõ (ChatGPT...) giữ từ cũ & báo lỗi nhầm.",
+  "versionCode": 45,
+  "versionName": "3.1.8",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.1.8.apk",
+  "sha256": "38039f7dbfafd9630a94e20a624e8c991b08079e428f47b94615d8c25b06214f",
+  "notes": "Sửa nhãn dán kẹt vòng tải & giật; nhãn dán đứng trước emoji.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

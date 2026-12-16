@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v3.1.8 (code 45) – 2026-12-16
+- Bảng nhãn dán: sửa ảnh **kẹt mãi ở vòng tải**: khoá bộ đệm trước đây đọc thời gian sửa file ở MỖI khung hình (đọc ổ đĩa liên tục → giật, khoá đổi khi file được cập nhật → nạp lại vô tận). Nay tính 1 lần khi mở bảng; ảnh nạp quá 4 giây được nạp lại.
+- Giảm giật: bỏ vòng tải quay liên tục (vẽ lại 20 lần/giây); tối đa 8 nhãn động (GIF/WebP) chạy cùng lúc.
+- Nút **Nhãn dán đứng trước Emoji** trên thanh đầu bảng.
+
 ## v3.1.7 (code 44) – 2026-12-12
 - Từ nhật ký lỗi tự động (ChatGPT): bấm **Gửi ngay sau khi gõ** (ô nhập bị xoá trắng trong vòng nửa giây) — bàn phím bỏ qua báo vị trí con trỏ "0" vì tưởng là tiếng vọng, giữ lại từ cũ và báo lỗi nhầm. Nay: vị trí con trỏ lùi về trước từ đang gõ luôn được xử lý; ô nhập trống → bỏ từ đang gõ, không báo lỗi.
 

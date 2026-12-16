@@ -70,7 +70,10 @@ final class StickerPanel extends View {
     private final List<Integer> hId = new ArrayList<Integer>();
     private final RectF sEdit = new RectF(), sDel = new RectF();
     /** khoa bo nho dem kem thoi diem sua -> anh vua chinh sua hien ngay */
-    private static String ckey(File f) { return f.getName() + "@" + f.lastModified(); }
+    /** khoa bo dem = ten + thoi diem sua, tinh 1 lan khi nap danh sach (khong goi lastModified moi khung hinh -> do giat) */
+    private final java.util.HashMap<String, String> keys = new java.util.HashMap<String, String>();
+    private String ckey(File f) { String k = keys.get(f.getName()); if (k == null) { k = f.getName() + "@" + f.lastModified(); keys.put(f.getName(), k); } return k; }
+    private final java.util.HashMap<String, Long> loadAt = new java.util.HashMap<String, Long>();
     private static boolean editable(File f) { String e = StickerStore.ext(f.getName()); return e.equals("png") || e.equals("jpg") || e.equals("jpeg") || e.equals("webp"); }
     private final RectF menuPin = new RectF(), menuDel = new RectF(), menuEdit = new RectF();
     private int sendDown = -1;
@@ -121,6 +124,7 @@ final class StickerPanel extends View {
 
     void reload() {
         items = StickerStore.list(getContext());
+        keys.clear();
         clips = ClipStore.get(getContext()).ordered();
         delIndex = -1; menuIndex = -1;
         for (int i = 0; i < 3; i++) scroll[i] = Math.max(0, Math.min(maxScroll(i), scroll[i]));
@@ -135,7 +139,7 @@ final class StickerPanel extends View {
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         if (worker != null) { worker.getLooper().quitSafely(); worker = null; }
-        stopAll(); cache.evictAll(); loading.clear();
+        stopAll(); cache.evictAll(); loading.clear(); loadAt.clear();
     }
 
     @Override protected void onVisibilityChanged(View v, int vis) {
@@ -172,8 +176,10 @@ final class StickerPanel extends View {
     private Object thumb(final File f) {
         final String key = ckey(f);
         Object o = cache.get(key);
-        if (o != null || loading.contains(key) || worker == null) return o;
-        loading.add(key);
+        if (o != null || worker == null) return o;
+        Long t0 = loadAt.get(key);
+        if (loading.contains(key) && t0 != null && android.os.SystemClock.uptimeMillis() - t0 < 4000) return null;   // dang nap (qua 4 giay coi nhu treo -> nap lai)
+        loading.add(key); loadAt.put(key, android.os.SystemClock.uptimeMillis());
         final int sz = (int) cell;
         worker.post(new Runnable() { public void run() {
             Object r = null;
@@ -197,7 +203,7 @@ final class StickerPanel extends View {
             } catch (Throwable ignored) { }
             final Object res = r == null ? "x" : r;
             ui.post(new Runnable() { public void run() {
-                loading.remove(key);
+                loading.remove(key); loadAt.remove(key);
                 cache.put(key, res);
                 if (res instanceof Drawable) { ((Drawable) res).setCallback(StickerPanel.this); if (res instanceof Animatable && isShown()) ((Animatable) res).start(); }
                 invalidate();
@@ -227,7 +233,8 @@ final class StickerPanel extends View {
         RectF abc = new RectF(d * 6, y0, d * 6 + 56 * d, y0 + bh); addH(abc, H_ABC);
         float x = abc.right + gap * 1.5f;
         if (tab != TAB_CLIP) {   // bang ghim de rieng: chi Emoji + Nhan dan moi co the chuyen qua lai
-            for (int i = 0; i < 2; i++) { RectF r = new RectF(x, y0, x + bw, y0 + bh); addH(r, H_TAB + i); x += bw + d * 3; }
+            int[] order = {TAB_STICKER, TAB_EMOJI};   // nhan dan dung truoc emoji
+            for (int i = 0; i < 2; i++) { RectF r = new RectF(x, y0, x + bw, y0 + bh); addH(r, H_TAB + order[i]); x += bw + d * 3; }
         }
         int[] acts = tab == TAB_STICKER ? new int[]{H_PASTE, H_GALLERY, H_CREATE} : tab == TAB_EMOJI ? new int[]{H_DEL} : new int[]{H_ADD, H_CLEAR};
         float rx = W - d * 6;
@@ -354,7 +361,9 @@ final class StickerPanel extends View {
     }
 
     // ---- nhan dan ----
+    private int animSlots;
     private void drawStickers(Canvas c, int W, int H) {
+        animSlots = 0;
         if (items.isEmpty()) empty(c, W, headerH, H, new String[]{"Chưa có nhãn dán nào.", "Chép ảnh / GIF / link ảnh từ bình luận → nút Dán", "Nút ảnh: chọn trong máy · nút lục giác: tạo nhãn có chữ", "Hoặc Chia sẻ ảnh → \"Lưu nhãn dán GBOAD HP\""});
         float top = headerH + d * 4 - scroll[TAB_STICKER];
         for (int i = 0; i < items.size(); i++) {
@@ -371,14 +380,17 @@ final class StickerPanel extends View {
             RectF in = new RectF(cr.left + d * 5, cr.top + d * 5, cr.right - d * 5, cr.bottom - d * 5);
             if (o instanceof Drawable) {
                 Drawable dr = (Drawable) o;
-                if (dr instanceof Animatable && !((Animatable) dr).isRunning()) ((Animatable) dr).start();
+                if (dr instanceof Animatable) {   // toi da 8 anh dong chay cung luc (do giat)
+                    if (animSlots < 8) { animSlots++; if (!((Animatable) dr).isRunning()) ((Animatable) dr).start(); }
+                    else if (((Animatable) dr).isRunning()) ((Animatable) dr).stop();
+                }
                 fit(dr.getIntrinsicWidth(), dr.getIntrinsicHeight(), in);
                 dr.setBounds((int) in.left, (int) in.top, (int) in.right, (int) in.bottom); dr.draw(c);
             } else if (o instanceof Bitmap) {
                 Bitmap b = (Bitmap) o; fit(b.getWidth(), b.getHeight(), in); c.drawBitmap(b, null, in, pB);
             } else if (o == null) {
-                pS.setColor(0x44FFFFFF); pS.setStrokeWidth(d * 2); c.drawArc(new RectF(cr.centerX() - d * 8, cr.centerY() - d * 8, cr.centerX() + d * 8, cr.centerY() + d * 8), (System.currentTimeMillis() / 3) % 360, 270, false, pS);
-                postInvalidateDelayed(50);
+                pS.setColor(0x33FFFFFF); pS.setStrokeWidth(d * 2); c.drawCircle(cr.centerX(), cr.centerY(), d * 7, pS);
+                postInvalidateDelayed(600);   // chi kiem lai cham, khong ve lien tuc
             }
             String e = StickerStore.ext(items.get(i).getName());
             if (!e.equals("png")) {
