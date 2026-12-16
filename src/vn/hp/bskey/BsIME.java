@@ -185,8 +185,31 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                 dv.setSystemUiVisibility(f);
             }
             if (host != null) host.padColor = c;
+            if (!outsideHooked) {   // cham ra ngoai ban phim (cuon / bam vung trong) -> tu an, nhu Gboard
+                outsideHooked = true;
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH);
+                w.getDecorView().setOnTouchListener(new View.OnTouchListener() { public boolean onTouch(View v, android.view.MotionEvent e) {
+                    if (e.getAction() == android.view.MotionEvent.ACTION_OUTSIDE) onOutsideTouch();
+                    return false;
+                }});
+            }
         } catch (Throwable ignored) { }
     }
+
+    // ===== tu an ban phim khi cham ra ngoai =====
+    private boolean outsideHooked; private long outsideAt;
+    private final Runnable hideR = new Runnable() { public void run() {
+        if (outsideAt == 0) return;
+        outsideAt = 0;
+        if (isInputViewShown() && !(p != null && p.floating)) requestHideSelf(0);
+    }};
+    /** cham ngoai: cho 0,4 giay — neu app bao doi con tro / doi o nhap / gui tin (o bi xoa) thi la thao tac co chu dich -> giu ban phim */
+    private void onOutsideTouch() {
+        if (!Prefs.sp(this).getBoolean("outside_hide", true)) return;
+        outsideAt = SystemClock.uptimeMillis();
+        echoH.removeCallbacks(hideR); echoH.postDelayed(hideR, 400);
+    }
+    private void cancelOutsideHide() { if (outsideAt != 0) { outsideAt = 0; echoH.removeCallbacks(hideR); } }
 
     // ===== o xem chu dang nhap =====
     /** hien khi: Luon / Tu dong (man ngang hoac game) — game & app toan man hinh thuong khong day khung nhap len */
@@ -289,6 +312,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
+        cancelOutsideHide();
         traceOn = Trace.on(this);
         if (traceOn) { Trace.app = info.packageName; Trace.add("START " + info.packageName + " restarting=" + restarting + " inputType=0x" + Integer.toHexString(info.inputType) + " imeOpt=0x" + Integer.toHexString(info.imeOptions) + " sel=" + info.initialSelStart + "," + info.initialSelEnd + " word=" + Trace.q(word) + " shown=" + Trace.q(shown)); }
         p = Prefs.load(this);
@@ -392,6 +416,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     @Override public void onUpdateSelection(int os, int oe, int ns, int ne, int cs, int ce) {
         super.onUpdateSelection(os, oe, ns, ne, cs, ce);
+        cancelOutsideHide();
         if (traceOn) Trace.add("SEL old=" + os + "," + oe + " new=" + ns + "," + ne + " comp=" + cs + "," + ce + " word=" + Trace.q(word) + " shown=" + Trace.q(shown) + " sinceEdit=" + (SystemClock.uptimeMillis() - lastEditAt));
         scheduleEcho();
         // che do truc tiep: cap nhat vi tri ngay sau lan sua cua chinh ta la tieng vong (app bao tre) -> bo qua
@@ -1267,6 +1292,13 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         ic.commitText(e, 1);
         acOrig = null;
         saveRecent(e);
+        autoClosePanel();
+    }
+
+    /** chon xong nhan dan / emoji / ghim -> bang tu thu ve ban phim chu (tat duoc trong Cai dat) */
+    private void autoClosePanel() {
+        if (p == null || !Prefs.sp(this).getBoolean("panel_autoclose", true)) return;
+        echoH.postDelayed(new Runnable() { public void run() { onStickerClose(); } }, 120);
     }
 
     @Override public void onPanelDelete() {
@@ -1280,6 +1312,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         commitWord(false);
         ic.commitText(t, 1);
         acOrig = null; showingPredictions = false;
+        autoClosePanel();
     }
 
     /** bang ghim: dan roi gui luon. Uu tien hanh dong Gui cua o nhap (ke ca o nhieu dong co nut Gui), khong co thi phim Enter */
@@ -1351,13 +1384,14 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (Build.VERSION.SDK_INT >= 25 && ic != null && ei != null && accepts(ei.contentMimeTypes, mime)) {
             try {
                 android.view.inputmethod.InputContentInfo info = new android.view.inputmethod.InputContentInfo(uri, new android.content.ClipDescription("Nhãn dán", new String[]{mime}));
-                if (ic.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) return;
+                if (ic.commitContent(info, InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)) { autoClosePanel(); return; }
             } catch (Throwable ignored) { }
         }
         try {
             if (cm != null) { cm.setPrimaryClip(ClipData.newUri(getContentResolver(), "Nhãn dán", uri)); clipChangedAt = 0; }
             toast("Ô nhập này không nhận ảnh trực tiếp — đã chép, nhấn giữ ô chat → Dán");
         } catch (Throwable t) { toast("Không gửi được nhãn dán"); }
+        autoClosePanel();
     }
 
     static boolean accepts(String[] types, String mime) {

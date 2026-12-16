@@ -183,6 +183,8 @@ public class SettingsActivity extends Activity {
         g.addView(toggle("Đặt dấu kiểu mới (hoà, khoẻ, thuý)", "modern", true));
         g.addView(toggle("Kiểm tra chính tả — chỉ bỏ dấu khi đúng âm tiết", "spell", true));
         g.addView(toggle("Chế độ tương thích (gõ không gạch chân) — bật nếu app nào gõ tiếng Việt bị lỗi", "compat", false));
+        g.addView(toggle("Tự ẩn bàn phím khi chạm ra ngoài (cuộn, chạm vùng trống)", "outside_hide", true));
+        g.addView(toggle("Chọn xong nhãn dán / emoji / ghim thì tự thu về bàn phím chữ", "panel_autoclose", true));
         g.addView(toggle("Tự gửi nhật ký lỗi để sửa nhanh (không chứa nội dung bạn gõ)", "errlog", true));
         final TextView trT = tv("", 12, 0xFF3DFFB0, false);
         final Runnable trUpd = new Runnable() { public void run() {
@@ -818,6 +820,9 @@ public class SettingsActivity extends Activity {
     private static final java.util.Set<String> OPEN_DEFAULT = new java.util.HashSet<String>(java.util.Arrays.asList("Thiết lập & quyền", "Gõ tiếng Việt", "Thử gõ"));
 
     /** the kinh co the thu gon: cham tieu de de mo / dong; tra ve phan than de them noi dung */
+    private final java.util.ArrayList<Object[]> cards = new java.util.ArrayList<Object[]>();
+    private boolean anyOpen;
+
     private LinearLayout card(final String title, String icon) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -849,14 +854,23 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, dp(1)); ll.topMargin = dp(10); ll.bottomMargin = dp(4);
         body.addView(line, ll);
         c.addView(body);
-        boolean open = sp.getBoolean("card_" + title, OPEN_DEFAULT.contains(title));
+        // chi 1 the mo mot luc (mo the nay -> the khac tu thu lai), nhu Cai dat Gboard
+        boolean open = sp.getBoolean("card_" + title, OPEN_DEFAULT.contains(title)) && !anyOpen;
+        if (open) anyOpen = true;
         body.setVisibility(open ? View.VISIBLE : View.GONE);
         chev.setText(open ? "▾" : "▸");
+        final Object[] me = {title, body, chev, c};
+        cards.add(me);
         h.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             boolean o = body.getVisibility() != View.VISIBLE;
+            android.content.SharedPreferences.Editor ed = sp.edit();
+            if (o) for (Object[] other : cards) if (other != me && ((View) other[1]).getVisibility() == View.VISIBLE) {
+                ((View) other[1]).setVisibility(View.GONE); ((TextView) other[2]).setText("▸"); ed.putBoolean("card_" + other[0], false);
+            }
             body.setVisibility(o ? View.VISIBLE : View.GONE);
             chev.setText(o ? "▾" : "▸");
-            sp.edit().putBoolean("card_" + title, o).apply();
+            ed.putBoolean("card_" + title, o).apply();
+            if (o && scroll != null) { final View cv = (View) me[3]; scroll.post(new Runnable() { public void run() { scroll.smoothScrollTo(0, Math.max(0, cv.getTop() - dp(8))); } }); }
             v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         }});
         return body;

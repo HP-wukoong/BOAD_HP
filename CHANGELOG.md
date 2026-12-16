@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v3.2.0 (code 46) – 2026-12-16
+- **Tự thu gọn kiểu Gboard** (đều bật sẵn, tắt được trong Cài đặt):
+  - **Tự ẩn bàn phím khi chạm ra ngoài** (cuộn nội dung, chạm vùng trống). Thông minh: chạm vào ô nhập khác, đổi vị trí con trỏ hay bấm Gửi trong app chat thì bàn phím vẫn giữ.
+  - **Chọn xong nhãn dán / emoji / ghim → bảng tự thu về bàn phím chữ.**
+  - **Cài đặt: chỉ 1 thẻ mở một lúc** — mở thẻ này thì thẻ đang mở tự thu lại, tự cuộn tới thẻ vừa mở.
+- Cập nhật: tải bản mới **tự nối tiếp khi mạng chập chờn** (đổi Wi-Fi/4G, lỗi "Software caused connection abort"), thử lại tối đa 6 lần, tải vào file tạm rồi mới thay.
+
 ## v3.1.8 (code 45) – 2026-12-16
 - Bảng nhãn dán: sửa ảnh **kẹt mãi ở vòng tải**: khoá bộ đệm trước đây đọc thời gian sửa file ở MỖI khung hình (đọc ổ đĩa liên tục → giật, khoá đổi khi file được cập nhật → nạp lại vô tận). Nay tính 1 lần khi mở bảng; ảnh nạp quá 4 giây được nạp lại.
 - Giảm giật: bỏ vòng tải quay liên tục (vẽ lại 20 lần/giây); tối đa 8 nhãn động (GIF/WebP) chạy cùng lúc.

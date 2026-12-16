@@ -114,18 +114,34 @@ public final class Updater {
             try {
                 File f = apkFile(c, info);
                 if (!(f.isFile() && shaOk(f, info))) {
-                HttpURLConnection h = open(info.apk);
-                long total = h.getContentLength();
-                InputStream in = h.getInputStream();
-                OutputStream out = new FileOutputStream(f);
-                byte[] buf = new byte[16384]; int n; long done = 0; int last = -1;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n); done += n;
-                    final int pct = total > 0 ? (int) (done * 100 / total) : -1;
-                    if (pct != last) { last = pct; MAIN.post(new Runnable() { public void run() { pr.progress(pct); } }); }
-                }
-                out.close(); in.close(); h.disconnect();
-                if (!shaOk(f, info)) { f.delete(); throw new Exception("File tải về bị lỗi (sai mã kiểm tra) — thử lại"); }
+                    // tai ve file .part, mat mang / doi wifi-4G thi tu noi tiep (Range) toi da 6 lan
+                    File part = new File(f.getPath() + ".part");
+                    long total = -1; Exception lastErr = null;
+                    for (int attempt = 0; attempt < 6; attempt++) {
+                        try {
+                            long have = part.isFile() ? part.length() : 0;
+                            HttpURLConnection h = (HttpURLConnection) new URL(info.apk).openConnection();
+                            h.setConnectTimeout(10000); h.setReadTimeout(20000); h.setInstanceFollowRedirects(true);
+                            if (have > 0) h.setRequestProperty("Range", "bytes=" + have + "-");
+                            int code = h.getResponseCode();
+                            if (code == 200) have = 0; else if (code != 206) throw new Exception("HTTP " + code);
+                            long len = h.getContentLength();
+                            if (len > 0) total = have + len;
+                            InputStream in = h.getInputStream();
+                            OutputStream out = new FileOutputStream(part, have > 0);
+                            byte[] buf = new byte[16384]; int n; long done = have; int last = -1;
+                            while ((n = in.read(buf)) > 0) {
+                                out.write(buf, 0, n); done += n;
+                                final int pct = total > 0 ? (int) (done * 100 / total) : -1;
+                                if (pct != last) { last = pct; MAIN.post(new Runnable() { public void run() { pr.progress(pct); } }); }
+                            }
+                            out.close(); in.close(); h.disconnect();
+                            lastErr = null; break;
+                        } catch (Exception ex) { lastErr = ex; try { Thread.sleep(1500L * (attempt + 1)); } catch (InterruptedException ignored) { } }
+                    }
+                    if (lastErr != null) throw new Exception("Mạng chập chờn, đã thử lại 6 lần (" + lastErr.getMessage() + ")");
+                    if (!shaOk(part, info)) { part.delete(); throw new Exception("File tải về bị lỗi (sai mã kiểm tra) — thử lại"); }
+                    f.delete(); part.renameTo(f);
                 }
                 install(c, f);
             } catch (Throwable t) { err = t.getMessage() == null ? t.toString() : t.getMessage(); }
