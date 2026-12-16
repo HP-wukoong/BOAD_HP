@@ -1,9 +1,9 @@
 {
-  "versionCode": 46,
-  "versionName": "3.2.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.2.0.apk",
-  "sha256": "6d683bdaa74f0003662fafb1c8a247512965fe804cc69ed22a29055aea6a06f3",
-  "notes": "Tự ẩn bàn phím khi chạm ra ngoài; bảng nhãn/emoji/ghim tự thu; Cài đặt chỉ mở 1 thẻ; cập nhật tự nối tiếp khi mất mạng.",
+  "versionCode": 47,
+  "versionName": "3.2.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.2.1.apk",
+  "sha256": "34288c6803dade41b8df40974b381655b85edccb1652a290ba8c607c69404b2d",
+  "notes": "Nút nhãn dán luôn mở bảng Nhãn dán trước.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

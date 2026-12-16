@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.2.1 (code 47) – 2026-12-16
+- Nút nhãn dán trên thanh công cụ **luôn mở bảng Nhãn dán trước** (không mở lại tab Emoji lần trước); cần emoji thì bấm nút Emoji trong bảng.
+
 ## v3.2.0 (code 46) – 2026-12-16
 - **Tự thu gọn kiểu Gboard** (đều bật sẵn, tắt được trong Cài đặt):
   - **Tự ẩn bàn phím khi chạm ra ngoài** (cuộn nội dung, chạm vùng trống). Thông minh: chạm vào ô nhập khác, đổi vị trí con trỏ hay bấm Gửi trong app chat thì bàn phím vẫn giữ.

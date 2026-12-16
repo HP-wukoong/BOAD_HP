@@ -1525,7 +1525,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             case KeyboardView.A_TR_CLOSE: closeTranslate(); break;
             case KeyboardView.A_ONEHAND: { int v = p.oneHand == 0 ? 2 : 0; p.oneHand = v; Prefs.sp(this).edit().putInt("onehand", v).apply(); applyLayout(); break; }
             case KeyboardView.A_FLOAT: commitWord(false); onLayoutChange(KeyboardView.L_FLOAT, 0, 0); break;
-            case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openPanel(lastPanelTab); } break;
+            case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openPanel(StickerPanel.TAB_STICKER); } break;   // luon mo bang nhan dan truoc
             case KeyboardView.A_ADJUST: if (kv != null) { commitWord(false); kv.setAdjustMode(!kv.isAdjustMode()); } break;
             case KeyboardView.A_CLIP: commitWord(false); openPanel(StickerPanel.TAB_CLIP); break;
             case KeyboardView.A_CLIPCHIP: {
