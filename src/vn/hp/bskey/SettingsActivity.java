@@ -42,6 +42,44 @@ public class SettingsActivity extends Activity {
     private Typeface lex, tech;
     private int acc;
 
+    static final int RQ_BACKUP = 7101, RQ_RESTORE = 7102;
+    private void toast(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
+
+    @Override protected void onActivityResult(int rq, int rc, final Intent data) {
+        super.onActivityResult(rq, rc, data);
+        if (rc != RESULT_OK || data == null || data.getData() == null) return;
+        final android.net.Uri u = data.getData();
+        if (rq == RQ_BACKUP) {
+            new Thread(new Runnable() { public void run() {
+                String msg;
+                try {
+                    UserDict.get(SettingsActivity.this).saveIfDirty();
+                    java.io.OutputStream os = getContentResolver().openOutputStream(u, "w");
+                    int n; try { n = Backup.export(SettingsActivity.this, os); } finally { os.close(); }
+                    msg = "Đã sao lưu (" + n + " tệp)";
+                } catch (Throwable t) { msg = "Sao lưu lỗi: " + t.getMessage(); }
+                final String m = msg;
+                runOnUiThread(new Runnable() { public void run() { toast(m); } });
+            }}).start();
+        } else if (rq == RQ_RESTORE) {
+            new Thread(new Runnable() { public void run() {
+                String msg; boolean ok = false;
+                try {
+                    java.io.InputStream in = getContentResolver().openInputStream(u);
+                    int n; try { n = Backup.restore(SettingsActivity.this, in); } finally { in.close(); }
+                    msg = "Đã khôi phục (" + n + " tệp). Bàn phím sẽ khởi động lại."; ok = true;
+                } catch (Throwable t) { msg = "Khôi phục lỗi: " + t.getMessage(); }
+                final String m = msg; final boolean done = ok;
+                runOnUiThread(new Runnable() { public void run() {
+                    toast(m);
+                    if (done) new android.os.Handler().postDelayed(new Runnable() { public void run() {
+                        finishAffinity(); android.os.Process.killProcess(android.os.Process.myPid());
+                    }}, 1800);
+                }});
+            }}).start();
+        }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         sp = Prefs.sp(this);
@@ -185,6 +223,7 @@ public class SettingsActivity extends Activity {
         g.addView(toggle("Chế độ tương thích (gõ không gạch chân) — bật nếu app nào gõ tiếng Việt bị lỗi", "compat", false));
         g.addView(toggle("Tự ẩn bàn phím khi chạm ra ngoài (thử nghiệm — app nào bật lại bàn phím sẽ tự bỏ qua)", "outside_hide", false));
         g.addView(toggle("Chọn xong nhãn dán / emoji / ghim thì tự thu về bàn phím chữ", "panel_autoclose", true));
+        g.addView(toggle("Emoji 3D (bộ Fluent của Microsoft) — tắt để dùng emoji hệ thống", "emoji_3d", true));
         g.addView(toggle("Tự gửi nhật ký lỗi để sửa nhanh (không chứa nội dung bạn gõ)", "errlog", true));
         final TextView trT = tv("", 12, 0xFF3DFFB0, false);
         final Runnable trUpd = new Runnable() { public void run() {
@@ -312,6 +351,20 @@ public class SettingsActivity extends Activity {
         sk.addView(sub("Bảng ghim"));
         sk.addView(toggle("Không lưu mã OTP / PIN (4–8 chữ số)", "clip_otp", true));
         sk.addView(toggle("Tự xoá mục chưa ghim sau 1 giờ", "clip_expire", false));
+        sk.addView(sub("Sao lưu & khôi phục"));
+        sk.addView(tv("Lưu cài đặt, từ đã học, nhãn dán, ảnh động, bảng ghim và ảnh nền ra 1 file .zip (để chuyển máy hoặc cài lại). Không gồm gói giọng nói.", 12, SUB, false));
+        LinearLayout bk = hrow();
+        bk.addView(secondary("⤓ Sao lưu", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            Intent it = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+                .putExtra(Intent.EXTRA_TITLE, "GBOAD_HP_saoluu_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.ROOT).format(new java.util.Date()) + ".zip");
+            try { startActivityForResult(it, RQ_BACKUP); } catch (Throwable t) { toast("Máy không hỗ trợ chọn nơi lưu"); }
+        }}), weight(0));
+        bk.addView(secondary("⤒ Khôi phục", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+            try { startActivityForResult(it, RQ_RESTORE); } catch (Throwable t) { toast("Máy không hỗ trợ chọn file"); }
+        }}), weight(dp(8)));
+        sk.addView(bk, full(6));
 
         // ===== 8. CAP NHAT =====
         LinearLayout up = card("Cập nhật", "⟳");
@@ -376,15 +429,45 @@ public class SettingsActivity extends Activity {
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
             .setTitle("Quản lý — " + Stats.OWNER).setView(pin)
             .setPositiveButton("Mở", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
-                if (Stats.checkPin(pin.getText().toString())) ownerPanel();
-                else android.widget.Toast.makeText(SettingsActivity.this, "Sai mã PIN", android.widget.Toast.LENGTH_SHORT).show();
+                final String v = pin.getText().toString();
+                long left = Stats.pinLockLeft(SettingsActivity.this);
+                if (left > 0) { toast("Nhập sai nhiều lần — thử lại sau " + (left / 1000 + 1) + " giây"); return; }
+                new Thread(new Runnable() { public void run() {
+                    final boolean ok = Stats.checkPin(SettingsActivity.this, v);
+                    runOnUiThread(new Runnable() { public void run() {
+                        if (ok) ownerPanel();
+                        else {
+                            long l = Stats.pinLockLeft(SettingsActivity.this);
+                            toast(l > 0 ? "Sai mã PIN — tạm khoá " + (l / 1000 + 1) + " giây" : "Sai mã PIN");
+                        }
+                    }});
+                }}).start();
+            }})
+            .setNegativeButton("Huỷ", null).show();
+    }
+
+    private void changePin() {
+        final android.widget.EditText pin = new android.widget.EditText(this);
+        pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pin.setHint("PIN mới (6–12 số)"); pin.setGravity(Gravity.CENTER); pin.setTextSize(20);
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+            .setTitle("Đổi PIN trên máy này").setView(pin)
+            .setPositiveButton("Lưu", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) {
+                final String v = pin.getText().toString().trim();
+                if (!v.matches("\\d{6,12}")) { toast("PIN cần 6–12 chữ số"); return; }
+                new Thread(new Runnable() { public void run() {
+                    Stats.setPin(SettingsActivity.this, v);
+                    runOnUiThread(new Runnable() { public void run() { toast("Đã đổi PIN"); } });
+                }}).start();
             }})
             .setNegativeButton("Huỷ", null).show();
     }
 
     private void ownerPanel() {
         final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-            .setTitle("📊 Lượt tải GBOAD HP").setMessage("Đang lấy số liệu…").setPositiveButton("Đóng", null).show();
+            .setTitle("📊 Lượt tải GBOAD HP").setMessage("Đang lấy số liệu…").setPositiveButton("Đóng", null)
+            .setNeutralButton("Đổi PIN", new android.content.DialogInterface.OnClickListener() { public void onClick(android.content.DialogInterface d, int w) { changePin(); } })
+            .show();
         Stats.report(this, new Stats.Cb() { public void done(Stats.Report r) {
             StringBuilder s = new StringBuilder();
             s.append("Số máy đã cài (mỗi máy tính 1 lần): ").append(r.devices >= 0 ? String.valueOf(r.devices) : "—").append("\n");

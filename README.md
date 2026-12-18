@@ -71,3 +71,6 @@ Giao diện được vẽ lại bằng code theo phong cách Black Shark, không
 
 ## Đếm lượt tải (chủ sở hữu)
 Mỗi máy được tính 1 lần (mã máy băm một chiều, không thu thập thông tin cá nhân) vào Firebase Realtime Database; địa chỉ đặt ở trường `statsDb` trong `update.json`, luật bảo mật ở [`firebase.rules.json`](firebase.rules.json). Xem số liệu: mở app → thẻ *Cập nhật* → **giữ lâu dòng "© … Chủ sở hữu"** → nhập mã PIN.
+
+## Ghi công
+- Emoji 3D: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft, giấy phép MIT (xem `proj/assets/emoji3d/LICENSE.txt`).

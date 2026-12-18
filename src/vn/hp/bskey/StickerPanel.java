@@ -28,6 +28,11 @@ import java.util.List;
 /** Bang nhan dan / anh dong hien de len ban phim. */
 /** Bang da nang tren ban phim: Emoji · Nhan dan / anh dong · Bang ghim (lich su bo nho tam). */
 final class StickerPanel extends View {
+    private android.graphics.PathEffect dashFx;
+    private android.graphics.PathEffect dash() { if (dashFx == null) dashFx = new android.graphics.DashPathEffect(new float[]{d * 6, d * 4}, 0); return dashFx; }
+    private final RectF trR = new RectF();
+    /** RectF dung lai cho lenh ve tuc thoi (khong cap phat moi khung hinh) */
+    private RectF tr(float l, float t, float r, float b) { trR.set(l, t, r, b); return trR; }
     interface Listener {
         void onSticker(File f);
         void onStickerClose();
@@ -377,7 +382,26 @@ final class StickerPanel extends View {
     }
 
     // ---- emoji ----
+    private final int[] eBudget = {0};
+    private final RectF eDst = new RectF();
+    private final Paint pBmp = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private boolean eMore;
+    /** ve emoji 3D; tra false neu khong co anh (se ve bang font he thong) */
+    private boolean drawE(Canvas c, String e, float cx, float cy, float sz, int alpha) {
+        if (!Emoji.use3d) return false;
+        android.graphics.Bitmap b = Emoji.img3d(getContext().getAssets(), e, eBudget);
+        if (b == null) {
+            if (Emoji.has3dPending(e)) { eMore = true; return true; }   // co anh nhung chua giai ma -> khung sau
+            return false;
+        }
+        eDst.set(cx - sz / 2, cy - sz / 2, cx + sz / 2, cy + sz / 2);
+        pBmp.setAlpha(alpha);
+        c.drawBitmap(b, null, eDst, pBmp);
+        return true;
+    }
+
     private void drawEmoji(Canvas c, int W, int H) {
+        eBudget[0] = 24; eMore = false;
         int n = Emoji.TAB_ICONS.length;
         float cw = (W - d * 8) / n;
         for (int i = 0; i < n; i++) {
@@ -385,7 +409,8 @@ final class StickerPanel extends View {
             if (i == emojiCat) { pF.setColor((accent & 0x00FFFFFF) | 0x33000000); c.drawRoundRect(r, d * 9, d * 9, pF); }
             pE.setTextSize(d * 17); pE.setAlpha(i == emojiCat ? 255 : 150);
             Paint.FontMetrics fm = pE.getFontMetrics();
-            c.drawText(Emoji.TAB_ICONS[i], r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2, pE);
+            if (!drawE(c, Emoji.TAB_ICONS[i], r.centerX(), r.centerY(), d * 20, i == emojiCat ? 255 : 150))
+                c.drawText(Emoji.TAB_ICONS[i], r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2, pE);
         }
         pE.setAlpha(255);
         float top = contentTop(TAB_EMOJI);
@@ -398,10 +423,12 @@ final class StickerPanel extends View {
         for (int i = 0; i < es.length; i++) {
             float x = d * 4 + (i % ecols) * ec, y = y0 + (i / ecols) * ec;
             if (y + ec < top || y > H) continue;
-            if (downItem == i) { pF.setColor(0x33FFFFFF); c.drawRoundRect(new RectF(x + d * 2, y + d * 2, x + ec - d * 2, y + ec - d * 2), d * 10, d * 10, pF); }
-            c.drawText(es[i], x + ec / 2, y + ec / 2 - (fm.ascent + fm.descent) / 2, pE);
+            if (downItem == i) { pF.setColor(0x33FFFFFF); c.drawRoundRect(tr(x + d * 2, y + d * 2, x + ec - d * 2, y + ec - d * 2), d * 10, d * 10, pF); }
+            if (!drawE(c, es[i], x + ec / 2, y + ec / 2, Math.min(ec * 0.74f, d * 34), 255))
+                c.drawText(es[i], x + ec / 2, y + ec / 2 - (fm.ascent + fm.descent) / 2, pE);
         }
         c.restore();
+        if (eMore) postInvalidateOnAnimation();
     }
 
     // ---- nhan dan ----
@@ -415,7 +442,7 @@ final class StickerPanel extends View {
             RectF pr = new RectF(d * 4 + d * 3, top + d * 3, d * 4 + cell - d * 3, top + cell - d * 3);
             pF.setColor(downItem == PLUS ? 0x33FFFFFF : 0x0FFFFFFF); c.drawRoundRect(pr, d * 12, d * 12, pF);
             pS.setColor((accent & 0x00FFFFFF) | 0x88000000); pS.setStrokeWidth(d * 1.4f);
-            pS.setPathEffect(new android.graphics.DashPathEffect(new float[]{d * 6, d * 4}, 0)); c.drawRoundRect(pr, d * 12, d * 12, pS); pS.setPathEffect(null);
+            pS.setPathEffect(dash()); c.drawRoundRect(pr, d * 12, d * 12, pS); pS.setPathEffect(null);
             float pc = Math.min(pr.width(), pr.height()) * 0.16f;
             pS.setColor(accent); pS.setStrokeWidth(d * 3); pS.setStrokeCap(Paint.Cap.ROUND);
             c.drawLine(pr.centerX() - pc, pr.centerY() - d * 6, pr.centerX() + pc, pr.centerY() - d * 6, pS);

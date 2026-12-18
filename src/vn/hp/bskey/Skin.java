@@ -45,8 +45,8 @@ final class Skin {
     }
 
     private final AssetManager am;
-    private final HashMap<String, Bitmap> cache = new HashMap<String, Bitmap>();
-    private final HashMap<String, Boolean> missing = new HashMap<String, Boolean>();
+    private final java.util.concurrent.ConcurrentHashMap<String, Bitmap> cache = new java.util.concurrent.ConcurrentHashMap<String, Bitmap>();
+    private final java.util.concurrent.ConcurrentHashMap<String, Boolean> missing = new java.util.concurrent.ConcurrentHashMap<String, Boolean>();
     final boolean ok;
 
     Skin(AssetManager am) {
@@ -74,6 +74,21 @@ final class Skin {
     Bitmap intro() { return get("intro.webp"); }
 
     /** Anh ky tu phat sang (ca o phim 96x150) hoac null */
+    /** giai ma san anh giao dien o luong nen (mo ban phim lan dau khong khung giat) */
+    void preloadAsync() {
+        if (!ok) return;
+        new Thread(new Runnable() { public void run() {
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                get("board.webp");
+                String[] fs = am.list("skin");
+                if (fs != null) for (String f : fs) if (f.endsWith(".webp") && !f.equals("intro.webp")) get(f);
+                String[] gs = am.list("skin/g");
+                if (gs != null) for (String g : gs) get("g/" + g);
+            } catch (Throwable ignored) { }
+        }}, "skin-preload").start();
+    }
+
     Bitmap glyph(String s) {
         if (s == null || s.length() != 1) return null;
         return get("g/" + String.format("u%04x", (int) s.charAt(0)) + ".webp");

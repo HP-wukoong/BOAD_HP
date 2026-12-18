@@ -34,6 +34,9 @@ import java.util.Random;
  * phim vat goc vien kim loai, chu xanh phat sang, hieu ung tia dien / vong sang khi nhan.
  */
 public class KeyboardView extends View {
+    private final RectF trR = new RectF();
+    /** RectF dung lai cho lenh ve tuc thoi (khong cap phat moi khung hinh) */
+    private RectF tr(float l, float t, float r, float b) { trR.set(l, t, r, b); return trR; }
 
     public interface Listener {
         void onChar(char c);
@@ -157,6 +160,7 @@ public class KeyboardView extends View {
         fxe = new FxExtra(d, fxr);
         sakuga = new Sakuga(c, d);
         skin = new Skin(c.getAssets());
+        skin.preloadAsync();
         try { fontLex = Typeface.createFromAsset(c.getAssets(), "Lexend.ttf"); } catch (Throwable t) { fontLex = fontBold; }
         applyTheme();
     }
@@ -607,7 +611,7 @@ public class KeyboardView extends View {
             for (int i = 0; i < 9; i++) {
                 p.setColor(r.nextBoolean() ? 0xFF232932 : 0xFF151920);
                 float bx = x0 + sx * r.nextFloat() * unit * 1.8f, by = y3 + r.nextFloat() * (H - y3);
-                c.drawOval(new RectF(bx - dp(14), by - dp(8), bx + dp(18), by + dp(10)), p);
+                c.drawOval(tr(bx - dp(14), by - dp(8), bx + dp(18), by + dp(10)), p);
             }
             c.restore();
             p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.5f)); p.setColor(0xFF4A525C); c.drawPath(pn, p); p.setStyle(Paint.Style.FILL);
@@ -627,8 +631,8 @@ public class KeyboardView extends View {
         // vien tren + den trang thai
         p.setShader(new LinearGradient(0, 0, W, 0, new int[]{0xFF5B636D, 0xFF9AA2AB, 0xFF5B636D}, null, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, W, dp(2), p); p.setShader(null);
-        p.setColor(GREEN); c.drawRoundRect(new RectF(W * 0.14f, dp(1), W * 0.21f, dp(5)), dp(2), dp(2), p);
-        p.setColor(AMBER); c.drawRoundRect(new RectF(W * 0.215f, dp(1), W * 0.24f, dp(5)), dp(2), dp(2), p);
+        p.setColor(GREEN); c.drawRoundRect(tr(W * 0.14f, dp(1), W * 0.21f, dp(5)), dp(2), dp(2), p);
+        p.setColor(AMBER); c.drawRoundRect(tr(W * 0.215f, dp(1), W * 0.24f, dp(5)), dp(2), dp(2), p);
         hazard(c, new RectF(W * 0.77f, dp(1), W * 0.86f, dp(5)));
         // bang ten BLACK SHARK
         float pw = W * 0.44f, py0 = toolbarH - dp(3), py1 = keysTop + dp(2);
@@ -681,9 +685,9 @@ public class KeyboardView extends View {
         int W = getWidth(), H = (int) ch();
         if (floating) { // thanh keo + bo goc
             pFill.setColor(0xF0101317);
-            cv.drawRoundRect(new RectF(0, 0, W, getHeight()), dp(14), dp(14), pFill);
+            cv.drawRoundRect(tr(0, 0, W, getHeight()), dp(14), dp(14), pFill);
             pFill.setColor(barDragging ? cAccent : 0xFF6A727C);
-            cv.drawRoundRect(new RectF(W / 2f - dp(22), floatBarH / 2 - dp(2.5f), W / 2f + dp(22), floatBarH / 2 + dp(2.5f)), dp(3), dp(3), pFill);
+            cv.drawRoundRect(tr(W / 2f - dp(22), floatBarH / 2 - dp(2.5f), W / 2f + dp(22), floatBarH / 2 + dp(2.5f)), dp(3), dp(3), pFill);
             cv.save();
             cv.clipPath(roundPath(new RectF(0, floatBarH, W, getHeight()), dp(12)));
             cv.translate(0, floatBarH);
@@ -704,7 +708,7 @@ public class KeyboardView extends View {
             if (b != null) cv.drawBitmap(b, null, tmpR, pBmp); else if (!ub) cv.drawColor(cBg);
             if (mode != M_LETTERS && !ub) { // trang so / ky hieu / emoji: phu tam toi len vung phim
                 pFill.setColor(0xF20C0E12);
-                cv.drawRoundRect(new RectF(dp(5), keysTop - dp(2), W - dp(5), H - dp(3)), dp(10), dp(10), pFill);
+                cv.drawRoundRect(tr(dp(5), keysTop - dp(2), W - dp(5), H - dp(3)), dp(10), dp(10), pFill);
             }
         } else if (ub) {
         } else if (bs()) {
@@ -850,7 +854,7 @@ public class KeyboardView extends View {
         for (int i = 0; i < 16; i++) {
             float x = r.left + rnd.nextFloat() * r.width(), y = r.top + rnd.nextFloat() * r.height();
             pFill.setColor(i % 2 == 1 ? 0xFF2A3346 : 0xFF384360);
-            c.drawOval(new RectF(x - dp(30), y - dp(12), x + dp(36), y + dp(14)), pFill);
+            c.drawOval(tr(x - dp(30), y - dp(12), x + dp(36), y + dp(14)), pFill);
         }
         c.restore();
         pStroke.setStrokeWidth(dp(3));
@@ -986,7 +990,7 @@ public class KeyboardView extends View {
             if (kk.code == K_SHIFT && shift > 0) {
                 pFill.setColor(shift == 2 ? 0xFFFFD23C : cAccent);
                 pFill.setShadowLayer(dp(4), 0, 0, pFill.getColor());
-                cv.drawRoundRect(new RectF(r.centerX() - dp(9), r.bottom - dp(9), r.centerX() + dp(9), r.bottom - dp(6.5f)), dp(1.5f), dp(1.5f), pFill);
+                cv.drawRoundRect(tr(r.centerX() - dp(9), r.bottom - dp(9), r.centerX() + dp(9), r.bottom - dp(6.5f)), dp(1.5f), dp(1.5f), pFill);
                 pFill.clearShadowLayer();
             }
             return;
@@ -1423,7 +1427,7 @@ public class KeyboardView extends View {
                 float r = s * 0.2f;
                 pStroke.setColor(ink); pStroke.setStrokeWidth(dp(2)); glow(pStroke, true);
                 cv.drawCircle(cx, cy, r, pStroke);
-                cv.drawArc(new RectF(cx - r * 0.55f, cy - r * 0.35f, cx + r * 0.55f, cy + r * 0.55f), 20, 140, false, pStroke);
+                cv.drawArc(tr(cx - r * 0.55f, cy - r * 0.35f, cx + r * 0.55f, cy + r * 0.55f), 20, 140, false, pStroke);
                 pStroke.clearShadowLayer();
                 pFill.setColor(ink); cv.drawCircle(cx - r * 0.35f, cy - r * 0.25f, dp(1.6f), pFill); cv.drawCircle(cx + r * 0.35f, cy - r * 0.25f, dp(1.6f), pFill);
                 return;
@@ -1483,8 +1487,8 @@ public class KeyboardView extends View {
         float lcx = lang.r.centerX(), lcy = lang.r.centerY(), lr = oh * 0.3f;
         if (bs()) {
             pStroke.setStrokeWidth(dp(2.2f)); pStroke.setColor(ink); glow(pStroke, true);
-            cv.drawArc(new RectF(lcx - lr, lcy - lr, lcx + lr, lcy + lr), -60, 290, false, pStroke);
-            pStroke.clearShadowLayer(); pStroke.setColor(AMBER); cv.drawArc(new RectF(lcx - lr, lcy - lr, lcx + lr, lcy + lr), 235, 45, false, pStroke);
+            cv.drawArc(tr(lcx - lr, lcy - lr, lcx + lr, lcy + lr), -60, 290, false, pStroke);
+            pStroke.clearShadowLayer(); pStroke.setColor(AMBER); cv.drawArc(tr(lcx - lr, lcy - lr, lcx + lr, lcy + lr), 235, 45, false, pStroke);
         }
         centerText(cv, prefs.vietnamese ? "VI" : "EN", lcx, lcy, oh * 0.3f, fontBold, bs() ? ink : (prefs.vietnamese ? 0xFF0B0D10 : cText), false);
 
@@ -1825,7 +1829,7 @@ public class KeyboardView extends View {
         if (toolEdit && toolDragging && a == dragAct) {   // cho trong dang cho tha
             pStroke.setColor(Fx.alpha(ink, 0.45f)); pStroke.setStrokeWidth(dp(1.4f));
             pStroke.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(4), dp(3)}, 0));
-            cv.drawRoundRect(new RectF(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2), dp(6), dp(6), pStroke);
+            cv.drawRoundRect(tr(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2), dp(6), dp(6), pStroke);
             pStroke.setPathEffect(null);
             return;
         }
@@ -1884,7 +1888,7 @@ public class KeyboardView extends View {
             if (toolDragging && o[k.slot] == dragAct) { pFill.setColor(0xF00A0C10); cv.drawRoundRect(k.r, dp(8), dp(8), pFill); }
             else if (hover) { pFill.setColor(Fx.alpha(ink, 0.3f)); cv.drawRoundRect(k.r, dp(8), dp(8), pFill); }
             pStroke.setColor(Fx.alpha(ink, hover ? 1 : 0.8f)); pStroke.setStrokeWidth(dp(1.6f));
-            cv.drawRoundRect(new RectF(k.r.left - dp(2), k.r.top - dp(2), k.r.right + dp(2), k.r.bottom + dp(2)), dp(9), dp(9), pStroke);
+            cv.drawRoundRect(tr(k.r.left - dp(2), k.r.top - dp(2), k.r.right + dp(2), k.r.bottom + dp(2)), dp(9), dp(9), pStroke);
         }
         pStroke.setPathEffect(null);
         postInvalidateOnAnimation();
@@ -1981,7 +1985,7 @@ public class KeyboardView extends View {
                 break;
             case A_EMOJI:
                 cv.drawCircle(cx, cy, 3f * u, pStroke);
-                cv.drawArc(new RectF(cx - 1.7f * u, cy - 0.8f * u, cx + 1.7f * u, cy + 1.9f * u), 20, 140, false, pStroke);
+                cv.drawArc(tr(cx - 1.7f * u, cy - 0.8f * u, cx + 1.7f * u, cy + 1.9f * u), 20, 140, false, pStroke);
                 cv.drawPoint(cx - 1.1f * u, cy - 1f * u, pStroke); cv.drawPoint(cx + 1.1f * u, cy - 1f * u, pStroke);
                 break;
             case A_LEFT:
@@ -1998,8 +2002,8 @@ public class KeyboardView extends View {
                 }
                 break;
             case A_FLOAT: // hai cua so chong nhau
-                cv.drawRoundRect(new RectF(cx - 3f * u, cy - 1f * u, cx + 1.2f * u, cy + 2.8f * u), u * 0.6f, u * 0.6f, pStroke);
-                cv.drawRoundRect(new RectF(cx - 1.2f * u, cy - 2.8f * u, cx + 3f * u, cy + 0.6f * u), u * 0.6f, u * 0.6f, pStroke);
+                cv.drawRoundRect(tr(cx - 3f * u, cy - 1f * u, cx + 1.2f * u, cy + 2.8f * u), u * 0.6f, u * 0.6f, pStroke);
+                cv.drawRoundRect(tr(cx - 1.2f * u, cy - 2.8f * u, cx + 3f * u, cy + 0.6f * u), u * 0.6f, u * 0.6f, pStroke);
                 cv.drawLine(cx - 0.6f * u, cy - 1.9f * u, cx + 2.4f * u, cy - 1.9f * u, pStroke);
                 break;
             case A_STICKER: { // nhan dan goc gap + mat cuoi
@@ -2009,7 +2013,7 @@ public class KeyboardView extends View {
                 cv.drawPath(pa, pStroke);
                 cv.drawLine(cx + 3f * u, cy + 0.8f * u, cx + 0.8f * u, cy + 0.8f * u, pStroke); cv.drawLine(cx + 0.8f * u, cy + 0.8f * u, cx + 0.8f * u, cy + 3f * u, pStroke);
                 cv.drawPoint(cx - 1.3f * u, cy - 1f * u, pStroke); cv.drawPoint(cx + 0.9f * u, cy - 1f * u, pStroke);
-                cv.drawArc(new RectF(cx - 1.8f * u, cy - 0.8f * u, cx + 0.6f * u, cy + 1.4f * u), 30, 120, false, pStroke);
+                cv.drawArc(tr(cx - 1.8f * u, cy - 0.8f * u, cx + 0.6f * u, cy + 1.4f * u), 30, 120, false, pStroke);
                 break;
             }
             case A_TRANSLATE: { // "A" va "文" chong cheo
@@ -2019,14 +2023,14 @@ public class KeyboardView extends View {
                 break;
             }
             case A_ONEHAND: { // dien thoai + mui ten sang ben
-                cv.drawRoundRect(new RectF(cx - 1.2f * u, cy - 3.6f * u, cx + 2.8f * u, cy + 3.6f * u), 0.8f * u, 0.8f * u, pStroke);
+                cv.drawRoundRect(tr(cx - 1.2f * u, cy - 3.6f * u, cx + 2.8f * u, cy + 3.6f * u), 0.8f * u, 0.8f * u, pStroke);
                 cv.drawLine(cx + 0.2f * u, cy + 1.6f * u, cx + 2.8f * u, cy + 1.6f * u, pStroke);
                 cv.drawLine(cx - 3.6f * u, cy, cx - 1.8f * u, cy, pStroke);
                 cv.drawLine(cx - 3.6f * u, cy, cx - 2.6f * u, cy - 1f * u, pStroke); cv.drawLine(cx - 3.6f * u, cy, cx - 2.6f * u, cy + 1f * u, pStroke);
                 break;
             }
             case A_VOICE: { // micro: than vien chu nhat bo goc, khe sang, gia do chu U, chan de
-                cv.drawRoundRect(new RectF(cx - 1.5f * u, cy - 4.2f * u, cx + 1.5f * u, cy + 1.2f * u), 0.7f * u, 0.7f * u, pStroke);
+                cv.drawRoundRect(tr(cx - 1.5f * u, cy - 4.2f * u, cx + 1.5f * u, cy + 1.2f * u), 0.7f * u, 0.7f * u, pStroke);
                 cv.drawLine(cx + 0.4f * u, cy - 0.6f * u, cx + 0.4f * u, cy + 0.2f * u, pStroke);
                 cv.drawLine(cx - 2.8f * u, cy - 0.8f * u, cx - 2.8f * u, cy + 2.6f * u, pStroke);
                 cv.drawLine(cx - 2.8f * u, cy + 2.6f * u, cx + 2.8f * u, cy + 2.6f * u, pStroke);
@@ -2041,7 +2045,7 @@ public class KeyboardView extends View {
                 break;
             case A_UPDATE: {
                 pStroke.clearShadowLayer();
-                pFill.setColor(AMBER); cv.drawRoundRect(new RectF(cx - s * 0.75f, cy - s * 0.38f, cx + s * 0.75f, cy + s * 0.38f), dp(6), dp(6), pFill);
+                pFill.setColor(AMBER); cv.drawRoundRect(tr(cx - s * 0.75f, cy - s * 0.38f, cx + s * 0.75f, cy + s * 0.38f), dp(6), dp(6), pFill);
                 centerText(cv, "⬆ " + updateLabel, cx, cy, dp(10), fontBold, 0xFF0B0D10, false);
                 break;
             }
@@ -2119,7 +2123,7 @@ public class KeyboardView extends View {
         }
         for (int i = 0; i < altItems.length; i++) {
             RectF c = new RectF(altRect.left + i * altCellW, altRect.top, altRect.left + (i + 1) * altCellW, altRect.bottom);
-            if (i == altSel) { pFill.setColor(cAccent); cv.drawRoundRect(new RectF(c.left + dp(4), c.top + dp(4), c.right - dp(4), c.bottom - dp(4)), dp(6), dp(6), pFill); }
+            if (i == altSel) { pFill.setColor(cAccent); cv.drawRoundRect(tr(c.left + dp(4), c.top + dp(4), c.right - dp(4), c.bottom - dp(4)), dp(6), dp(6), pFill); }
             String s = altItems[i];
             if (shift > 0 && mode == M_LETTERS) s = s.toUpperCase();
             boolean emoji = s.length() > 0 && Character.isSurrogate(s.charAt(0)) || s.equals("⚙");

@@ -19,6 +19,9 @@ jobs:
       - name: Gom log tu Firebase thanh Issue
         env:
           FB_SECRET: ${{ secrets.FB_SECRET }}
+          FB_SA_JSON: ${{ secrets.FB_SA_JSON }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SELFTEST: ${{ github.event.inputs.selftest }}
-        run: python3 tools/collect_logs.py
+        run: |
+          [ -z "$FB_SA_JSON" ] || pip install -q cryptography
+          python3 tools/collect_logs.py

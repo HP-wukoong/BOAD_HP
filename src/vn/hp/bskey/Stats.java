@@ -23,14 +23,55 @@ import java.security.MessageDigest;
  */
 public final class Stats {
     public static final String OWNER = "Nguyễn Hồ Hoài Phúc";
-    static final String PIN_HASH = "e0683d66480fe6d9c23c1ec4c6f770b455a25f7401395ca04973587ce228cb7d";
+    // PBKDF2-HMAC-SHA256, 120000 vong, muoi rieng -> do nguoc PIN tu APK ton hang gio thay vi vai giay
+    static final String PIN_SALT = "555d4854252979cacc7fdf1a91e615c3";
+    static final String PIN_HASH = "3fe9154963e3cf2d92d68d436c48742421e97dbb20fa27d4fe3daf6a0c84dfa8";
+    static final int PIN_ITER = 120000;
     private static final long RETRY = 6L * 3600 * 1000;
     private static volatile boolean running;
 
     public static final class Report { public long devices = -1, githubDownloads = -1; public boolean thisCounted; public String db = "", error; }
     public interface Cb { void done(Report r); }
 
-    static boolean checkPin(String pin) { return PIN_HASH.equals(sha256("gboad-hp:" + pin.trim())); }
+    static String pbkdf2(String pin, String saltHex, int iter) {
+        try {
+            javax.crypto.SecretKeyFactory f = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            byte[] s = new byte[saltHex.length() / 2];
+            for (int i = 0; i < s.length; i++) s[i] = (byte) Integer.parseInt(saltHex.substring(i * 2, i * 2 + 2), 16);
+            byte[] h = f.generateSecret(new javax.crypto.spec.PBEKeySpec(pin.toCharArray(), s, iter, 256)).getEncoded();
+            StringBuilder b = new StringBuilder();
+            for (byte x : h) b.append(String.format("%02x", x & 0xff));
+            return b.toString();
+        } catch (Throwable t) { return ""; }
+    }
+
+    /** thoi gian con bi khoa (ms); 0 = duoc nhap */
+    static long pinLockLeft(Context c) {
+        long until = Prefs.sp(c).getLong("pin_lock_until", 0);
+        return Math.max(0, until - System.currentTimeMillis());
+    }
+
+    /** kiem tra PIN (chay o luong nen vi PBKDF2 mat ~0.3s); sai 5 lan -> khoa 1 phut, tang dan gap doi */
+    static boolean checkPin(Context c, String pin) {
+        SharedPreferences sp = Prefs.sp(c);
+        if (pinLockLeft(c) > 0) return false;
+        String salt = sp.getString("pin_salt2", PIN_SALT), hash = sp.getString("pin_hash2", PIN_HASH);
+        boolean ok = hash.equals(pbkdf2(pin.trim(), salt, PIN_ITER));
+        if (ok) { sp.edit().putInt("pin_fail", 0).apply(); return true; }
+        int n = sp.getInt("pin_fail", 0) + 1;
+        SharedPreferences.Editor ed = sp.edit().putInt("pin_fail", n);
+        if (n >= 5) ed.putLong("pin_lock_until", System.currentTimeMillis() + 60000L * (1L << Math.min(6, n - 5)));
+        ed.apply();
+        return false;
+    }
+
+    /** doi PIN tren may nay (luu bam PBKDF2 + muoi moi, khong luu PIN) */
+    static void setPin(Context c, String pin) {
+        byte[] s = new byte[16]; new java.security.SecureRandom().nextBytes(s);
+        StringBuilder b = new StringBuilder(); for (byte x : s) b.append(String.format("%02x", x & 0xff));
+        String salt = b.toString();
+        Prefs.sp(c).edit().putString("pin_salt2", salt).putString("pin_hash2", pbkdf2(pin.trim(), salt, PIN_ITER)).apply();
+    }
 
     /** goi khi app/bàn phím khoi dong: chay nen, tu bo qua neu da dem xong */
     public static void ping(Context ctx) {

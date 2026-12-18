@@ -320,6 +320,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+        Emoji.use3d = Prefs.sp(this).getBoolean("emoji_3d", true);
         super.onStartInputView(info, restarting);
         cancelOutsideHide();
         // vua tu an ma app bat lai ngay (app dieu khien tu xa, game...) -> ghi nho, khong tu an o app nay nua (chong an/hien lien tuc)
@@ -379,7 +380,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         int t = info.inputType, cls = t & InputType.TYPE_MASK_CLASS, v = t & InputType.TYPE_MASK_VARIATION;
         fieldVN = true; fieldAutoCap = true; fieldCompose = true; fieldSuggest = true; fieldLearn = true;
         // TYPE_NULL that (terminal, game): chi nhan phim. Mot so app (Shopee...) khai bao lop 0 kem co khac nhung van la o van ban day du
-        fieldUrl = false; fieldNull = cls == 0 && (t == 0 || info.initialSelStart < 0); shown = ""; wordNoVn = false;
+        fieldUrl = false; fieldNull = EditPlan.fieldNull(t, info.initialSelStart); shown = ""; wordNoVn = false;
         if (keepW != null) { word = keepW; shown = keepShown; raw.append(keepRaw); rawValid = keepRV; noCorrectThisWord = keepNC; wordNoVn = keepNV; }
         int startMode = KeyboardView.M_LETTERS;
         if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME) {
@@ -579,8 +580,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             String act = actualTail(ic, Math.max(shown.length(), nw.length()) + 12);
             if (act != null && !act.endsWith(shown)) shown = act.length() <= shown.length() + 12 ? act : shown;
         }
-        int p0 = 0, m = Math.min(shown.length(), nw.length());
-        while (p0 < m && shown.charAt(p0) == nw.charAt(p0)) p0++;
+        int p0 = EditPlan.common(shown, nw);
         int del = shown.length() - p0;
         String add = nw.substring(p0);
         ic.beginBatchEdit();
@@ -1161,8 +1161,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     // ================= dich nhanh (go o thanh dich -> chu da dich hien thang vao o nhap) =================
-    static final String[] TR_CODES = {"en", "vi", "zh-CN", "ko", "ja", "fr", "th", "de", "ru", "es"};
-    static final String[] TR_NAMES = {"Anh", "Việt", "Trung", "Hàn", "Nhật", "Pháp", "Thái", "Đức", "Nga", "T.Ban Nha"};
+    static final String[] TR_CODES = Translator.CODES, TR_NAMES = Translator.NAMES;
     private boolean trOn;
     private final StringBuilder trBuf = new StringBuilder();
     private String trWord = "", trShown = "";
@@ -1244,18 +1243,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (kv != null) kv.setTranslate(trSource(), TR_NAMES[trTarget], "…");
         new Thread(new Runnable() { public void run() {
             String out = null, err = null;
-            try {
-                java.net.URL u = new java.net.URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" + tl + "&dt=t&q=" + java.net.URLEncoder.encode(src, "UTF-8"));
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
-                c.setConnectTimeout(6000); c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15)");
-                if (c.getResponseCode() / 100 != 2) throw new java.io.IOException("HTTP " + c.getResponseCode());
-                String js = new String(StickerStore.readAll(c.getInputStream()), "UTF-8");
-                org.json.JSONArray a = new org.json.JSONArray(js).getJSONArray(0);
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < a.length(); i++) { org.json.JSONArray seg = a.optJSONArray(i); if (seg != null && !seg.isNull(0)) sb.append(seg.getString(0)); }
-                out = sb.toString();
-            } catch (Throwable t) { err = t instanceof java.net.UnknownHostException ? "Không có mạng" : "Lỗi dịch"; }
+            try { out = Translator.fetch(src, tl); }
+            catch (Throwable t) { err = t instanceof java.net.UnknownHostException ? "Không có mạng" : "Lỗi dịch"; }
             final String o = out, e = err;
             trH.post(new Runnable() { public void run() {
                 if (!trOn || seq != trSeq) return;

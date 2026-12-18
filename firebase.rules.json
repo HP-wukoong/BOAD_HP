@@ -17,9 +17,10 @@
     },
     "logs": {
       "$id": {
-        ".write": "!data.exists()",
+        ".write": "!data.exists() || (auth != null && auth.uid === 'log-bot' && !newData.exists())",
         ".validate": "newData.hasChildren(['t','kind','v']) && newData.child('kind').isString() && newData.child('kind').val().length < 40 && (!newData.child('msg').exists() || newData.child('msg').val().length <= 600) && (!newData.child('detail').exists() || newData.child('detail').val().length <= 3500)"
-      }
+      },
+      ".read": "auth != null && auth.uid === 'log-bot'"
     }
   }
 }

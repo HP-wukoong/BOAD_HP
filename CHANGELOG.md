@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## v3.5.0
+- Emoji 3D (bộ Fluent của Microsoft, giấy phép MIT) cho 540 emoji trong bảng; chữ gửi đi vẫn là emoji chuẩn. Tắt được trong Cài đặt → Emoji, nhãn dán & bảng ghim.
+- Sao lưu / khôi phục: cài đặt, từ đã học, nhãn dán, ảnh động, bảng ghim, ảnh nền → 1 file .zip.
+- Mã PIN chủ sở hữu: băm PBKDF2 (120.000 vòng) + khoá tạm khi nhập sai 5 lần; đổi được PIN trên máy.
+- Mở bàn phím nhanh hơn: giải mã sẵn ảnh giao diện ở luồng nền; bớt cấp phát bộ nhớ mỗi khung hình khi vẽ.
+- APK gọn hơn: thu gọn font (giữ đủ tiếng Việt), nén font trong gói.
+- Bộ kiểm thử giả lập app khó (Shopee, Termux, ChatGPT, Zalo) + đo độ chính xác gõ vuốt (96% từ đầu, 99% trong 3 gợi ý) chạy tự động trên GitHub mỗi lần đẩy code.
+- Build & ký APK bằng GitHub Actions (chạy tay); gom log lỗi hỗ trợ khoá tài khoản dịch vụ quyền hẹp.
+
 ## v3.4.2 (code 53) – 2026-12-18
 - **Icon app mới**: hộp sọ cá mập cơ khí ngậm bàn phím trên sa mạc — cắt bo góc trùng khung đồng, làm nét, xuất đủ 5 mật độ màn hình.
 - **Sửa bàn phím ẩn/hiện liên tục khi chạm màn hình** (vd app điều khiển máy tính từ xa): tính năng "tự ẩn khi chạm ra ngoài" nay **tắt mặc định**; nếu bật mà app nào tự bật lại bàn phím ngay sau khi ẩn, bàn phím ghi nhớ và không tự ẩn ở app đó nữa.

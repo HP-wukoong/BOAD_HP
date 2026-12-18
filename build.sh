@@ -27,7 +27,7 @@ import zipfile
 zin=zipfile.ZipFile('build/res.apk'); zout=zipfile.ZipFile('build/unsigned.apk','w',zipfile.ZIP_DEFLATED)
 for it in zin.infolist():
     ni=zipfile.ZipInfo(it.filename,date_time=(2026,1,1,0,0,0))
-    ni.compress_type=zipfile.ZIP_STORED if it.filename in('resources.arsc',) or it.filename.endswith('.ttf') else zipfile.ZIP_DEFLATED
+    ni.compress_type=zipfile.ZIP_STORED if it.filename in('resources.arsc',) else zipfile.ZIP_DEFLATED
     zout.writestr(ni,zin.read(it.filename))
 ni=zipfile.ZipInfo('classes.dex',date_time=(2026,1,1,0,0,0)); ni.compress_type=zipfile.ZIP_DEFLATED
 zout.writestr(ni,open('build/classes.dex','rb').read())
