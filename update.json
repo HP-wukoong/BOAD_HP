@@ -1,9 +1,9 @@
 {
-  "versionCode": 52,
-  "versionName": "3.4.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.4.1.apk",
-  "sha256": "bcaf3fb817cef1e52c5dca21ac0b13f3433f340f7d4f8188810285423510f010",
-  "notes": "Chạm vào ô nhập không còn làm bàn phím hạ xuống.",
+  "versionCode": 53,
+  "versionName": "3.4.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.4.2.apk",
+  "sha256": "1f24779440a1044b5fd276c9b9fac3437d07bad582548e1d746db6ab7bcb7342",
+  "notes": "Icon mới; sửa bàn phím ẩn/hiện liên tục khi chạm màn hình.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

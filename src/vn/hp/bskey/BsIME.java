@@ -201,11 +201,14 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private final Runnable hideR = new Runnable() { public void run() {
         if (outsideAt == 0) return;
         outsideAt = 0;
-        if (isInputViewShown() && !(p != null && p.floating)) requestHideSelf(0);
+        if (isInputViewShown() && !(p != null && p.floating)) { autoHidAt = SystemClock.uptimeMillis(); EditorInfo ei = getCurrentInputEditorInfo(); autoHidPkg = ei == null ? null : ei.packageName; requestHideSelf(0); }
     }};
+    private long autoHidAt; private String autoHidPkg;
     /** cham ngoai: cho 0,4 giay — neu app bao doi con tro / doi o nhap / gui tin (o bi xoa) thi la thao tac co chu dich -> giu ban phim */
     private void onOutsideTouch() {
-        if (!Prefs.sp(this).getBoolean("outside_hide", true)) return;
+        if (!Prefs.sp(this).getBoolean("outside_hide", false)) return;
+        EditorInfo ei = getCurrentInputEditorInfo();
+        if (ei != null && ("," + Prefs.sp(this).getString("outside_block", "") + ",").contains("," + ei.packageName + ",")) return;   // app nay tu bat lai ban phim -> khong tu an
         outsideAt = SystemClock.uptimeMillis();
         echoH.removeCallbacks(hideR); echoH.postDelayed(hideR, 450);
     }
@@ -319,8 +322,14 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         cancelOutsideHide();
+        // vua tu an ma app bat lai ngay (app dieu khien tu xa, game...) -> ghi nho, khong tu an o app nay nua (chong an/hien lien tuc)
+        if (autoHidAt != 0 && SystemClock.uptimeMillis() - autoHidAt < 1500 && info.packageName != null && info.packageName.equals(autoHidPkg)) {
+            android.content.SharedPreferences s = Prefs.sp(this); String b = s.getString("outside_block", "");
+            if (!("," + b + ",").contains("," + info.packageName + ",")) s.edit().putString("outside_block", b.length() == 0 ? info.packageName : b + "," + info.packageName).apply();
+        }
+        autoHidAt = 0;
         // theo doi con tro cua o nhap: cham vao o nhap thuong lam app cap nhat vi tri con tro -> biet la cham trong vung nhap
-        try { InputConnection icc = super.getCurrentInputConnection(); if (icc != null && Prefs.sp(this).getBoolean("outside_hide", true)) icc.requestCursorUpdates(InputConnection.CURSOR_UPDATE_MONITOR); } catch (Throwable ignored) { }
+        try { InputConnection icc = super.getCurrentInputConnection(); if (icc != null && Prefs.sp(this).getBoolean("outside_hide", false)) icc.requestCursorUpdates(InputConnection.CURSOR_UPDATE_MONITOR); } catch (Throwable ignored) { }
         traceOn = Trace.on(this);
         if (traceOn) { Trace.app = info.packageName; Trace.add("START " + info.packageName + " restarting=" + restarting + " inputType=0x" + Integer.toHexString(info.inputType) + " imeOpt=0x" + Integer.toHexString(info.imeOptions) + " sel=" + info.initialSelStart + "," + info.initialSelEnd + " word=" + Trace.q(word) + " shown=" + Trace.q(shown)); }
         p = Prefs.load(this);

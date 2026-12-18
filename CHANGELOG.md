@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v3.4.2 (code 53) – 2026-12-18
+- **Icon app mới**: hộp sọ cá mập cơ khí ngậm bàn phím trên sa mạc — cắt bo góc trùng khung đồng, làm nét, xuất đủ 5 mật độ màn hình.
+- **Sửa bàn phím ẩn/hiện liên tục khi chạm màn hình** (vd app điều khiển máy tính từ xa): tính năng "tự ẩn khi chạm ra ngoài" nay **tắt mặc định**; nếu bật mà app nào tự bật lại bàn phím ngay sau khi ẩn, bàn phím ghi nhớ và không tự ẩn ở app đó nữa.
+
 ## v3.4.1 (code 52) – 2026-12-18
 - Sửa tự ẩn bàn phím: **chạm vào chính ô nhập** (kể cả chỗ con trỏ đang đứng) không còn làm bàn phím hạ xuống. Bàn phím nhận biết chạm-trong-ô-nhập qua 3 tín hiệu của Android (chạm vào ô soạn, cập nhật vị trí con trỏ, đổi lựa chọn); chỉ hạ khi chạm ra ngoài vùng nhập liệu. Vuốt quay lại / chuyển app vẫn hạ như thường.
 
