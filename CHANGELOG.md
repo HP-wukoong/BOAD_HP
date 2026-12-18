@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v3.4.0 (code 51) – 2026-12-18
+- **Nạp video thẳng vào mục GIF** (ô ＋ Thêm GIF): chọn được **MOV / MP4** (vd Live Photo iPhone) bên cạnh GIF / WebP động; video được **chuyển thành ảnh động WebP ngay trên máy**: rộng 240px, 15 hình/giây, tối đa 6 giây, đủ màu, ~50–200 KB/ảnh, lặp vô hạn. Chọn nhiều video cùng lúc được.
+  - Không cần thư viện ngoài: lấy khung hình bằng bộ giải mã video của Android, nén từng khung bằng bộ nén WebP của hệ thống, rồi ghép thành ảnh động.
+
 ## v3.3.1 (code 50) – 2026-12-18
 - Nút nhãn dán trên thanh công cụ mở **mục GIF đầu tiên**.
 - **Ô đầu tiên của lưới là dấu ＋**: ở mục GIF = "Thêm GIF" (chỉ nhận ảnh động GIF / WebP động, ảnh tĩnh bị bỏ qua); ở mục Nhãn dán = "Tạo nhãn" (mở trình tạo nhãn: chọn ảnh, kéo chọn vùng, thêm chữ, viền).

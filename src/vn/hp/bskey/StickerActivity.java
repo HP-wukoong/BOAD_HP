@@ -75,7 +75,7 @@ public class StickerActivity extends Activity {
             Intent p = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             p.addCategory(Intent.CATEGORY_OPENABLE);
             p.setType("image/*");
-            if (StickerStore.toGif) { p.setType("image/gif"); p.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/gif", "image/webp"}); }   // muc Anh dong: chi GIF / WebP dong
+            if (StickerStore.toGif) { p.setType("*/*"); p.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/gif", "image/webp", "video/*"}); }   // muc Anh dong: GIF / WebP dong / video (MOV, MP4)
             if (ACT_PICK.equals(a)) p.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             try { startActivityForResult(p, ACT_PICK.equals(a) ? REQ_PICK : REQ_CREATE); } catch (Throwable t) { done("Không mở được thư viện ảnh"); }
         } else {
@@ -153,7 +153,14 @@ public class StickerActivity extends Activity {
             final List<byte[]> bs = new ArrayList<byte[]>();
             String err = null;
             for (Uri u : us) {
-                try { InputStream in = getContentResolver().openInputStream(u); if (in != null) bs.add(StickerStore.readAll(in)); }
+                try {
+                    if (StickerStore.toGif && VideoToWebp.isVideo(StickerActivity.this, u)) {   // video -> anh dong WebP ngay tren may
+                        ui.post(new Runnable() { public void run() { toast("Đang chuyển video thành ảnh động…"); } });
+                        bs.add(VideoToWebp.convert(StickerActivity.this, u, null));
+                        continue;
+                    }
+                    InputStream in = getContentResolver().openInputStream(u); if (in != null) bs.add(StickerStore.readAll(in));
+                }
                 catch (Throwable t) { err = msg(t); }
             }
             final String e = err;
