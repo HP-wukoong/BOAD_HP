@@ -1,9 +1,9 @@
 {
-  "versionCode": 48,
-  "versionName": "3.2.2",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.2.2.apk",
-  "sha256": "acf4a24ff908a49f62827310a7a46d2380d60e7c34c1cd9d56488db431ffac15",
-  "notes": "Bảng nhãn dán: ảnh tĩnh thu nhỏ lưu sẵn hiện ngay, ảnh động nạp sau — hết cảnh nhảy vòng tải.",
+  "versionCode": 49,
+  "versionName": "3.3.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.3.0.apk",
+  "sha256": "0d2c7269a61f076234191dcf8ce8387242737e414db3774cde92cad84530efad",
+  "notes": "Mục Ảnh động (GIF) đứng trước Nhãn dán, kèm 27 ảnh động mèo; nạp thêm ảnh động từ máy.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

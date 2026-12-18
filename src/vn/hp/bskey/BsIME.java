@@ -342,7 +342,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         // restarting = ung dung khoi dong lai o nhap (nhieu app chat/WebView lam vay moi khi chen chu):
         // KHONG dong bang giong noi / nhan dan, neu khong se tat micro ngay khi vua chen chu.
         if (clipReturnAt != 0 && !getPackageName().equals(info.packageName) && SystemClock.uptimeMillis() - clipReturnAt < 300000) { clipReturnAt = 0; openPanel(StickerPanel.TAB_CLIP); }
-        else if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(StickerPanel.TAB_STICKER);
+        else if (stickerReturnAt != 0 && SystemClock.uptimeMillis() - stickerReturnAt < 120000) openPanel(stickerReturnTab);
         else if (!restarting) closeStickers();
         stickerReturnAt = 0;
         if (!restarting) { closeVoice(); closeTranslate(); }
@@ -988,6 +988,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     // ================= nhan dan =================
     private int lastPanelTab = StickerPanel.TAB_EMOJI;
+    private int stickerReturnTab = StickerPanel.TAB_STICKER;
     private void openStickers() { openPanel(StickerPanel.TAB_STICKER); }
 
     /** mo bang da nang (Emoji / Nhan dan / Bang ghim) */
@@ -1356,7 +1357,9 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         commitWord(false);
         try {
             Intent i = new Intent(this, StickerActivity.class);
-            i.setAction(kind == 0 ? StickerActivity.ACT_CLIP : kind == 1 ? StickerActivity.ACT_PICK : StickerActivity.ACT_CREATE);
+            i.setAction(kind == 0 || kind == 4 ? StickerActivity.ACT_CLIP : kind == 1 || kind == 3 ? StickerActivity.ACT_PICK : StickerActivity.ACT_CREATE);
+            i.putExtra(StickerActivity.EXTRA_GIF, kind >= 3);
+            stickerReturnTab = kind >= 3 ? StickerPanel.TAB_GIF : StickerPanel.TAB_STICKER;
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
             stickerReturnAt = SystemClock.uptimeMillis();
             startActivity(i);
@@ -1368,7 +1371,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         try {
             Intent i = new Intent(this, StickerActivity.class).setAction(StickerActivity.ACT_EDIT).putExtra(StickerActivity.EXTRA_FILE, f.getName());
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
-            stickerReturnAt = SystemClock.uptimeMillis();
+            stickerReturnAt = SystemClock.uptimeMillis(); stickerReturnTab = StickerPanel.TAB_STICKER;
             startActivity(i);
         } catch (Throwable t) { toast("Không mở được: " + t.getMessage()); }
     }

@@ -39,6 +39,8 @@ import java.util.List;
 public class StickerActivity extends Activity {
     static final String ACT_CLIP = "vn.hp.bskey.STICKER_CLIP", ACT_PICK = "vn.hp.bskey.STICKER_PICK", ACT_CREATE = "vn.hp.bskey.STICKER_CREATE", ACT_EDIT = "vn.hp.bskey.STICKER_EDIT";
     static final String EXTRA_FILE = "file";
+    /** luu vao muc Anh dong thay vi Nhan dan */
+    static final String EXTRA_GIF = "gif";
     /** dang sua nhan dan co san: luu se thay the file nay */
     private File editFile;
     private static final int REQ_PICK = 1, REQ_CREATE = 2;
@@ -48,6 +50,7 @@ public class StickerActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        StickerStore.toGif = getIntent() != null && getIntent().getBooleanExtra(EXTRA_GIF, false);
         d = getResources().getDisplayMetrics().density;
         try { font = Typeface.createFromAsset(getAssets(), "Lexend.ttf"); } catch (Throwable t) { font = Typeface.DEFAULT; }
         if (b != null) return;
@@ -337,4 +340,6 @@ public class StickerActivity extends Activity {
     private static String msg(Throwable t) { return t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName(); }
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
     private void done(String s) { toast(s); finish(); }
+
+    @Override protected void onDestroy() { StickerStore.toGif = false; super.onDestroy(); }
 }

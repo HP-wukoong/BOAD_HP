@@ -18,8 +18,8 @@ public class StickerProvider extends ContentProvider {
 
     private File file(Uri u) throws FileNotFoundException {
         List<String> seg = u.getPathSegments();
-        if (seg.size() != 2 || !"s".equals(seg.get(0)) || !StickerStore.validName(seg.get(1))) throw new FileNotFoundException(String.valueOf(u));
-        File f = new File(StickerStore.dir(getContext()), seg.get(1));
+        if (seg.size() != 2 || !("s".equals(seg.get(0)) || "g".equals(seg.get(0))) || !StickerStore.validName(seg.get(1))) throw new FileNotFoundException(String.valueOf(u));
+        File f = new File("g".equals(seg.get(0)) ? StickerStore.gifDir(getContext()) : StickerStore.dir(getContext()), seg.get(1));
         if (!f.isFile()) throw new FileNotFoundException(f.getName());
         return f;
     }

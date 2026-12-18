@@ -29,6 +29,37 @@ final class StickerStore {
     static final int SIZE = 512;
 
     static File dir(Context c) { File d = new File(c.getFilesDir(), "stickers"); if (!d.isDirectory()) d.mkdirs(); return d; }
+    /** muc Anh dong (GIF) rieng */
+    static File gifDir(Context c) { File d = new File(c.getFilesDir(), "gifs"); if (!d.isDirectory()) d.mkdirs(); return d; }
+    /** man hinh nap dang luu vao muc Anh dong */
+    static volatile boolean toGif;
+    private static File saveDir(Context c) { return toGif ? gifDir(c) : dir(c); }
+
+    static List<File> listGifs(Context c) { seedGifs(c); return listIn(gifDir(c)); }
+
+    /** nap san bo anh dong di kem app (assets/gifs) mot lan cho moi dot; anh nguoi dung da xoa khong nap lai */
+    static void seedGifs(Context c) {
+        android.content.SharedPreferences sp = Prefs.sp(c);
+        int done = sp.getInt("gif_seed", 0), BATCH = 1;
+        if (done >= BATCH) return;
+        try {
+            String[] names = c.getAssets().list("gifs");
+            if (names != null) {
+                java.util.Arrays.sort(names);
+                long t = System.currentTimeMillis();
+                for (int i = 0; i < names.length; i++) {
+                    File f = new File(gifDir(c), "g_" + names[i]);
+                    if (f.exists()) continue;
+                    java.io.InputStream in = c.getAssets().open("gifs/" + names[i]);
+                    FileOutputStream o = new FileOutputStream(f);
+                    byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                    o.close(); in.close();
+                    f.setLastModified(t - i * 1000L);   // giu dung thu tu trong bo
+                }
+            }
+            sp.edit().putInt("gif_seed", BATCH).apply();
+        } catch (Throwable ignored) { }
+    }
 
     static boolean validName(String n) {
         if (n == null || n.length() == 0 || n.length() > 80 || n.contains("/") || n.contains("\\") || n.startsWith(".")) return false;
@@ -43,8 +74,9 @@ final class StickerStore {
         return e.equals("gif") ? "image/gif" : e.equals("webp") ? "image/webp" : "image/png";
     }
 
-    static List<File> list(Context c) {
-        File[] fs = dir(c).listFiles();
+    static List<File> list(Context c) { return listIn(dir(c)); }
+    static List<File> listIn(File d) {
+        File[] fs = d.listFiles();
         List<File> r = new ArrayList<File>();
         if (fs == null) return r;
         Arrays.sort(fs, new Comparator<File>() { public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); } });
@@ -52,7 +84,7 @@ final class StickerStore {
         return r;
     }
 
-    static Uri uri(File f) { return Uri.parse("content://" + AUTH + "/s/" + Uri.encode(f.getName())); }
+    static Uri uri(File f) { return Uri.parse("content://" + AUTH + ("gifs".equals(f.getParentFile().getName()) ? "/g/" : "/s/") + Uri.encode(f.getName())); }
 
     /** dua len dau danh sach (dung gan day) */
     static void touch(File f) { f.setLastModified(System.currentTimeMillis()); }
@@ -91,14 +123,14 @@ final class StickerStore {
 
     /** Luu nguyen ban (anh dong) */
     static File saveRaw(Context c, byte[] b, String kind) throws java.io.IOException {
-        File f = new File(dir(c), "s_" + System.currentTimeMillis() + "_" + (int) (Math.random() * 1000) + "." + kind);
+        File f = new File(saveDir(c), "s_" + System.currentTimeMillis() + "_" + (int) (Math.random() * 1000) + "." + kind);
         FileOutputStream o = new FileOutputStream(f);
         try { o.write(b); } finally { o.close(); }
         return f;
     }
 
     static File saveBitmap(Context c, Bitmap bm) throws java.io.IOException {
-        File f = new File(dir(c), "s_" + System.currentTimeMillis() + "_" + (int) (Math.random() * 1000) + ".png");
+        File f = new File(saveDir(c), "s_" + System.currentTimeMillis() + "_" + (int) (Math.random() * 1000) + ".png");
         FileOutputStream o = new FileOutputStream(f);
         try { if (!bm.compress(Bitmap.CompressFormat.PNG, 100, o)) throw new java.io.IOException("Không nén được ảnh"); } finally { o.close(); }
         return f;

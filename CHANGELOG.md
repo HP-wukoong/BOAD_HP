@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v3.3.0 (code 49) – 2026-12-18
+- **Mục Ảnh động (GIF)** trong bảng nhãn dán, đứng trước Nhãn dán (thứ tự: GIF → Nhãn dán → Emoji):
+  - Kèm sẵn **đợt mẫu đầu tiên: 27 ảnh động mèo** (chuyển từ Live Photo .MOV sang WebP động 240px, 15 hình/giây, ~3,2 MB cả bộ).
+  - **Nạp thêm ảnh động**: nút Ảnh (chọn GIF/WebP động trong máy, chọn nhiều cùng lúc) và nút Dán (GIF vừa chép) — lưu vào mục Ảnh động riêng, không lẫn với nhãn dán.
+  - Hiện mượt: ảnh tĩnh thu nhỏ hiện ngay (lưu sẵn), ảnh động chạy sau; tối đa 12 ảnh động chuyển động cùng lúc; nhấn giữ để xoá.
+  - Gửi thẳng vào ô chat (app hỗ trợ ảnh), không thì tự chép vào bộ nhớ tạm để dán.
+
 ## v3.2.2 (code 48) – 2026-12-16
 - Bảng nhãn dán (theo video người dùng): các nhãn đầu bảng chỉ hiện lần lượt từng cái rồi lại về vòng tải. Làm lại cách nạp ảnh:
   - Mỗi nhãn có **ảnh tĩnh thu nhỏ** nạp trên luồng riêng, **lưu sẵn vào bộ nhớ đệm trên máy** → hiện ngay, lần sau mở tức thì, không phụ thuộc ảnh động.
