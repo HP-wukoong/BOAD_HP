@@ -38,26 +38,41 @@ final class StickerStore {
     static List<File> listGifs(Context c) { seedGifs(c); return listIn(gifDir(c)); }
 
     /** nap san bo anh dong di kem app (assets/gifs) mot lan cho moi dot; anh nguoi dung da xoa khong nap lai */
+    /** dot anh dong mau theo ten file: meo_ = dot 1, meo2_ = dot 2 ... */
+    static int gifBatch(String name) {
+        int u = name.indexOf('_');
+        String p = u > 0 ? name.substring(0, u) : name;
+        int i = p.length();
+        while (i > 0 && Character.isDigit(p.charAt(i - 1))) i--;
+        try { return i < p.length() ? Integer.parseInt(p.substring(i)) : 1; } catch (Throwable t) { return 1; }
+    }
+
+    /** chep anh dong mau vao muc Anh dong; moi dot chi chep 1 lan (anh nguoi dung da xoa khong bi chep lai) */
     static void seedGifs(Context c) {
         android.content.SharedPreferences sp = Prefs.sp(c);
-        int done = sp.getInt("gif_seed", 0), BATCH = 1;
-        if (done >= BATCH) return;
+        int done = sp.getInt("gif_seed", 0), top = done;
         try {
             String[] names = c.getAssets().list("gifs");
-            if (names != null) {
-                java.util.Arrays.sort(names);
-                long t = System.currentTimeMillis();
-                for (int i = 0; i < names.length; i++) {
-                    File f = new File(gifDir(c), "g_" + names[i]);
-                    if (f.exists()) continue;
-                    java.io.InputStream in = c.getAssets().open("gifs/" + names[i]);
-                    FileOutputStream o = new FileOutputStream(f);
-                    byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n);
-                    o.close(); in.close();
-                    f.setLastModified(t - i * 1000L);   // giu dung thu tu trong bo
-                }
+            if (names == null) return;
+            java.util.Arrays.sort(names);
+            for (String nm : names) top = Math.max(top, gifBatch(nm));
+            if (top <= done) return;
+            long t = System.currentTimeMillis();
+            for (int i = 0; i < names.length; i++) {
+                int bt = gifBatch(names[i]);
+                if (bt <= done) continue;
+                File f = new File(gifDir(c), "g_" + names[i]);
+                if (f.exists()) continue;
+                java.io.InputStream in = c.getAssets().open("gifs/" + names[i]);
+                File tmp = new File(f.getPath() + ".tmp");
+                FileOutputStream o = new FileOutputStream(tmp);
+                byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                o.close(); in.close();
+                tmp.renameTo(f);
+                // dot moi chep sau nen moi hon -> hien truoc; trong dot giu dung thu tu
+                f.setLastModified(t - i * 1000L);
             }
-            sp.edit().putInt("gif_seed", BATCH).apply();
+            sp.edit().putInt("gif_seed", top).apply();
         } catch (Throwable ignored) { }
     }
 

@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v3.5.1
+- Sửa lỗi chọn ảnh/video ở ô "＋ Thêm GIF" (và "Tạo nhãn") nhưng không thêm được gì: màn chọn ảnh bị đóng sớm nên mất kết quả.
+- Thêm 34 ảnh động mèo mới (đợt 2), hiện đầu mục Ảnh động; ảnh đã xoá ở đợt trước không bị thêm lại.
+- Chuyển video (MOV/MP4) thành ảnh động: tự cắt viền đen, giữ đúng tỉ lệ (cạnh dài 240px), đọc được cả video mà máy không đọc theo khung.
+
 ## v3.5.0
 - Emoji 3D (bộ Fluent của Microsoft, giấy phép MIT) cho 540 emoji trong bảng; chữ gửi đi vẫn là emoji chuẩn. Tắt được trong Cài đặt → Emoji, nhãn dán & bảng ghim.
 - Sao lưu / khôi phục: cài đặt, từ đã học, nhãn dán, ảnh động, bảng ghim, ảnh nền → 1 file .zip.

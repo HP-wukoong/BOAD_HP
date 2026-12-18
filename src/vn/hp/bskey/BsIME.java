@@ -1366,7 +1366,9 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             i.setAction(kind == 0 || kind == 4 ? StickerActivity.ACT_CLIP : kind == 1 || kind == 3 ? StickerActivity.ACT_PICK : StickerActivity.ACT_CREATE);
             i.putExtra(StickerActivity.EXTRA_GIF, kind >= 3);
             stickerReturnTab = kind >= 3 ? StickerPanel.TAB_GIF : StickerPanel.TAB_STICKER;
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_HISTORY | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+            // KHONG dung NO_HISTORY: man nay mo trinh chon anh roi cho ket qua; NO_HISTORY lam no tu dong
+            // ngay khi trinh chon hien -> chon anh xong khong co gi duoc them (loi "chon anh khong them duoc")
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
             stickerReturnAt = SystemClock.uptimeMillis();
             startActivity(i);
         } catch (Throwable t) { toast("Không mở được: " + t.getMessage()); }

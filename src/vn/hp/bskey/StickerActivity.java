@@ -44,13 +44,16 @@ public class StickerActivity extends Activity {
     /** dang sua nhan dan co san: luu se thay the file nay */
     private File editFile;
     private static final int REQ_PICK = 1, REQ_CREATE = 2;
+    /** man nay dang them vao muc Anh dong (khong phai Nhan dan) */
+    private boolean gif;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private float d;
     private Typeface font;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        StickerStore.toGif = getIntent() != null && getIntent().getBooleanExtra(EXTRA_GIF, false);
+        gif = getIntent() != null && getIntent().getBooleanExtra(EXTRA_GIF, false);
+        StickerStore.toGif = gif;
         d = getResources().getDisplayMetrics().density;
         try { font = Typeface.createFromAsset(getAssets(), "Lexend.ttf"); } catch (Throwable t) { font = Typeface.DEFAULT; }
         if (b != null) return;
@@ -89,6 +92,7 @@ public class StickerActivity extends Activity {
     static boolean isUrl(String s) { s = s.trim(); return (s.startsWith("http://") || s.startsWith("https://")) && !s.contains(" ") && s.length() < 2048; }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
+        StickerStore.toGif = gif;   // khoi phuc che do (co the da bi man khac doi trong luc chon anh)
         if (res != RESULT_OK || data == null) { finish(); return; }
         ArrayList<Uri> us = new ArrayList<Uri>();
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) us.add(data.getClipData().getItemAt(i).getUri());
@@ -351,5 +355,5 @@ public class StickerActivity extends Activity {
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
     private void done(String s) { toast(s); finish(); }
 
-    @Override protected void onDestroy() { StickerStore.toGif = false; super.onDestroy(); }
+    @Override protected void onDestroy() { super.onDestroy(); }
 }

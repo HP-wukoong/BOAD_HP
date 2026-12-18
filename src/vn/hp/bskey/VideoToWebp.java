@@ -2,6 +2,7 @@ package vn.hp.bskey;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
@@ -34,36 +35,95 @@ final class VideoToWebp {
             r.setDataSource(c, u);
             int n = num(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT));
             long dur = num(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
-            if (n <= 0 || dur <= 0) throw new Exception("Không đọc được video");
-            double srcFps = n * 1000.0 / dur, step = Math.max(1.0, srcFps / FPS);
-            int want = (int) Math.min(MAX_SEC * FPS, Math.floor((n - 1) / step) + 1);
-            int last = (int) Math.min(n - 1, Math.round((want - 1) * step));
-            MediaMetadataRetriever.BitmapParams bp = new MediaMetadataRetriever.BitmapParams();
-            bp.setPreferredConfig(Bitmap.Config.ARGB_8888);
-            List<byte[]> frames = new ArrayList<byte[]>();
-            int W = 0, H = 0, k = 0;
-            for (int s = 0; s <= last && k < want; s += 8) {   // giai ma tuan tu tung cum 8 khung (nhanh, it bo nho)
-                List<Bitmap> chunk = r.getFramesAtIndex(s, Math.min(8, last - s + 1), bp);
-                for (int j = 0; j < chunk.size(); j++) {
-                    Bitmap b = chunk.get(j);
-                    int idx = s + j;
-                    if (k < want && idx == (int) Math.round(k * step)) {
-                        if (W == 0) { W = WIDTH; H = Math.max(2, Math.round(b.getHeight() * (float) WIDTH / b.getWidth()) & ~1); }
-                        Bitmap sc = Bitmap.createScaledBitmap(b, W, H, true);
-                        sc.setHasAlpha(false);
-                        frames.add(frameChunks(sc));
-                        if (sc != b) sc.recycle();
-                        k++;
-                        if (pr != null) pr.at(k * 100 / want);
+            if (dur <= 0) throw new Exception("Không đọc được video");
+            // vien den (video quay lai man hinh / cat khung) -> cat bo, lay khung giua video de do
+            Rect box = null;
+            try { Bitmap mid = r.getFrameAtTime(dur * 500L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC); if (mid != null) { box = contentBox(mid); mid.recycle(); } } catch (Throwable ignored) { }
+            Sink sink = new Sink(box);
+            if (n > 0) {
+                double srcFps = n * 1000.0 / dur, step = Math.max(1.0, srcFps / FPS);
+                int want = (int) Math.min(MAX_SEC * FPS, Math.floor((n - 1) / step) + 1);
+                int last = (int) Math.min(n - 1, Math.round((want - 1) * step));
+                MediaMetadataRetriever.BitmapParams bp = new MediaMetadataRetriever.BitmapParams();
+                bp.setPreferredConfig(Bitmap.Config.ARGB_8888);
+                int k = 0;
+                try {
+                    for (int s = 0; s <= last && k < want; s += 8) {   // giai ma tuan tu tung cum 8 khung (nhanh, it bo nho)
+                        List<Bitmap> chunk = r.getFramesAtIndex(s, Math.min(8, last - s + 1), bp);
+                        for (int j = 0; j < chunk.size(); j++) {
+                            Bitmap b = chunk.get(j);
+                            int idx = s + j;
+                            if (k < want && idx == (int) Math.round(k * step)) {
+                                sink.add(b); k++;
+                                if (pr != null) pr.at(k * 100 / want);
+                            }
+                            b.recycle();
+                        }
                     }
-                    b.recycle();
+                } catch (Throwable t) { if (sink.frames.isEmpty()) n = -1; }   // mot so may/codec khong ho tro doc theo chi so -> doc theo thoi gian
+            }
+            if (n <= 0 || sink.frames.isEmpty()) {
+                long end = Math.min(dur, MAX_SEC * 1000L);
+                int want = (int) Math.max(1, end * FPS / 1000);
+                for (int k = 0; k < want; k++) {
+                    Bitmap b = r.getFrameAtTime(k * 1000000L / FPS, MediaMetadataRetriever.OPTION_CLOSEST);
+                    if (b == null) continue;
+                    sink.add(b); b.recycle();
+                    if (pr != null) pr.at((k + 1) * 100 / want);
                 }
             }
-            if (frames.isEmpty()) throw new Exception("Video không có khung hình");
-            return assemble(frames, W, H, Math.round(1000f / FPS));
+            if (sink.frames.isEmpty()) throw new Exception("Video không có khung hình");
+            return assemble(sink.frames, sink.W, sink.H, Math.round(1000f / FPS));
         } finally {
             try { r.release(); } catch (Throwable ignored) { }
         }
+    }
+
+    /** cat vien + thu nho (canh dai nhat = WIDTH) + nen tung khung */
+    private static final class Sink {
+        final Rect box; final List<byte[]> frames = new ArrayList<byte[]>(); int W, H;
+        Sink(Rect box) { this.box = box; }
+        void add(Bitmap b) throws Exception {
+            Rect bx = box != null && box.right <= b.getWidth() && box.bottom <= b.getHeight() ? box : new Rect(0, 0, b.getWidth(), b.getHeight());
+            if (W == 0) {
+                float sc = WIDTH / (float) Math.max(bx.width(), bx.height());
+                W = Math.max(2, Math.round(bx.width() * sc) & ~1); H = Math.max(2, Math.round(bx.height() * sc) & ~1);
+            }
+            Bitmap sc = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(sc);
+            cv.drawBitmap(b, bx, new Rect(0, 0, W, H), new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+            sc.setHasAlpha(false);
+            frames.add(frameChunks(sc));
+            sc.recycle();
+        }
+    }
+
+    /** tim vung co noi dung (bo cac hang/cot gan nhu den o 4 canh); null neu khong co vien */
+    static Rect contentBox(Bitmap b) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[Math.max(w, h)];
+        int top = 0, bot = h - 1, left = 0, right = w - 1;
+        while (top < bot && darkRow(b, top, w, px)) top++;
+        while (bot > top && darkRow(b, bot, w, px)) bot--;
+        while (left < right && darkCol(b, left, top, bot, px)) left++;
+        while (right > left && darkCol(b, right, top, bot, px)) right--;
+        int cw = right - left + 1, ch = bot - top + 1;
+        if (cw < w * 0.3f || ch < h * 0.3f) return null;            // gan nhu den het: giu nguyen
+        if (cw > w - 8 && ch > h - 8) return null;                    // khong co vien
+        return new Rect(left, top, right + 1, bot + 1);
+    }
+
+    private static boolean dark(int c) { return ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) < 3 * 26; }
+    private static boolean darkRow(Bitmap b, int y, int w, int[] px) {
+        b.getPixels(px, 0, w, 0, y, w, 1);
+        int bright = 0; for (int i = 0; i < w; i += 2) if (!dark(px[i])) bright++;
+        return bright * 2 < w / 50 + 1;
+    }
+    private static boolean darkCol(Bitmap b, int x, int y0, int y1, int[] px) {
+        int n = y1 - y0 + 1;
+        b.getPixels(px, 0, 1, x, y0, 1, n);
+        int bright = 0; for (int i = 0; i < n; i += 2) if (!dark(px[i])) bright++;
+        return bright * 2 < n / 50 + 1;
     }
 
     private static int num(String s) { try { return Integer.parseInt(s.trim()); } catch (Throwable t) { return -1; } }
