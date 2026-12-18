@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v3.3.1 (code 50) – 2026-12-18
+- Nút nhãn dán trên thanh công cụ mở **mục GIF đầu tiên**.
+- **Ô đầu tiên của lưới là dấu ＋**: ở mục GIF = "Thêm GIF" (chỉ nhận ảnh động GIF / WebP động, ảnh tĩnh bị bỏ qua); ở mục Nhãn dán = "Tạo nhãn" (mở trình tạo nhãn: chọn ảnh, kéo chọn vùng, thêm chữ, viền).
+- Bỏ 3 nút Dán / Ảnh / Tạo trên thanh đầu bảng và phần mã thừa của chúng; thanh đầu gọn lại chỉ còn ABC · GIF · Nhãn dán · Emoji.
+
 ## v3.3.0 (code 49) – 2026-12-18
 - **Mục Ảnh động (GIF)** trong bảng nhãn dán, đứng trước Nhãn dán (thứ tự: GIF → Nhãn dán → Emoji):
   - Kèm sẵn **đợt mẫu đầu tiên: 27 ảnh động mèo** (chuyển từ Live Photo .MOV sang WebP động 240px, 15 hình/giây, ~3,2 MB cả bộ).

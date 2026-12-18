@@ -45,7 +45,9 @@ final class StickerPanel extends View {
     }
 
     static final int TAB_EMOJI = 0, TAB_STICKER = 1, TAB_CLIP = 2, TAB_GIF = 3;
-    private static final int H_ABC = 0, H_TAB = 10, H_PASTE = 20, H_GALLERY = 21, H_CREATE = 22, H_DEL = 23, H_CLEAR = 24, H_ADD = 25;
+    private static final int H_ABC = 0, H_TAB = 10, H_DEL = 23, H_CLEAR = 24, H_ADD = 25;
+    /** o dau luoi: dau cong (them anh dong / tao nhan dan) */
+    private static final int PLUS = -10;
 
     private final float d;
     private Listener listener;
@@ -89,7 +91,7 @@ final class StickerPanel extends View {
     private boolean longFired;
     private final Runnable longPress = new Runnable() { public void run() {
         if (downItem < 0 || dragging) return;
-        if (isGrid(tab)) { delIndex = downItem; }
+        if (isGrid(tab)) { if (downItem < 0) return; delIndex = downItem; }
         else if (tab == TAB_CLIP) { menuIndex = downItem; }
         else return;
         longFired = true; downItem = -1;
@@ -168,7 +170,7 @@ final class StickerPanel extends View {
 
     private float maxScroll(int t) {
         float content;
-        if (isGrid(t)) content = (((t == TAB_GIF ? gifs : items).size() + cols - 1) / cols) * cell + d * 8;
+        if (isGrid(t)) content = (((t == TAB_GIF ? gifs : items).size() + 1 + cols - 1) / cols) * cell + d * 8;
         else if (t == TAB_EMOJI) content = ((emojis().length + ecols - 1) / ecols) * ((getWidth() - d * 8) / ecols) + d * 8;
         else content = ((clips.size() + ccols() - 1) / ccols()) * clipRowH + d * 8;
         return Math.max(0, content - (getHeight() - contentTop(t)));
@@ -286,7 +288,7 @@ final class StickerPanel extends View {
             int[] order = {TAB_GIF, TAB_STICKER, TAB_EMOJI};   // anh dong -> nhan dan -> emoji
             for (int i = 0; i < 3; i++) { RectF r = new RectF(x, y0, x + bw, y0 + bh); addH(r, H_TAB + order[i]); x += bw + d * 3; }
         }
-        int[] acts = tab == TAB_GIF ? new int[]{H_PASTE, H_GALLERY} : tab == TAB_STICKER ? new int[]{H_PASTE, H_GALLERY, H_CREATE} : tab == TAB_EMOJI ? new int[]{H_DEL} : new int[]{H_ADD, H_CLEAR};
+        int[] acts = isGrid(tab) ? new int[0] : tab == TAB_EMOJI ? new int[]{H_DEL} : new int[]{H_ADD, H_CLEAR};
         float rx = W - d * 6;
         for (int i = acts.length - 1; i >= 0; i--) { RectF r = new RectF(rx - bw, y0, rx, y0 + bh); addH(r, acts[i]); rx -= bw + gap; }
         for (int i = 0; i < hRect.size(); i++) drawHButton(c, hRect.get(i), hId.get(i));
@@ -341,26 +343,10 @@ final class StickerPanel extends View {
                 neon(c, p, w);
                 sparkle(c, cx - 1f * u, cy - 1f * u, u * 1.4f);
                 break;
-            case H_TAB + TAB_CLIP: case H_PASTE:
+            case H_TAB + TAB_CLIP:
                 p.addRoundRect(new RectF(cx - 3.4f * u, cy - 3.6f * u, cx + 3.4f * u, cy + 4f * u), u, u, Path.Direction.CW);
                 p.moveTo(cx - 1.6f * u, cy - 3.6f * u); p.lineTo(cx - 1.2f * u, cy - 4.8f * u); p.lineTo(cx + 1.2f * u, cy - 4.8f * u); p.lineTo(cx + 1.6f * u, cy - 3.6f * u);
-                if (id == H_PASTE) { p.moveTo(cx, cy - 1.8f * u); p.lineTo(cx, cy + 1.8f * u); p.moveTo(cx - 1.5f * u, cy + 0.4f * u); p.lineTo(cx, cy + 1.9f * u); p.lineTo(cx + 1.5f * u, cy + 0.4f * u); }
-                else { p.moveTo(cx - 1.8f * u, cy - 1f * u); p.lineTo(cx + 1.8f * u, cy - 1f * u); p.moveTo(cx - 1.8f * u, cy + 1f * u); p.lineTo(cx + 1.8f * u, cy + 1f * u); p.moveTo(cx - 1.8f * u, cy + 2.6f * u); p.lineTo(cx + 0.6f * u, cy + 2.6f * u); }
-                neon(c, p, w);
-                break;
-            case H_GALLERY:
-                p.addRoundRect(new RectF(cx - 4.2f * u, cy - 3.2f * u, cx + 4.2f * u, cy + 3.2f * u), u * 0.8f, u * 0.8f, Path.Direction.CW);
-                p.moveTo(cx - 4.2f * u, cy + 2.2f * u); p.lineTo(cx - 1.4f * u, cy - 0.6f * u); p.lineTo(cx + 0.6f * u, cy + 1.2f * u); p.lineTo(cx + 1.8f * u, cy + 0.2f * u); p.lineTo(cx + 4.2f * u, cy + 2.4f * u);
-                p.addCircle(cx + 2f * u, cy - 1.5f * u, 0.8f * u, Path.Direction.CW);
-                neon(c, p, w);
-                break;
-            case H_CREATE:
-                for (int q = 0; q < 6; q++) {
-                    double a = Math.PI / 6 + q * Math.PI / 3; float x = cx + (float) Math.cos(a) * 4.4f * u, y = cy + (float) Math.sin(a) * 4.4f * u;
-                    if (q == 0) p.moveTo(x, y); else p.lineTo(x, y);
-                }
-                p.close();
-                p.moveTo(cx, cy - 2f * u); p.lineTo(cx, cy + 2f * u); p.moveTo(cx - 2f * u, cy); p.lineTo(cx + 2f * u, cy);
+                { p.moveTo(cx - 1.8f * u, cy - 1f * u); p.lineTo(cx + 1.8f * u, cy - 1f * u); p.moveTo(cx - 1.8f * u, cy + 1f * u); p.lineTo(cx + 1.8f * u, cy + 1f * u); p.moveTo(cx - 1.8f * u, cy + 2.6f * u); p.lineTo(cx + 0.6f * u, cy + 2.6f * u); }
                 neon(c, p, w);
                 break;
             case H_DEL:
@@ -422,12 +408,24 @@ final class StickerPanel extends View {
     private int animSlots;
     private void drawStickers(Canvas c, int W, int H) {
         animSlots = 0;
-        if (tab == TAB_GIF && gifs.isEmpty()) { empty(c, W, headerH, H, new String[]{"Chưa có ảnh động nào.", "Nút ảnh: nạp GIF / WebP động từ máy", "Nút Dán: dán GIF vừa chép"}); return; }
         List<File> items = grid();
-        if (items.isEmpty()) empty(c, W, headerH, H, new String[]{"Chưa có nhãn dán nào.", "Chép ảnh / GIF / link ảnh từ bình luận → nút Dán", "Nút ảnh: chọn trong máy · nút lục giác: tạo nhãn có chữ", "Hoặc Chia sẻ ảnh → \"Lưu nhãn dán GBOAD HP\""});
         float top = headerH + d * 4 - scroll[tab];
+        // o dau tien: dau cong
+        if (top + cell > headerH) {
+            RectF pr = new RectF(d * 4 + d * 3, top + d * 3, d * 4 + cell - d * 3, top + cell - d * 3);
+            pF.setColor(downItem == PLUS ? 0x33FFFFFF : 0x0FFFFFFF); c.drawRoundRect(pr, d * 12, d * 12, pF);
+            pS.setColor((accent & 0x00FFFFFF) | 0x88000000); pS.setStrokeWidth(d * 1.4f);
+            pS.setPathEffect(new android.graphics.DashPathEffect(new float[]{d * 6, d * 4}, 0)); c.drawRoundRect(pr, d * 12, d * 12, pS); pS.setPathEffect(null);
+            float pc = Math.min(pr.width(), pr.height()) * 0.16f;
+            pS.setColor(accent); pS.setStrokeWidth(d * 3); pS.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(pr.centerX() - pc, pr.centerY() - d * 6, pr.centerX() + pc, pr.centerY() - d * 6, pS);
+            c.drawLine(pr.centerX(), pr.centerY() - d * 6 - pc, pr.centerX(), pr.centerY() - d * 6 + pc, pS);
+            pS.setStrokeCap(Paint.Cap.BUTT);
+            pT.setTextSize(d * 10.5f); pT.setColor(0xCCE9FCFF);
+            c.drawText(tab == TAB_GIF ? "Thêm GIF" : "Tạo nhãn", pr.centerX(), pr.centerY() + pc + d * 10, pT);
+        }
         for (int i = 0; i < items.size(); i++) {
-            int r = i / cols, col = i % cols;
+            int r = (i + 1) / cols, col = (i + 1) % cols;
             float x = d * 4 + col * cell, y = top + r * cell;
             if (y + cell < headerH || y > H) {
                 Object o = cache.get(ckey(items.get(i)));
@@ -605,7 +603,8 @@ final class StickerPanel extends View {
             List<File> items = grid();
             int col = (int) ((x - d * 4) / cell), r = (int) ((y - headerH - d * 4 + scroll[tab]) / cell);
             if (col < 0 || col >= cols || r < 0) return -1;
-            int i = r * cols + col; return i < items.size() ? i : -1;
+            int s = r * cols + col; if (s == 0) return PLUS;
+            return s - 1 < items.size() ? s - 1 : -1;
         }
         int col = (int) ((x - d * 4) / cw()), row = (int) ((y - headerH - d * 4 + scroll[TAB_CLIP]) / clipRowH);
         if (col < 0 || col >= ccols() || row < 0) return -1;
@@ -659,9 +658,6 @@ final class StickerPanel extends View {
             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
             if (downBtn == H_ABC) { if (listener != null) listener.onStickerClose(); }
             else if (downBtn >= H_TAB && downBtn < H_TAB + 4) show(downBtn - H_TAB);
-            else if (downBtn == H_PASTE) { if (listener != null) listener.onStickerImport(tab == TAB_GIF ? 4 : 0); }
-            else if (downBtn == H_GALLERY) { if (listener != null) listener.onStickerImport(tab == TAB_GIF ? 3 : 1); }
-            else if (downBtn == H_CREATE) { if (listener != null) listener.onStickerImport(2); }
             else if (downBtn == H_CLEAR) { ClipStore.get(getContext()).clearUnpinned(); reload(); }
             else if (downBtn == H_ADD) { menuIndex = -1; if (listener != null) listener.onClipEdit(null); }
             return;
@@ -681,7 +677,8 @@ final class StickerPanel extends View {
                     else delIndex = -1;
                 }
                 else delIndex = -1;
-            } else if (it >= 0 && listener != null) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); listener.onSticker(items.get(it)); }
+            } else if (it == PLUS && listener != null) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); listener.onStickerImport(tab == TAB_GIF ? 3 : 2); }   // GIF: chi nhan anh dong; nhan dan: tao nhan
+            else if (it >= 0 && listener != null) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); listener.onSticker(items.get(it)); }
         } else {
             if (menuIndex >= 0) {
                 ClipStore.Item ci = menuIndex < clips.size() ? clips.get(menuIndex) : null;

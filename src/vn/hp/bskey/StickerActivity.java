@@ -75,6 +75,7 @@ public class StickerActivity extends Activity {
             Intent p = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             p.addCategory(Intent.CATEGORY_OPENABLE);
             p.setType("image/*");
+            if (StickerStore.toGif) { p.setType("image/gif"); p.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/gif", "image/webp"}); }   // muc Anh dong: chi GIF / WebP dong
             if (ACT_PICK.equals(a)) p.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             try { startActivityForResult(p, ACT_PICK.equals(a) ? REQ_PICK : REQ_CREATE); } catch (Throwable t) { done("Không mở được thư viện ảnh"); }
         } else {
@@ -161,7 +162,7 @@ public class StickerActivity extends Activity {
                 if (bs.size() == 1) { handleBytes(bs.get(0), create, true); return; }
                 int ok = 0;
                 for (byte[] b : bs) if (saveQuick(b) != null) ok++;
-                done("Đã lưu " + ok + "/" + bs.size() + " nhãn dán");
+                done(StickerStore.toGif ? "Đã thêm " + ok + "/" + bs.size() + " ảnh động" + (ok < bs.size() ? " (bỏ qua ảnh tĩnh)" : "") : "Đã lưu " + ok + "/" + bs.size() + " nhãn dán");
             }});
         }}).start();
     }
@@ -172,6 +173,7 @@ public class StickerActivity extends Activity {
             String kind = StickerStore.sniff(b);
             if (kind == null) return null;
             if (StickerStore.animated(b, kind)) return StickerStore.saveRaw(this, b, kind);
+            if (StickerStore.toGif) return null;   // muc Anh dong chi nhan anh dong
             Bitmap bm = StickerStore.decode(b, 1024);
             if (bm == null) return null;
             Bitmap out = StickerStore.compose(bm, false, false, null, font);
@@ -186,6 +188,7 @@ public class StickerActivity extends Activity {
             try { StickerStore.saveRaw(this, b, kind); done("Đã lưu ảnh động ✓"); } catch (Throwable t) { done("Lỗi lưu: " + msg(t)); }
             return;
         }
+        if (StickerStore.toGif) { done("Mục Ảnh động chỉ nhận ảnh động (GIF / WebP động)"); return; }
         Bitmap bm = StickerStore.decode(b, 1024);
         if (bm == null) { done("Không giải mã được ảnh"); return; }
         if (allowCreator) showCreator(bm); else { saveQuick(b); done("Đã lưu nhãn dán ✓"); }
