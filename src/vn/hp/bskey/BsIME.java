@@ -207,9 +207,15 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private void onOutsideTouch() {
         if (!Prefs.sp(this).getBoolean("outside_hide", true)) return;
         outsideAt = SystemClock.uptimeMillis();
-        echoH.removeCallbacks(hideR); echoH.postDelayed(hideR, 400);
+        echoH.removeCallbacks(hideR); echoH.postDelayed(hideR, 450);
     }
     private void cancelOutsideHide() { if (outsideAt != 0) { outsideAt = 0; echoH.removeCallbacks(hideR); } }
+
+    // cham vao CHINH o nhap (ke ca cho con tro dang dung) -> khong ha ban phim
+    @Override public void onUpdateEditorToolType(int toolType) { super.onUpdateEditorToolType(toolType); cancelOutsideHide(); }
+    @SuppressWarnings("deprecation")
+    @Override public void onViewClicked(boolean focusChanged) { super.onViewClicked(focusChanged); cancelOutsideHide(); }
+    @Override public void onUpdateCursorAnchorInfo(android.view.inputmethod.CursorAnchorInfo info) { super.onUpdateCursorAnchorInfo(info); cancelOutsideHide(); }
 
     // ===== o xem chu dang nhap =====
     /** hien khi: Luon / Tu dong (man ngang hoac game) — game & app toan man hinh thuong khong day khung nhap len */
@@ -313,6 +319,8 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
         super.onStartInputView(info, restarting);
         cancelOutsideHide();
+        // theo doi con tro cua o nhap: cham vao o nhap thuong lam app cap nhat vi tri con tro -> biet la cham trong vung nhap
+        try { InputConnection icc = super.getCurrentInputConnection(); if (icc != null && Prefs.sp(this).getBoolean("outside_hide", true)) icc.requestCursorUpdates(InputConnection.CURSOR_UPDATE_MONITOR); } catch (Throwable ignored) { }
         traceOn = Trace.on(this);
         if (traceOn) { Trace.app = info.packageName; Trace.add("START " + info.packageName + " restarting=" + restarting + " inputType=0x" + Integer.toHexString(info.inputType) + " imeOpt=0x" + Integer.toHexString(info.imeOptions) + " sel=" + info.initialSelStart + "," + info.initialSelEnd + " word=" + Trace.q(word) + " shown=" + Trace.q(shown)); }
         p = Prefs.load(this);

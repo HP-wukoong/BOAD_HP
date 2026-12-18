@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.4.1 (code 52) – 2026-12-18
+- Sửa tự ẩn bàn phím: **chạm vào chính ô nhập** (kể cả chỗ con trỏ đang đứng) không còn làm bàn phím hạ xuống. Bàn phím nhận biết chạm-trong-ô-nhập qua 3 tín hiệu của Android (chạm vào ô soạn, cập nhật vị trí con trỏ, đổi lựa chọn); chỉ hạ khi chạm ra ngoài vùng nhập liệu. Vuốt quay lại / chuyển app vẫn hạ như thường.
+
 ## v3.4.0 (code 51) – 2026-12-18
 - **Nạp video thẳng vào mục GIF** (ô ＋ Thêm GIF): chọn được **MOV / MP4** (vd Live Photo iPhone) bên cạnh GIF / WebP động; video được **chuyển thành ảnh động WebP ngay trên máy**: rộng 240px, 15 hình/giây, tối đa 6 giây, đủ màu, ~50–200 KB/ảnh, lặp vô hạn. Chọn nhiều video cùng lúc được.
   - Không cần thư viện ngoài: lấy khung hình bằng bộ giải mã video của Android, nén từng khung bằng bộ nén WebP của hệ thống, rồi ghép thành ảnh động.

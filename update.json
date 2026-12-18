@@ -1,9 +1,9 @@
 {
-  "versionCode": 51,
-  "versionName": "3.4.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.4.0.apk",
-  "sha256": "949ad13a688310c4ab950850e249c003b892e13dcf599a614a13a928cbf106b8",
-  "notes": "Nạp video MOV/MP4 vào mục GIF, tự chuyển thành ảnh động WebP 240px ngay trên máy.",
+  "versionCode": 52,
+  "versionName": "3.4.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.4.1.apk",
+  "sha256": "bcaf3fb817cef1e52c5dca21ac0b13f3433f340f7d4f8188810285423510f010",
+  "notes": "Chạm vào ô nhập không còn làm bàn phím hạ xuống.",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",
