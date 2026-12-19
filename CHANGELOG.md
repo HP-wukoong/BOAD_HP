@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v3.9.0 — Nền mới + chỉnh bố cục toàn bàn phím
+- Thay ảnh nền AKUMA bằng nền mới do chủ sở hữu thiết kế (không in sẵn khung phím).
+- Mọi phím tự mang khung riêng (co giãn 9 mảnh) + icon riêng đặt trên nền; phím chữ dùng khung kim loại tách nền trong suốt.
+- 2 cụm Shift + 2 nút dưới (trái) và Xoá + 2 nút dưới (phải) được vẽ thành 1 tấm giáp liền khối hình chữ L, viền kim loại nhiều lớp + vạch vàng; tự co giãn theo độ rộng/chiều cao phím.
+- Chế độ chỉnh bố cục áp dụng cho cả 4 hàng: giữ yên phím bất kỳ 3 giây → kéo vạch ‖ giữa 2 phím để đổi độ rộng (mọi hàng), kéo ⇕ để đổi chiều cao từng hàng, kéo phím hàng dưới để đổi chỗ. Nút Huỷ / ↺ Gốc / ✓ Xong nằm trên thanh công cụ.
+- Kéo chiều cao dùng toạ độ màn hình nên không còn bị "giật lùi" khi bàn phím cao lên.
+
 ## v3.8.2
 - Hàng dưới (khi đã tự chỉnh): 2 cụm hai bên trở lại liền khối như thiết kế gốc — Shift + nút 1 + nút 2 (trái) và Xoá + nút 3 + Enter (phải) nằm chung tấm giáp của ảnh nền, không còn vẽ khung rời cho từng nút. Chỉ dấu phẩy, SPACE, dấu chấm mang khung riêng.
 

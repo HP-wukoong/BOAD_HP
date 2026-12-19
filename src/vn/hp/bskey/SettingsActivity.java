@@ -287,7 +287,7 @@ public class SettingsActivity extends Activity {
         k.addView(toggle("Gõ vuốt (vuốt qua các chữ: k-h-o-n-g → không)", "swipe", true));
         k.addView(toggle("Hiện vệt vuốt phát sáng", "swipetrail", true));
         k.addView(toggle("Vùng chạm thích ứng — tự học chỗ bạn hay bấm lệch để bấm trúng phím hơn", "touch_adapt", true));
-        k.addView(tv("Mẹo: giữ yên một phím ở hàng dưới cùng 3 giây để đổi chỗ, đổi độ rộng và chiều cao các phím.", 12, SUB, false));
+        k.addView(tv("Mẹo: giữ yên một phím bất kỳ 3 giây để chỉnh bố cục: kéo vạch ‖ đổi độ rộng phím ở mọi hàng, kéo ⇕ đổi chiều cao từng hàng, kéo phím hàng dưới để đổi chỗ.", 12, SUB, false));
         k.addView(choice("Chế độ một tay", "onehand", new String[]{"Tắt", "Bên trái", "Bên phải"}, 0));
         k.addView(toggle("Bàn phím nổi (nút ⧉ trên thanh công cụ để bật nhanh)", "floating", false));
         k.addView(secondary("Đặt lại chiều cao & vị trí", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {

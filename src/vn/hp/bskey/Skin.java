@@ -37,6 +37,9 @@ final class Skin {
     }
 
     /** o cua phim tren nen (toa do anh goc) -> toa do view */
+    /** o phim goc tren anh nen 1216x940: {x, y, w, h} */
+    static float[] boxOf(String name) { return boxes.get(name); }
+
     static boolean box(String name, float sx, float sy, float oy, RectF out) {
         float[] b = boxes.get(name);
         if (b == null) return false;
@@ -70,7 +73,10 @@ final class Skin {
         return b;
     }
 
-    Bitmap board() { return get("board.webp"); }
+    /** nen moi (khong in san khung phim) neu co, khong thi nen cu */
+    Bitmap board() { Bitmap b = get("board2.webp"); return b != null ? b : get("board.webp"); }
+    /** nen moi: moi phim tu ve khung rieng */
+    boolean freeBoard() { return get("board2.webp") != null; }
     Bitmap intro() { return get("intro.webp"); }
 
     /** Anh ky tu phat sang (ca o phim 96x150) hoac null */
@@ -80,7 +86,7 @@ final class Skin {
         new Thread(new Runnable() { public void run() {
             try {
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
-                get("board.webp");
+                board();
                 String[] fs = am.list("skin");
                 if (fs != null) for (String f : fs) if (f.endsWith(".webp") && !f.equals("intro.webp")) get(f);
                 String[] gs = am.list("skin/g");

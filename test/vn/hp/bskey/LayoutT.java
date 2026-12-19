@@ -20,6 +20,18 @@ public class LayoutT {
     ok(java.util.Arrays.equals(c.ids, b.ids) && Math.abs(c.hs - 1.3f) < 0.01f && Math.abs(sum(c.w) - 10) < 0.01f, "luu / doc lai: " + b.encode());
     ok(!BottomLayout.decode("rac|1").custom() && !BottomLayout.decode(null).custom(), "chuoi hong -> mac dinh");
     ok(!BottomLayout.decode("s0:1,s0:1,comma:1,space:3,dot:1,s2:1,enter:2|1").custom(), "trung id -> mac dinh");
+    // hang chu: keo vach giu nguyen tong do rong, luu/doc lai
+    BottomLayout r = new BottomLayout();
+    float[] slot = {116,116,116,116,116,116,116,116,116,116};
+    ok(r.moveRowBoundary(0, 3, 20, slot) && r.custom(), "keo vach hang qwerty");
+    float tw = 0; for (int i = 0; i < 10; i++) tw += r.rs[0][i] * slot[i];
+    ok(Math.abs(tw - 1160) < 0.01f, "tong do rong hang khong doi: " + tw);
+    ok(!r.moveRowBoundary(0, 3, 5000, slot), "khong cho keo qua gioi han");
+    r.rh[1] = 1.2f;
+    BottomLayout r2 = BottomLayout.decode(r.encode());
+    ok(Math.abs(r2.rs[0][3] - r.rs[0][3]) < 0.01f && Math.abs(r2.rh[1] - 1.2f) < 0.01f, "luu / doc hang chu: " + r.encode());
+    ok(!BottomLayout.decode(new BottomLayout().encode()).custom(), "mac dinh van la mac dinh sau luu");
+    ok(!BottomLayout.decode("s0:1.2,s1:1.1,comma:0.95,space:3.5,dot:0.95,s2:1.1,enter:1.2|1").custom(), "chuoi ban cu doc duoc");
     // vung cham: bam lech phai deu tay -> hoc duoc
     TouchModel t = new TouchModel();
     long now = 0;
