@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.9.3
+- Đổi lại vị trí 2 khung theo đúng chỉ dẫn: khung "THE LEFT" (vạch vàng bên trái) cho dấu phẩy; khung còn lại cho dấu chấm, chữ lật ngược được viết lại thành "THE RIGHT".
+
 ## v3.9.2
 - Khung mới cho phím dấu phẩy và dấu chấm theo thiết kế của chủ sở hữu. Sửa chữ trên khung cho đúng phía: phím bên trái (dấu phẩy) ghi "THE LEFT" (chữ gốc bị lật ngược đã được viết lại), phím bên phải (dấu chấm) ghi "THE RIGHT".
 
