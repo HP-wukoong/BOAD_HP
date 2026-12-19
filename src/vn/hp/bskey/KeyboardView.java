@@ -812,6 +812,71 @@ public class KeyboardView extends View {
 
     private static boolean sideKey(Key kk) { return kk.code != K_SPACE && kk.code != ',' && kk.code != '.'; }
 
+    /** ve anh vuong (khung nut don) giu ti le, can giua o */
+    private void fitSq(Canvas cv, String name, RectF r) {
+        Bitmap b = skin.get(name);
+        if (b == null) return;
+        float s = Math.min(r.width(), r.height()) * 1.12f / Math.max(b.getWidth(), b.getHeight());
+        float w = b.getWidth() * s, h = b.getHeight() * s;
+        cv.drawBitmap(b, null, tr(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2), pBmp);
+    }
+
+    /**
+     * Cat anh theo luoi (cac cot/hang so le duoc keo gian, cot/hang chan giu nguyen chi tiet) roi ghep vao
+     * cac moc dich tuong ung. sx/sy: moc tren anh goc, dx/dy: moc tren man hinh (cung so luong).
+     */
+    private final Rect gsSrc = new Rect();
+    private void gridSlice(Canvas cv, Bitmap b, int[] sx, int[] sy, float[] dx, float[] dy) {
+        for (int i = 0; i + 1 < sy.length; i++) for (int j = 0; j + 1 < sx.length; j++) {
+            if (sx[j + 1] <= sx[j] || sy[i + 1] <= sy[i] || dx[j + 1] - dx[j] < 0.5f || dy[i + 1] - dy[i] < 0.5f) continue;
+            gsSrc.set(sx[j], sy[i], sx[j + 1], sy[i + 1]);
+            // noi 0.6px de khong lo khe giua cac manh
+            cv.drawBitmap(b, gsSrc, tr(dx[j] - 0.3f, dy[i] - 0.3f, dx[j + 1] + 0.3f, dy[i + 1] + 0.3f), pBmp);
+        }
+    }
+
+    /**
+     * Tam giap chu L do chu so huu thiet ke (cl_left / cl_right, 313x365): moc trên anh goc
+     * - canh tay (Shift) rong 170, bac thang o y=190; vien trai 34, vien phai 23; hang: vien tren 50, khoi bac 140..235, chan 262..365.
+     */
+    private boolean drawClusterSprite(Canvas cv, RectF a, RectF b, boolean left) {
+        Bitmap bm = skin.get(left ? "cl_left.webp" : "cl_right.webp");
+        if (bm == null || b.isEmpty()) return false;
+        float BWd = bm.getWidth(), BHt = bm.getHeight();
+        float stepY = a.bottom;   // = b.top (da can o tren)
+        if (left) {
+            float d0 = a.left, armW = a.right - d0, totW = b.right - d0;
+            if (totW < armW + 20 * skSx) return false;
+            float s = Math.min(Math.min((stepY - a.top) / 190f, (b.bottom - stepY) / 175f), Math.min(armW / 170f, totW / BWd));
+            if (s <= 0) return false;
+            int[] sx = {0, 34, 125, 265, (int) BWd - 23, (int) BWd};
+            float[] dx = {d0, d0 + 34 * s, a.right - 45 * s, a.right + 95 * s, b.right - 23 * s, b.right};
+            if (dx[2] < dx[1]) dx[2] = dx[1];
+            if (dx[4] < dx[3]) dx[3] = dx[4];
+            int[] sy = {0, 50, 140, 235, 262, (int) BHt};
+            float[] dy = {a.top, a.top + 50 * s, stepY - 50 * s, stepY + 45 * s, b.bottom - (BHt - 262) * s, b.bottom};
+            if (dy[2] < dy[1]) dy[2] = dy[1];
+            if (dy[4] < dy[3]) dy[3] = dy[4];
+            gridSlice(cv, bm, sx, sy, dx, dy);
+        } else {
+            float d5 = a.right, armW = d5 - a.left, totW = d5 - b.left;
+            if (totW < armW + 20 * skSx) return false;
+            float s = Math.min(Math.min((stepY - a.top) / 190f, (b.bottom - stepY) / 175f), Math.min(armW / 170f, totW / BWd));
+            if (s <= 0) return false;
+            int W0 = (int) BWd;
+            int[] sx = {0, 23, W0 - 265, W0 - 125, W0 - 34, W0};
+            float[] dx = {b.left, b.left + 23 * s, a.left - 95 * s, a.left + 45 * s, d5 - 34 * s, d5};
+            if (dx[2] < dx[1]) dx[1] = dx[2];
+            if (dx[4] < dx[3]) dx[4] = dx[3];
+            int[] sy = {0, 50, 140, 235, 262, (int) BHt};
+            float[] dy = {a.top, a.top + 50 * s, stepY - 50 * s, stepY + 45 * s, b.bottom - (BHt - 262) * s, b.bottom};
+            if (dy[2] < dy[1]) dy[2] = dy[1];
+            if (dy[4] < dy[3]) dy[3] = dy[4];
+            gridSlice(cv, bm, sx, sy, dx, dy);
+        }
+        return true;
+    }
+
     // ---- ve tam giap kim loai bao quanh 1 cum (Shift + phim duoi) ----
     private final Path clPath = new Path();
     private final RectF clA = new RectF(), clB = new RectF();
@@ -837,6 +902,7 @@ public class KeyboardView extends View {
                 if (side == 1) { a.left = outer; b.left = outer; } else { a.right = outer; b.right = outer; }
                 float midTop = a.bottom, midBot = b.top;
                 if (midBot > midTop) { float m = (midTop + midBot) / 2; a.bottom = m; b.top = m; }
+                if (drawClusterSprite(cv, a, b, side == 1)) continue;   // anh tam giap thiet ke san
                 lshape(clPath, a, b, c, side == 1);
             }
             metal(cv, clPath);
@@ -1525,7 +1591,8 @@ public class KeyboardView extends View {
         chips.clear();
         if (trSrc != null) { pFill.setColor(0xF00B0D10); cv.drawRect(0, 0, W, toolbarH, pFill); drawTranslateBar(cv, dp(6), W - dp(6), dp(6), toolbarH - dp(6), GREEN); return; }
         Chip lang = new Chip(); lang.action = A_LANG; lang.r.set(sbox("top_logo")); chips.add(lang);
-        if (!prefs.vietnamese && userBg() == null) {   // EN: nua vong vang doi xung (lat ngang) so voi VI
+        if (freeSkin() && userBg() == null) { fitSq(cv, "tb_left.webp", lang.r); fitSq(cv, "tb_right.webp", sbox("top_an")); }
+        if (!prefs.vietnamese && userBg() == null && !freeSkin()) {   // EN: nua vong vang doi xung (lat ngang) so voi VI
             Bitmap ring = skin.get("lang_en_ring.webp");
             if (ring != null) cv.drawBitmap(ring, null, new RectF(75 * skSx, 44 * skSy, 151 * skSx, 120 * skSy), pBmp);
         }

@@ -1,5 +1,9 @@
 # Nhật ký thay đổi
 
+## v3.9.1
+- Dùng bộ khung do chủ sở hữu thiết kế: "Nút đơn trái/phải" làm nền cho nút VI và nút ẩn bàn phím trên thanh công cụ; "Nút kết hợp trái/phải" làm tấm giáp cho cụm Shift + 2 nút dưới và Xoá + 2 nút dưới.
+- Tấm giáp chữ L co giãn kiểu cắt lưới 5×5: góc vát, bậc thang, đèn đỏ, đinh vít, tem mã vạch giữ nguyên chi tiết; chỉ phần thân trơn được kéo theo kích thước phím.
+
 ## v3.9.0 — Nền mới + chỉnh bố cục toàn bàn phím
 - Thay ảnh nền AKUMA bằng nền mới do chủ sở hữu thiết kế (không in sẵn khung phím).
 - Mọi phím tự mang khung riêng (co giãn 9 mảnh) + icon riêng đặt trên nền; phím chữ dùng khung kim loại tách nền trong suốt.
