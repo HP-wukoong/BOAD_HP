@@ -1,9 +1,9 @@
 {
-  "versionCode": 55,
-  "versionName": "3.5.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.5.1.apk",
-  "sha256": "7f56c6e30f19abb5ad96bd941aaafd3c47ba978cf53cc2b7b66a499853bbe48a",
-  "notes": "Sửa thêm ảnh động, thêm 34 ảnh động mèo",
+  "versionCode": 56,
+  "versionName": "3.6.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.6.0.apk",
+  "sha256": "bc9a7529395b370a5d6a53d21301c7f9bee4880fbc4d662698f68ef0e0f71d3b",
+  "notes": "Ảnh động, nhãn dán, emoji thông minh",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

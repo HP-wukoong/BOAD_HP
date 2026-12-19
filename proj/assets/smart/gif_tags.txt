@@ -1,0 +1,62 @@
+# ten file | tu khoa (cach nhau dau phay) - dung de tim & goi y anh dong theo chu
+meo_01.webp|hét, la, bất ngờ, sốc, há mồm, wow
+meo_02.webp|đánh, đấm, cãi nhau, chiến
+meo_03.webp|ngầu, kính, cool, uống, chill
+meo_04.webp|nhìn, hả, ngơ, bất ngờ, đơ, sợ
+meo_05.webp|đánh, đấm, chiến, cãi nhau
+meo_06.webp|buồn, hờn, dỗi, nhìn
+meo_07.webp|đứng, ngầu, đi
+meo_08.webp|hét, khóc, la, sợ, đau
+meo_09.webp|chạy, đẩy, làm việc, vội
+meo_10.webp|súng, bắn, ngầu, chiến, giận
+meo_11.webp|tiền, giàu, rút tiền, lương, money
+meo_12.webp|tập, gym, bowling, chơi, vui
+meo_13.webp|gym, tập, làm việc, cố lên
+meo_14.webp|vui, quẩy, yeah, cười, lái xe
+meo_15.webp|múa, nhảy, quẩy, chiến binh
+meo_16.webp|chào, hello, vẫy, vui, dễ thương
+meo_17.webp|ôm, yêu, thương, dỗ
+meo_18.webp|nhảy, múa, quẩy, dễ thương
+meo_19.webp|nhảy, quẩy, lắc
+meo_20.webp|lái xe, đi chơi, ngầu
+meo_21.webp|súng, bắn, giận, chiến
+meo_22.webp|làm việc, cày, sửa, thợ, đập
+meo_23.webp|cá, ăn, đói, nhìn
+meo_24.webp|súng, bắn, chiến, lính, giận
+meo_25.webp|lửa, nóng, giận, cháy, phun
+meo_26.webp|hét, gào, giận, vui, quẩy
+meo_27.webp|vẫy, chào, bye, cờ, cổ vũ
+meo2_01.webp|nhảy, quẩy, disco, vui, lắc
+meo2_02.webp|phục vụ, bưng, đứng, ngoan, chờ
+meo2_03.webp|hét, khóc, la, buồn, dễ thương
+meo2_04.webp|đứng, ngoan, xin, năn nỉ, dễ thương
+meo2_05.webp|nhảy, múa, quẩy, đêm
+meo2_06.webp|ăn, đói, ăn cơm, chán
+meo2_07.webp|đu, treo, chơi, mệt
+meo2_08.webp|nấu ăn, nấu, ăn, làm việc
+meo2_09.webp|nhảy, múa, quẩy, vui
+meo2_10.webp|đánh, chiến, gà, cãi nhau
+meo2_11.webp|lái xe, đi, ngầu, chạy
+meo2_12.webp|ló đầu, rình, nhìn, trốn, hóng
+meo2_13.webp|đi, nhảy, đứng, lắc
+meo2_14.webp|chán, ngủ, mệt, buồn ngủ, lười
+meo2_15.webp|đi chơi, ngắm, chill, buồn
+meo2_16.webp|bất ngờ, sốc, nhìn, hả, ngơ
+meo2_17.webp|ăn, khoai tây chiên, đói, dễ thương
+meo2_18.webp|cười, haha, vui, điện thoại
+meo2_19.webp|đánh, chiến, giận, cãi nhau
+meo2_20.webp|chào, vẫy, hello, nhảy
+meo2_21.webp|súng, bắn, ngầu, tóc
+meo2_22.webp|súng, bắn, giận, chĩa
+meo2_23.webp|tắm, rửa, đứng, nhìn
+meo2_24.webp|hét, la, vui, chuối, dễ thương
+meo2_25.webp|ngại, suy nghĩ, buồn, dễ thương
+meo2_26.webp|hét, la, há mồm, sốc
+meo2_27.webp|chuối, nhảy, dễ thương, quẩy
+meo2_28.webp|chuối, điện thoại, chill, ngủ
+meo2_29.webp|ôm, cắn, giận, đánh
+meo2_30.webp|nhảy, thể dục, lắc, vui
+meo2_31.webp|đi, buồn, lắc, chán
+meo2_32.webp|biển, nhảy dây, chơi, vui
+meo2_33.webp|đi, đứng, nhìn, chờ
+meo2_34.webp|ngầu, kính, cool, vẫy, chào

@@ -1,0 +1,13 @@
+# id | nhan | bieu tuong | tu dong nghia (tim 1 tu -> ra ca chu de)
+ngau|Ngầu|😎|ngầu, cool, kính, chill, chất, xịn
+vui|Vui|😂|cười, vui, haha, hihi, hehe, yeah, lol, buồn cười, hài, quẩy
+buon|Buồn|😢|buồn, khóc, chán, hờn, dỗi, tủi, huhu, sad
+gian|Giận|😡|giận, tức, cáu, bực, hét, gào, điên
+soc|Sốc|😱|bất ngờ, sốc, hả, wow, ngơ, sợ, ủa, trời
+quay|Quẩy|💃|nhảy, múa, quẩy, lắc, dance, disco
+an|Ăn|🍔|ăn, đói, uống, nấu, ăn cơm, đồ ăn, no
+thuong|Thương|🥰|yêu, thương, ôm, dễ thương, cute, iu, love, nhớ
+chao|Chào|👋|chào, hello, hi, bye, vẫy, tạm biệt, ok
+met|Mệt|😴|mệt, ngủ, lười, buồn ngủ, oải, chán
+chien|Chiến|🔫|đánh, bắn, súng, chiến, đấm, cãi nhau, xử
+lam|Làm việc|💪|làm việc, cày, tập, gym, cố lên, deadline, học

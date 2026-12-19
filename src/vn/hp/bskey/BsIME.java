@@ -730,9 +730,65 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         kv.setLang(l, flash);
     }
 
+    // ---- goi y emoji / anh dong theo tu vua go ----
+    private List<java.io.File> smartGifs;
+    private long smartGifsAt;
+    private String smartQ, smartE;
+    private final android.util.LruCache<String, android.graphics.Bitmap> smartThumbs = new android.util.LruCache<String, android.graphics.Bitmap>(24);
+    private final java.util.HashSet<String> smartLoading = new java.util.HashSet<String>();
+
+    private void updateSmart() {
+        smartQ = null; smartE = null;
+        if (kv == null) return;
+        if (trOn || !Prefs.sp(this).getBoolean("smart_sug", true) || !suggestOn()) { kv.setSmart(null, false, null); return; }
+        String w = null, prev = null;
+        if (word.length() > 0) { w = word; prev = ctxPrev; }
+        else if (showingPredictions) w = ctxPrev;
+        if (w == null || w.length() < 2) { kv.setSmart(null, false, null); return; }
+        SmartIndex sx = SmartIndex.get(this);
+        long now = SystemClock.uptimeMillis();
+        if (smartGifs == null || now - smartGifsAt > 30000) { smartGifs = StickerStore.listGifs(this); smartGifsAt = now; }
+        smartE = sx.suggestEmoji(prev, w);
+        smartQ = sx.gifQuery(smartGifs, prev, w);
+        android.graphics.Bitmap thumb = null;
+        if (smartQ != null) {
+            List<java.io.File> hits = sx.search(smartGifs, smartQ);
+            if (!hits.isEmpty()) {   // uu tien anh hay dung trong nhom khop
+                java.io.File best = hits.get(0); long bc = -1;
+                for (java.io.File f : hits) { long c = sx.count(f); if (c > bc) { bc = c; best = f; } }
+                thumb = smartThumb(best);
+            } else smartQ = null;
+        }
+        kv.setSmart(smartE, smartQ != null, thumb);
+    }
+
+    /** khung dau cua anh dong, thu nho (giai ma o luong nen) */
+    private android.graphics.Bitmap smartThumb(final java.io.File f) {
+        android.graphics.Bitmap b = smartThumbs.get(f.getName());
+        if (b != null || smartLoading.contains(f.getName())) return b;
+        smartLoading.add(f.getName());
+        new Thread(new Runnable() { public void run() {
+            android.graphics.Bitmap r = null;
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options(); o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(f.getPath(), o);
+                int s = 1; while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= 96) s *= 2;
+                o = new android.graphics.BitmapFactory.Options(); o.inSampleSize = s;
+                r = android.graphics.BitmapFactory.decodeFile(f.getPath(), o);
+            } catch (Throwable ignored) { }
+            final android.graphics.Bitmap res = r;
+            trH.post(new Runnable() { public void run() {
+                smartLoading.remove(f.getName());
+                if (res != null) { smartThumbs.put(f.getName(), res); updateSmart(); }
+            }});
+        }}, "smart-thumb").start();
+        return null;
+    }
+
     /** Tinh lai thanh goi y (dang go tu / doan tu tiep theo) */
     private void updateToolbar() {
         if (kv == null) return;
+        updateSmart();
         sugValues.clear();
         List<String> labels = new ArrayList<String>();
         int center = -1;
@@ -983,7 +1039,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         InputConnection ic = getCurrentInputConnection();
         switch (code) {
             case KeyboardView.K_DEL: if (trOn) trDelete(); else if (ic != null) delete(ic); break;
-            case KeyboardView.K_ENTER: if (trOn) closeTranslate(); else if (ic != null) enter(ic); break;
+            case KeyboardView.K_ENTER: if (trOn) { if (trKind != 0) finishBar(true); else closeTranslate(); } else if (ic != null) enter(ic); break;
             case KeyboardView.K_LANG: toggleLang(); break;
             case KeyboardView.K_PICKER: {
                 InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -1179,9 +1235,49 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (kv != null) { kv.setMode(KeyboardView.M_LETTERS); kv.setTranslate("", TR_NAMES[trTarget], ""); }
     }
 
+    // ---- o tim / gan tu khoa (dung lai thanh dich): go tren ban phim, ket qua loc ngay trong bang ----
+    /** 0 = dich, 1 = tim (GIF/nhan/emoji), 2 = gan tu khoa cho 1 anh */
+    private int trKind;
+    private int srTab = StickerPanel.TAB_GIF;
+    private java.io.File tagFile;
+    private static String srLabel(int t) { return t == StickerPanel.TAB_GIF ? "🔍 GIF ⇆" : t == StickerPanel.TAB_STICKER ? "🔍 Nhãn ⇆" : "🔍 Emoji ⇆"; }
+
+    @Override public void onPanelSearch(int tab) {
+        openBar(1, tab == StickerPanel.TAB_CLIP ? StickerPanel.TAB_GIF : tab, null);
+    }
+
+    @Override public void onPanelTag(java.io.File f) { openBar(2, lastPanelTab, f); }
+
+    private void openBar(int kind, int tab, java.io.File f) {
+        commitWord(false);
+        closeStickers(); closeVoice();
+        InputConnection ic = getCurrentInputConnection();
+        if (ic != null) ic.finishComposingText();
+        trOn = true; trKind = kind; srTab = tab; tagFile = f;
+        trBuf.setLength(0); trWord = ""; trShown = "";
+        if (kind == 2 && f != null) trBuf.append(SmartIndex.get(this).userTags(f));
+        if (kv != null) {
+            kv.setMode(KeyboardView.M_LETTERS);
+            kv.setBarMode(kind == 1 ? "Gõ để tìm: ngầu, buồn, ăn, chào…" : "Từ khoá, cách nhau dấu phẩy — Enter để lưu");
+        }
+        trUpdate();
+    }
+
+    /** Enter tren thanh tim / gan tu khoa */
+    private void finishBar(boolean apply) {
+        int kind = trKind, tab = srTab;
+        String q = trSource().trim();
+        java.io.File f = tagFile;
+        closeTranslate();
+        if (kind == 2 && f != null && apply) { SmartIndex.get(this).setUserTags(f, q); toast(q.length() == 0 ? "Đã xoá từ khoá" : "Đã lưu từ khoá"); }
+        openPanel(tab);
+        if (kind == 1 && apply && q.length() > 0 && stickers != null) stickers.show(tab, q);
+    }
+
     private void closeTranslate() {
         if (!trOn) return;
-        trOn = false; trH.removeCallbacks(trRun); trSeq++;
+        trOn = false; trKind = 0; tagFile = null; trH.removeCallbacks(trRun); trSeq++;
+        if (kv != null) kv.setBarMode(null);
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) ic.finishComposingText();
         if (kv != null) kv.setTranslate(null, null, null);
@@ -1215,6 +1311,17 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private String trSource() { return (trBuf.toString() + trWord); }
 
     private void trUpdate() {
+        if (trKind != 0) {   // tim / gan tu khoa: dem ket qua ngay, khong goi mang
+            String q = trSource().trim(), st = "";
+            if (trKind == 1 && q.length() > 0) {
+                SmartIndex sx = SmartIndex.get(this);
+                int n = srTab == StickerPanel.TAB_EMOJI ? sx.emojis(q).size()
+                    : sx.search(srTab == StickerPanel.TAB_GIF ? StickerStore.listGifs(this) : StickerStore.list(this), q).size();
+                st = n + " kết quả";
+            }
+            if (kv != null) kv.setTranslate(trSource(), trKind == 1 ? srLabel(srTab) : "# Từ khoá", st);
+            return;
+        }
         if (kv != null) kv.setTranslate(trSource(), TR_NAMES[trTarget], trShown.length() > 0 ? "" : null);
         trH.removeCallbacks(trRun);
         if (trSource().trim().length() == 0) { setTrResult(""); return; }
@@ -1299,6 +1406,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         ic.commitText(e, 1);
         acOrig = null;
         saveRecent(e);
+        SmartIndex.get(this).usedEmoji(e);
         autoClosePanel();
     }
 
@@ -1390,7 +1498,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         EditorInfo ei = getCurrentInputEditorInfo();
         String mime = StickerStore.mime(f.getName());
         android.net.Uri uri = StickerStore.uri(f);
-        StickerStore.touch(f);
+        SmartIndex.get(this).usedFile(f);   // dem de xep "Hay dung" (khong doi thu tu "Tat ca")
         commitWord(false);
         if (Build.VERSION.SDK_INT >= 25 && ic != null && ei != null && accepts(ei.contentMimeTypes, mime)) {
             try {
@@ -1532,8 +1640,29 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
             case KeyboardView.A_OFFER_NO: offerDismissed = true; clipChangedAt = 0; refreshClip(); break;
             case KeyboardView.A_VOICE: closeTranslate(); openVoice(); break;
             case KeyboardView.A_TRANSLATE: if (trOn) closeTranslate(); else openTranslate(); break;
-            case KeyboardView.A_TR_LANG: trNextLang(); break;
-            case KeyboardView.A_TR_CLOSE: closeTranslate(); break;
+            case KeyboardView.A_SMART_EMOJI: {
+                String e = smartE;
+                if (e == null || ic == null) return;
+                boolean inWord = word.length() > 0;
+                commitWord(false);
+                ic.commitText(inWord ? " " + e : e, 1);
+                saveRecent(e); SmartIndex.get(this).usedEmoji(e);
+                resetWord(); acOrig = null; showingPredictions = false; updateToolbar();
+                break;
+            }
+            case KeyboardView.A_SMART_GIF: {
+                String q = smartQ;
+                if (q == null) return;
+                commitWord(false);
+                openPanel(StickerPanel.TAB_GIF);
+                if (stickers != null) stickers.show(StickerPanel.TAB_GIF, q);
+                break;
+            }
+            case KeyboardView.A_TR_LANG:
+                if (trKind == 1) { srTab = srTab == StickerPanel.TAB_GIF ? StickerPanel.TAB_STICKER : srTab == StickerPanel.TAB_STICKER ? StickerPanel.TAB_EMOJI : StickerPanel.TAB_GIF; trUpdate(); }
+                else if (trKind == 0) trNextLang();
+                break;
+            case KeyboardView.A_TR_CLOSE: if (trKind != 0) finishBar(false); else closeTranslate(); break;
             case KeyboardView.A_ONEHAND: { int v = p.oneHand == 0 ? 2 : 0; p.oneHand = v; Prefs.sp(this).edit().putInt("onehand", v).apply(); applyLayout(); break; }
             case KeyboardView.A_FLOAT: commitWord(false); onLayoutChange(KeyboardView.L_FLOAT, 0, 0); break;
             case KeyboardView.A_STICKER: if (kv != null) { commitWord(false); openPanel(StickerPanel.TAB_GIF); } break;   // mo muc Anh dong truoc

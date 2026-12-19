@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## v3.6.0 — Bảng ảnh động / nhãn dán / emoji thông minh
+- Gợi ý khi gõ: gõ "ngầu", "buồn", "cảm ơn", "đói"… thanh gợi ý hiện ngay emoji 3D và ảnh động hợp ý (chạm emoji để chèn, chạm ảnh để mở các ảnh khớp). Ưu tiên cái bạn hay chọn. Tắt được trong Cài đặt.
+- Ô tìm 🔍 trong mục Ảnh động, Nhãn dán và Emoji: gõ tiếng Việt có dấu hay không dấu đều ra; tìm "tức" ra cả nhóm Giận; chạm nhãn trên thanh tìm để đổi GIF ⇆ Nhãn ⇆ Emoji.
+- Hàng chủ đề: ⭐ Hay dùng · Tất cả · 😎 Ngầu · 😂 Vui · 😢 Buồn · 😡 Giận · 😱 Sốc · 💃 Quẩy · 🍔 Ăn · 🥰 Thương · 👋 Chào · 😴 Mệt · 🔫 Chiến · 💪 Làm việc (vuốt ngang để xem thêm).
+- 61 ảnh động mèo đã được gắn từ khoá sẵn. Nhấn giữ ảnh bất kỳ → # Từ khoá để tự gắn. Nhãn dán tự lấy chữ trên nhãn làm từ khoá; ảnh/video thêm vào tự lấy tên file (nếu có nghĩa).
+- "Hay dùng" tự xếp theo số lần gửi (giảm dần theo thời gian); thứ tự "Tất cả" không còn nhảy lung tung sau khi gửi.
+- Sửa giật/lỗi ảnh động: gộp khung hình của nhiều ảnh động vào 1 lần vẽ mỗi nhịp màn hình, vẽ sẵn đầu bảng, giữ ảnh đã giải mã khi cuộn, cuộn có quán tính như Gboard.
+- Bỏ chữ WEBP/GIF trên từng ô.
+
 ## v3.5.1
 - Sửa lỗi chọn ảnh/video ở ô "＋ Thêm GIF" (và "Tạo nhãn") nhưng không thêm được gì: màn chọn ảnh bị đóng sớm nên mất kết quả.
 - Thêm 34 ảnh động mèo mới (đợt 2), hiện đầu mục Ảnh động; ảnh đã xoá ở đợt trước không bị thêm lại.

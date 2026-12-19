@@ -155,27 +155,43 @@ public class StickerActivity extends Activity {
     private void importUris(final List<Uri> us, final boolean create) {
         new Thread(new Runnable() { public void run() {
             final List<byte[]> bs = new ArrayList<byte[]>();
+            final List<String> names = new ArrayList<String>();
             String err = null;
             for (Uri u : us) {
                 try {
                     if (StickerStore.toGif && VideoToWebp.isVideo(StickerActivity.this, u)) {   // video -> anh dong WebP ngay tren may
                         ui.post(new Runnable() { public void run() { toast("Đang chuyển video thành ảnh động…"); } });
-                        bs.add(VideoToWebp.convert(StickerActivity.this, u, null));
+                        bs.add(VideoToWebp.convert(StickerActivity.this, u, null)); names.add(displayName(u));
                         continue;
                     }
-                    InputStream in = getContentResolver().openInputStream(u); if (in != null) bs.add(StickerStore.readAll(in));
+                    InputStream in = getContentResolver().openInputStream(u); if (in != null) { bs.add(StickerStore.readAll(in)); names.add(displayName(u)); }
                 }
                 catch (Throwable t) { err = msg(t); }
             }
             final String e = err;
             ui.post(new Runnable() { public void run() {
                 if (bs.isEmpty()) { done("Không đọc được ảnh" + (e != null ? ": " + e : "")); return; }
-                if (bs.size() == 1) { handleBytes(bs.get(0), create, true); return; }
+                if (bs.size() == 1) { lastName = names.isEmpty() ? null : names.get(0); handleBytes(bs.get(0), create, true); return; }
                 int ok = 0;
-                for (byte[] b : bs) if (saveQuick(b) != null) ok++;
+                for (int i = 0; i < bs.size(); i++) { File f = saveQuick(bs.get(i)); if (f != null) { ok++; autoTag(f, i < names.size() ? names.get(i) : null); } }
                 done(StickerStore.toGif ? "Đã thêm " + ok + "/" + bs.size() + " ảnh động" + (ok < bs.size() ? " (bỏ qua ảnh tĩnh)" : "") : "Đã lưu " + ok + "/" + bs.size() + " nhãn dán");
             }});
         }}).start();
+    }
+
+    private String lastName;
+
+    private String displayName(Uri u) {
+        try {
+            android.database.Cursor c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (c != null) try { if (c.moveToFirst()) return c.getString(0); } finally { c.close(); }
+        } catch (Throwable ignored) { }
+        return u.getLastPathSegment();
+    }
+
+    private void autoTag(File f, String name) {
+        String t = SmartIndex.guessTags(name);
+        if (t != null) SmartIndex.get(this).addUserTags(f, t);
     }
 
     /** luu nhanh: anh dong giu nguyen, anh tinh thu nho ve 512 PNG */
@@ -196,7 +212,7 @@ public class StickerActivity extends Activity {
         String kind = StickerStore.sniff(b);
         if (kind == null) { done("Không phải ảnh (PNG / JPG / GIF / WebP)"); return; }
         if (StickerStore.animated(b, kind)) {
-            try { StickerStore.saveRaw(this, b, kind); done("Đã lưu ảnh động ✓"); } catch (Throwable t) { done("Lỗi lưu: " + msg(t)); }
+            try { File f = StickerStore.saveRaw(this, b, kind); autoTag(f, lastName); lastName = null; done("Đã lưu ảnh động ✓"); } catch (Throwable t) { done("Lỗi lưu: " + msg(t)); }
             return;
         }
         if (StickerStore.toGif) { done("Mục Ảnh động chỉ nhận ảnh động (GIF / WebP động)"); return; }
@@ -306,11 +322,16 @@ public class StickerActivity extends Activity {
             try {
                 ui.removeCallbacks(render); render.run();
                 File nf = StickerStore.saveBitmap(StickerActivity.this, preview);
-                if (editFile != null) {   // thay the: giu vi tri (thoi gian) cua nhan cu
+                SmartIndex sx = SmartIndex.get(StickerActivity.this);
+                if (editFile != null) {   // thay the: giu vi tri (thoi gian), tu khoa cua nhan cu
                     long t0 = editFile.lastModified();
+                    String old = sx.userTags(editFile);
+                    sx.forget(editFile);
+                    if (old.length() > 0) sx.setUserTags(nf, old);
                     editFile.delete(); nf.setLastModified(Math.max(t0, 1000));
                     done("Đã cập nhật nhãn dán ✓");
                 } else done("Đã lưu nhãn dán ✓");
+                if (caption != null && caption.trim().length() > 0) sx.addUserTags(nf, caption.trim().replace('\n', ' '));   // chu tren nhan -> tu khoa de tim
             }
             catch (Throwable e) { toast("Lỗi lưu: " + msg(e)); }
         }});
@@ -318,7 +339,7 @@ public class StickerActivity extends Activity {
         if (editFile != null) {   // giu ban cu, luu them ban moi
             Button copy = btn("Lưu bản mới", 0x332A6CFF);
             copy.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                try { ui.removeCallbacks(render); render.run(); StickerStore.saveBitmap(StickerActivity.this, preview); done("Đã lưu thêm nhãn dán mới ✓"); }
+                try { ui.removeCallbacks(render); render.run(); File nf = StickerStore.saveBitmap(StickerActivity.this, preview); if (caption != null && caption.trim().length() > 0) SmartIndex.get(StickerActivity.this).addUserTags(nf, caption.trim().replace('\n', ' ')); done("Đã lưu thêm nhãn dán mới ✓"); }
                 catch (Throwable e) { toast("Lỗi lưu: " + msg(e)); }
             }});
             row.addView(copy);

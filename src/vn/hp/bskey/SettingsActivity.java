@@ -224,6 +224,7 @@ public class SettingsActivity extends Activity {
         g.addView(toggle("Tự ẩn bàn phím khi chạm ra ngoài (thử nghiệm — app nào bật lại bàn phím sẽ tự bỏ qua)", "outside_hide", false));
         g.addView(toggle("Chọn xong nhãn dán / emoji / ghim thì tự thu về bàn phím chữ", "panel_autoclose", true));
         g.addView(toggle("Emoji 3D (bộ Fluent của Microsoft) — tắt để dùng emoji hệ thống", "emoji_3d", true));
+        g.addView(toggle("Gợi ý thông minh: hiện emoji & ảnh động hợp với chữ đang gõ trên thanh gợi ý", "smart_sug", true));
         g.addView(toggle("Tự gửi nhật ký lỗi để sửa nhanh (không chứa nội dung bạn gõ)", "errlog", true));
         final TextView trT = tv("", 12, 0xFF3DFFB0, false);
         final Runnable trUpd = new Runnable() { public void run() {

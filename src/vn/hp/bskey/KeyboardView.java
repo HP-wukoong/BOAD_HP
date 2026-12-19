@@ -56,7 +56,7 @@ public class KeyboardView extends View {
     public static final int K_SHIFT = -1, K_SYM = -2, K_ABC = -3, K_ENTER = -4, K_DEL = -5, K_LANG = -6,
         K_EMOJI = -7, K_SYM2 = -8, K_NUM = -9, K_SPACE = 32, K_PICKER = -20, K_SETTINGS = -21;
     public static final int A_SUGGEST = 1, A_LANG = 2, A_CLIP = 3, A_EMOJI = 4, A_LEFT = 5, A_RIGHT = 6,
-        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21, A_VOICE = 22, A_ONEHAND = 23, A_TRANSLATE = 24, A_TR_LANG = 25, A_TR_CLOSE = 26, A_KLANG = 27;
+        A_SETTINGS = 7, A_HIDE = 8, A_CLIPCHIP = 9, A_TOOLS = 10, A_UPDATE = 11, A_ADJUST = 12, A_FLOAT = 13, A_STICKER = 14, A_OFFER_ADD = 15, A_OFFER_NO = 16, A_KNUM = 20, A_KSYM = 21, A_VOICE = 22, A_ONEHAND = 23, A_TRANSLATE = 24, A_TR_LANG = 25, A_TR_CLOSE = 26, A_KLANG = 27, A_SMART_EMOJI = 30, A_SMART_GIF = 31;
     /** tat ca cong cu co the sap xep; 6 cai dau hien tren thanh, phan con lai nam trong khay */
     static final int[] ALL_TOOLS = {A_CLIP, A_STICKER, A_VOICE, A_TRANSLATE, A_FLOAT, A_SETTINGS, A_KNUM, A_KSYM, A_KLANG, A_ADJUST, A_ONEHAND, A_LEFT, A_RIGHT};
     /** vi tri 0-5: thanh cong cu, 6-7: o phim ?123 va #+= o hang duoi, con lai: khay */
@@ -1083,6 +1083,7 @@ public class KeyboardView extends View {
         }
         float x0 = lang.r.right + dp(6), x1 = right.r.left - dp(6), top = lang.r.top, bot = lang.r.bottom;
         if (showSug) {
+            x1 = drawSmart(cv, x1, top, bot, GREEN);
             int n = Math.min(3, suggestions.size());
             float cw = (x1 - x0) / n;
             for (int i = 0; i < n; i++) {
@@ -1508,6 +1509,7 @@ public class KeyboardView extends View {
         }
         float x0 = lang.r.right + dp(6), x1 = right.r.left - dp(6);
         if (showSug) {
+            x1 = drawSmart(cv, x1, top, bot, ink);
             int n = Math.min(3, suggestions.size());
             float cw = (x1 - x0) / n;
             for (int i = 0; i < n; i++) {
@@ -1569,6 +1571,53 @@ public class KeyboardView extends View {
     // ================= thanh dich nhanh =================
     private String trSrc, trLang, trStatus;
     /** src null = tat che do dich */
+    // ---- goi y thong minh tren thanh goi y: emoji + anh dong hop voi tu vua go ----
+    private String smartEmoji;
+    private Bitmap smartGif;
+    private boolean smartHasGif;
+    public void setSmart(String emoji, boolean hasGif, Bitmap gif) {
+        if (eq(emoji, smartEmoji) && hasGif == smartHasGif && gif == smartGif) return;
+        smartEmoji = emoji; smartHasGif = hasGif; smartGif = gif; invalidate();
+    }
+    private static boolean eq(Object a, Object b) { return a == null ? b == null : a.equals(b); }
+    private final RectF smartR = new RectF();
+    private final Path smartClip = new Path();
+
+    /** ve cac o goi y thong minh tu phai sang trai, tra ve mep phai moi cho cac goi y chu */
+    private float drawSmart(Canvas cv, float x1, float top, float bot, int ink) {
+        float h = bot - top, s = Math.min(h, dp(40)), cy = (top + bot) / 2;
+        if (smartHasGif) {
+            float l = x1 - s;
+            Chip c = new Chip(); c.action = A_SMART_GIF; c.r.set(l, top, x1, bot); chips.add(c);
+            smartR.set(l + dp(2), cy - s / 2 + dp(2), x1 - dp(2), cy + s / 2 - dp(2));
+            float rr = dp(8);
+            if (smartGif != null) {
+                cv.save(); smartClip.reset(); smartClip.addRoundRect(smartR, rr, rr, Path.Direction.CW); cv.clipPath(smartClip);
+                float bw = smartGif.getWidth(), bh = smartGif.getHeight(), sc = Math.max(smartR.width() / bw, smartR.height() / bh);
+                float dw = bw * sc, dh = bh * sc;
+                cv.drawBitmap(smartGif, null, tr(smartR.centerX() - dw / 2, smartR.centerY() - dh / 2, smartR.centerX() + dw / 2, smartR.centerY() + dh / 2), pBmp);
+                cv.restore();
+            } else { pFill.setColor(0x22FFFFFF); cv.drawRoundRect(smartR, rr, rr, pFill); }
+            pStroke.setColor(Fx.alpha(ink, 0.85f)); pStroke.setStrokeWidth(dp(1.3f)); cv.drawRoundRect(smartR, rr, rr, pStroke);
+            x1 = l - dp(4);
+        }
+        if (smartEmoji != null) {
+            float l = x1 - s;
+            Chip c = new Chip(); c.action = A_SMART_EMOJI; c.r.set(l, top, x1, bot); chips.add(c);
+            Bitmap b = Emoji.img3d(getContext().getAssets(), smartEmoji, null);
+            float es = s * 0.72f;
+            if (b != null) cv.drawBitmap(b, null, tr(l + s / 2 - es / 2, cy - es / 2, l + s / 2 + es / 2, cy + es / 2), pBmp);
+            else { pText.setTextSize(es * 0.8f); Paint.FontMetrics fm = pText.getFontMetrics(); pText.setColor(0xFFFFFFFF); cv.drawText(smartEmoji, l + s / 2, cy - (fm.ascent + fm.descent) / 2, pText); }
+            x1 = l - dp(4);
+        }
+        if (smartEmoji != null || smartHasGif) { pFill.setColor(Fx.alpha(ink, 0.35f)); cv.drawRect(x1, top + dp(10), x1 + dp(1), bot - dp(10), pFill); x1 -= dp(4); }
+        return x1;
+    }
+
+    /** thanh tim/gan tu khoa dung chung khung voi thanh dich: nhan tu do + chu goi y */
+    private String trHint;
+    public void setBarMode(String hint) { trHint = hint; }
+
     public void setTranslate(String src, String lang, String status) { trSrc = src; trLang = lang; if (status != null) trStatus = status; invalidate(); }
 
     private void drawTranslateBar(Canvas cv, float x0, float x1, float top, float bot, int ink) {
@@ -1577,7 +1626,7 @@ public class KeyboardView extends View {
         Chip close = new Chip(); close.action = A_TR_CLOSE; close.r.set(x1 - h, top, x1, bot); chips.add(close);
         pFill.setShader(new LinearGradient(lang.r.left, 0, lang.r.right, 0, 0xFF00E5FF, ink, Shader.TileMode.CLAMP));
         cv.drawRoundRect(lang.r, rr, rr, pFill); pFill.setShader(null);
-        centerText(cv, "→ " + (trLang == null ? "" : trLang) + " ⇆", lang.r.centerX(), lang.r.centerY(), dp(12.5f), fontBold, 0xFF06121A, false);
+        centerText(cv, trHint != null ? (trLang == null ? "" : trLang) : "→ " + (trLang == null ? "" : trLang) + " ⇆", lang.r.centerX(), lang.r.centerY(), dp(12.5f), fontBold, 0xFF06121A, false);
         RectF box = new RectF(lang.r.right + dp(6), top, close.r.left - dp(6), bot);
         pFill.setColor(0x22FFFFFF); cv.drawRoundRect(box, rr, rr, pFill);
         pStroke.setColor(Fx.alpha(ink, 0.7f)); pStroke.setStrokeWidth(dp(1.2f)); cv.drawRoundRect(box, rr, rr, pStroke);
@@ -1591,7 +1640,7 @@ public class KeyboardView extends View {
         Paint.FontMetrics fm = pText.getFontMetrics();
         float ty = box.centerY() - (fm.ascent + fm.descent) / 2;
         pText.setColor(empty ? 0x88FFFFFF : 0xFFF2FBFF);
-        cv.drawText(empty ? "Gõ để dịch (tự nhận ngôn ngữ)…" : shown, box.left + dp(12), ty, pText);
+        cv.drawText(empty ? (trHint != null ? trHint : "Gõ để dịch (tự nhận ngôn ngữ)…") : shown, box.left + dp(12), ty, pText);
         if (!empty && (SystemClock.uptimeMillis() / 500) % 2 == 0) {
             float cx = box.left + dp(12) + pText.measureText(shown) + dp(1);
             pStroke.setColor(ink); pStroke.setStrokeWidth(dp(1.6f)); cv.drawLine(cx, box.centerY() - dp(9), cx, box.centerY() + dp(9), pStroke);

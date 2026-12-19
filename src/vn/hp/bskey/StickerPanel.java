@@ -47,6 +47,10 @@ final class StickerPanel extends View {
         void onClipSend(String text);
         /** mo khung soan ghim: text=null -> tao moi */
         void onClipEdit(String text);
+        /** mo o tim (go chu tren ban phim) cho muc tab */
+        void onPanelSearch(int tab);
+        /** gan tu khoa cho anh (go tren ban phim) */
+        void onPanelTag(File f);
     }
 
     static final int TAB_EMOJI = 0, TAB_STICKER = 1, TAB_CLIP = 2, TAB_GIF = 3;
@@ -58,13 +62,54 @@ final class StickerPanel extends View {
     private Listener listener;
     private int tab = TAB_EMOJI;
     private List<File> items = new ArrayList<File>(), gifs = new ArrayList<File>();
-    /** luoi anh dang xem: Anh dong hoac Nhan dan */
-    private List<File> grid() { return tab == TAB_GIF ? gifs : items; }
+    /** luoi anh dang xem (da loc theo chu de / o tim) */
+    private List<File> view = new ArrayList<File>();
+    private List<File> grid() { return view; }
+    private List<File> all() { return tab == TAB_GIF ? gifs : items; }
+    // ---- loc thong minh ----
+    static final int F_FREQ = -2, F_ALL = -1;
+    private static final int C_SEARCH = -100, C_CLEAR = -101;
+    /** bo loc moi muc: F_FREQ / F_ALL / chi so chu de */
+    private final int[] filt = {F_ALL, F_ALL, F_ALL, F_ALL};
+    private final boolean[] filtSet = new boolean[4];
+    /** cau dang tim moi muc (null = khong tim) */
+    private final String[] query = new String[4];
+    private final float[] chipScroll = new float[4];
+    private final List<RectF> cRect = new ArrayList<RectF>();
+    private final List<Integer> cId = new ArrayList<Integer>();
+    private float chipMax;
+    private boolean chipDrag;
+    private String[] emojiHits;
+    private SmartIndex smart() { return SmartIndex.get(getContext()); }
+    /** o dau cong chi hien o "Tat ca" */
+    private boolean showPlus() { return query[tab] == null && filt[tab] == F_ALL; }
+
+    private void rebuildView() {
+        if (!isGrid(tab)) return;
+        List<File> a = all();
+        SmartIndex s = smart();
+        if (query[tab] != null) view = s.search(a, query[tab]);
+        else if (filt[tab] == F_FREQ) view = s.frequent(a);
+        else if (filt[tab] >= 0 && filt[tab] < s.topics.size()) view = s.topic(a, s.topics.get(filt[tab]));
+        else view = a;
+    }
+
+    /** dat cau tim tu ngoai (o tim tren ban phim, goi y khi go chu) */
+    void setQuery(int t, String q) {
+        query[t] = q == null || q.trim().length() == 0 ? null : q.trim();
+        scroll[t] = 0; chipScroll[t] = 0;
+        if (t == TAB_EMOJI) emojiHits = query[t] == null ? null : smart().emojis(query[t]).toArray(new String[0]);
+    }
     private static boolean isGrid(int t) { return t == TAB_STICKER || t == TAB_GIF; }
     private List<ClipStore.Item> clips = new ArrayList<ClipStore.Item>();
     private String[] recent = new String[0];
     private int emojiCat = 1;
-    private final LruCache<String, Object> cache = new LruCache<String, Object>(48);
+    private final LruCache<String, Object> cache = new LruCache<String, Object>(64) {
+        @Override protected void entryRemoved(boolean evicted, String k, Object o, Object n) {
+            if (o instanceof Animatable) ((Animatable) o).stop();
+            if (o instanceof Drawable && o != n) ((Drawable) o).setCallback(null);
+        }
+    };
     private final HashSet<String> loading = new HashSet<String>();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Handler worker, sworker;
@@ -83,7 +128,7 @@ final class StickerPanel extends View {
     private int delIndex = -1, menuIndex = -1;
     private final List<RectF> hRect = new ArrayList<RectF>();
     private final List<Integer> hId = new ArrayList<Integer>();
-    private final RectF sEdit = new RectF(), sDel = new RectF();
+    private final RectF sEdit = new RectF(), sDel = new RectF(), sTag = new RectF();
     /** khoa bo nho dem kem thoi diem sua -> anh vua chinh sua hien ngay */
     /** khoa bo dem = ten + thoi diem sua, tinh 1 lan khi nap danh sach (khong goi lastModified moi khung hinh -> do giat) */
     private final java.util.HashMap<String, String> keys = new java.util.HashMap<String, String>();
@@ -131,15 +176,24 @@ final class StickerPanel extends View {
     }
     private RectF sendRect(RectF r) { float s = d * 30; return new RectF(r.right - s - d * 5, r.bottom - s - d * 5, r.right - d * 5, r.bottom - d * 5); }
 
-    void show(int t) {
+    void show(int t) { show(t, null); }
+
+    /** mo muc t; q != null -> loc ngay theo cau tim */
+    void show(int t, String q) {
         tab = t;
         if (t == TAB_EMOJI) emojiCat = recent.length > 0 ? 0 : 1;
+        setQuery(t, q);
         reload();
     }
 
     void reload() {
         items = StickerStore.list(getContext());
         gifs = StickerStore.listGifs(getContext());
+        if (isGrid(tab) && !filtSet[tab]) {   // lan dau: co >= 4 anh hay dung thi mo "Hay dung"
+            filtSet[tab] = true;
+            filt[tab] = smart().frequent(all()).size() >= 4 ? F_FREQ : F_ALL;
+        }
+        rebuildView();
         keys.clear();
         clips = ClipStore.get(getContext()).ordered();
         delIndex = -1; menuIndex = -1;
@@ -170,12 +224,12 @@ final class StickerPanel extends View {
         for (Object o : cache.snapshot().values()) if (o instanceof Animatable) ((Animatable) o).stop();
     }
 
-    private String[] emojis() { return emojiCat == 0 ? recent : Emoji.CATS[emojiCat]; }
-    private float contentTop(int t) { return headerH + (t == TAB_EMOJI ? catH : 0); }
+    private String[] emojis() { if (emojiHits != null) return emojiHits; return emojiCat == 0 ? recent : Emoji.CATS[emojiCat]; }
+    private float contentTop(int t) { return headerH + (t == TAB_EMOJI || isGrid(t) ? catH : 0); }
 
     private float maxScroll(int t) {
         float content;
-        if (isGrid(t)) content = (((t == TAB_GIF ? gifs : items).size() + 1 + cols - 1) / cols) * cell + d * 8;
+        if (isGrid(t)) content = t != tab ? 0 : ((view.size() + (showPlus() ? 1 : 0) + cols - 1) / cols) * cell + d * 8;
         else if (t == TAB_EMOJI) content = ((emojis().length + ecols - 1) / ecols) * ((getWidth() - d * 8) / ecols) + d * 8;
         else content = ((clips.size() + ccols() - 1) / ccols()) * clipRowH + d * 8;
         return Math.max(0, content - (getHeight() - contentTop(t)));
@@ -189,7 +243,12 @@ final class StickerPanel extends View {
     }
 
     // drawable dong (AnimatedImageDrawable) goi lai de ve khung moi
-    @Override public void invalidateDrawable(Drawable who) { invalidate(); }
+    private Bitmap hdrBmp;
+    private String hdrKey;
+    private boolean frameQueued;
+    private final Runnable frameR = new Runnable() { public void run() { frameQueued = false; invalidate(); } };
+    /** nhieu anh dong cung bao khung moi -> gop thanh 1 lan ve moi nhip man hinh (het giat) */
+    @Override public void invalidateDrawable(Drawable who) { if (!frameQueued) { frameQueued = true; postOnAnimation(frameR); } }
     @Override protected boolean verifyDrawable(Drawable who) { return true; }
 
     /** anh tinh thu nho: bo nho -> dia (cache/thumbs) -> giai ma khung dau */
@@ -273,11 +332,21 @@ final class StickerPanel extends View {
     @Override protected void onDraw(Canvas c) {
         int W = getWidth(), H = getHeight();
         pF.setColor(0xF50B0D11); c.drawRect(0, 0, W, H, pF);
-        drawHeader(c, W);
+        // dau bang ve 1 lan vao anh, cac khung sau (anh dong chay) chi dan lai -> do ton CPU, het giat
+        String hk = tab + "/" + downBtn + "/" + accent + "/" + W + "/" + (int) headerH + "/" + clips.size();
+        if (hdrBmp == null || !hk.equals(hdrKey)) {
+            if (hdrBmp == null || hdrBmp.getWidth() != W || hdrBmp.getHeight() != Math.max(1, (int) Math.ceil(headerH))) {
+                if (hdrBmp != null) hdrBmp.recycle();
+                hdrBmp = Bitmap.createBitmap(Math.max(1, W), Math.max(1, (int) Math.ceil(headerH)), Bitmap.Config.ARGB_8888);
+            } else hdrBmp.eraseColor(0);
+            drawHeader(new Canvas(hdrBmp), W);
+            hdrKey = hk;
+        }
+        c.drawBitmap(hdrBmp, 0, 0, null);
         c.save();
         c.clipRect(0, headerH, W, H);
         if (tab == TAB_EMOJI) drawEmoji(c, W, H);
-        else if (isGrid(tab)) drawStickers(c, W, H);
+        else if (isGrid(tab)) { drawChips(c, W); drawStickers(c, W, H); }
         else drawClips(c, W, H);
         c.restore();
     }
@@ -402,21 +471,37 @@ final class StickerPanel extends View {
 
     private void drawEmoji(Canvas c, int W, int H) {
         eBudget[0] = 24; eMore = false;
-        int n = Emoji.TAB_ICONS.length;
-        float cw = (W - d * 8) / n;
-        for (int i = 0; i < n; i++) {
-            RectF r = new RectF(d * 4 + i * cw, headerH + d * 3, d * 4 + (i + 1) * cw, headerH + catH - d * 3);
-            if (i == emojiCat) { pF.setColor((accent & 0x00FFFFFF) | 0x33000000); c.drawRoundRect(r, d * 9, d * 9, pF); }
-            pE.setTextSize(d * 17); pE.setAlpha(i == emojiCat ? 255 : 150);
-            Paint.FontMetrics fm = pE.getFontMetrics();
-            if (!drawE(c, Emoji.TAB_ICONS[i], r.centerX(), r.centerY(), d * 20, i == emojiCat ? 255 : 150))
-                c.drawText(Emoji.TAB_ICONS[i], r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2, pE);
+        cRect.clear(); cId.clear();
+        if (query[TAB_EMOJI] != null) {   // dang tim emoji: hang chip cau tim + bo loc
+            chipMax = 0; float y0 = headerH + d * 5, y1 = headerH + catH - d * 5;
+            addChip(c, d * 6, y0, y1, "🔍", "“" + query[TAB_EMOJI] + "” · " + emojis().length, C_SEARCH, true, false);
+            addChip(c, chipMax + d * 6, y0, y1, null, "✕ Bỏ lọc", C_CLEAR, false, false);
+        } else {
+            int n = Emoji.TAB_ICONS.length + 1;
+            float cw = (W - d * 8) / n;
+            for (int i = 0; i < n; i++) {
+                RectF r = new RectF(d * 4 + i * cw, headerH + d * 3, d * 4 + (i + 1) * cw, headerH + catH - d * 3);
+                if (i == 0) {   // o tim
+                    cRect.add(r); cId.add(C_SEARCH);
+                    pS.setColor(0xB3E9FCFF); pS.setStrokeWidth(d * 1.8f); pS.setStrokeCap(Paint.Cap.ROUND);
+                    float rr = d * 5.5f, cx = r.centerX() - d * 1.5f, cy = r.centerY() - d * 1.5f;
+                    c.drawCircle(cx, cy, rr, pS); c.drawLine(cx + rr * 0.72f, cy + rr * 0.72f, cx + rr * 1.6f, cy + rr * 1.6f, pS);
+                    pS.setStrokeCap(Paint.Cap.BUTT);
+                    continue;
+                }
+                int k = i - 1;
+                if (k == emojiCat) { pF.setColor((accent & 0x00FFFFFF) | 0x33000000); c.drawRoundRect(r, d * 9, d * 9, pF); }
+                pE.setTextSize(d * 17); pE.setAlpha(k == emojiCat ? 255 : 150);
+                Paint.FontMetrics fm = pE.getFontMetrics();
+                if (!drawE(c, Emoji.TAB_ICONS[k], r.centerX(), r.centerY(), d * 20, k == emojiCat ? 255 : 150))
+                    c.drawText(Emoji.TAB_ICONS[k], r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2, pE);
+            }
+            pE.setAlpha(255);
         }
-        pE.setAlpha(255);
         float top = contentTop(TAB_EMOJI);
         c.save(); c.clipRect(0, top, W, H);
         String[] es = emojis();
-        if (es.length == 0) empty(c, W, top, H, new String[]{"Chưa có emoji dùng gần đây"});
+        if (es.length == 0) empty(c, W, top, H, new String[]{query[TAB_EMOJI] != null ? "Không có emoji khớp “" + query[TAB_EMOJI] + "”" : "Chưa có emoji dùng gần đây"});
         float ec = (W - d * 8) / ecols, y0 = top + d * 4 - scroll[TAB_EMOJI];
         pE.setTextSize(Math.min(ec * 0.62f, d * 28));
         Paint.FontMetrics fm = pE.getFontMetrics();
@@ -431,14 +516,88 @@ final class StickerPanel extends View {
         if (eMore) postInvalidateOnAnimation();
     }
 
+    // ---- hang chip loc thong minh ----
+    private final RectF chipTmp = new RectF();
+    private void addChip(Canvas c, float x, float y0, float y1, String icon, String label, int id, boolean sel, boolean accentFill) {
+        pT.setTextSize(d * 12.5f);
+        float iw = icon != null ? d * 20 : 0, tw = label != null ? pT.measureText(label) : 0;
+        float w = d * 12 + iw + (label != null && icon != null ? d * 4 : 0) + tw + d * 12;
+        float sx = x - chipScroll[tab];
+        RectF r = new RectF(sx, y0, sx + w, y1);
+        cRect.add(r); cId.add(id);
+        if (r.right >= 0 && r.left <= getWidth()) {
+            pF.setColor(accentFill ? accent : sel ? (accent & 0x00FFFFFF) | 0x40000000 : 0x14FFFFFF);
+            c.drawRoundRect(r, r.height() / 2, r.height() / 2, pF);
+            pS.setStrokeWidth(d); pS.setColor(sel ? accent : 0x26FFFFFF); c.drawRoundRect(r, r.height() / 2, r.height() / 2, pS);
+            float cx = r.left + d * 12;
+            if (icon != null) {
+                if (!drawE(c, icon, cx + iw / 2, r.centerY(), d * 17, 255)) {
+                    pE.setTextSize(d * 14); Paint.FontMetrics fm = pE.getFontMetrics();
+                    c.drawText(icon, cx + iw / 2, r.centerY() - (fm.ascent + fm.descent) / 2, pE);
+                }
+                cx += iw + d * 4;
+            }
+            if (label != null) {
+                pT.setColor(accentFill ? 0xFF0B0D11 : sel ? 0xFFFFFFFF : 0xCCE9FCFF);
+                pT.setTextAlign(Paint.Align.LEFT);
+                Paint.FontMetrics fm = pT.getFontMetrics();
+                c.drawText(label, cx, r.centerY() - (fm.ascent + fm.descent) / 2, pT);
+                pT.setTextAlign(Paint.Align.CENTER);
+            }
+        }
+        chipMax = Math.max(chipMax, x + w);
+    }
+
+    private void drawChips(Canvas c, int W) {
+        cRect.clear(); cId.clear(); chipMax = 0;
+        eBudget[0] = 16; eMore = false;
+        float y0 = headerH + d * 5, y1 = headerH + catH - d * 5, x = d * 6, g = d * 6;
+        if (query[tab] != null) {
+            addChip(c, x, y0, y1, "🔍", "“" + query[tab] + "” · " + view.size(), C_SEARCH, true, false);
+            x = cRect.get(cRect.size() - 1).right + chipScroll[tab] + g;
+            addChip(c, x, y0, y1, null, "✕ Bỏ lọc", C_CLEAR, false, false);
+        } else {
+            addChip(c, x, y0, y1, "🔍", "Tìm", C_SEARCH, false, false); x = chipMax + g;
+            if (!smart().frequent(all()).isEmpty()) { addChip(c, x, y0, y1, "⭐", "Hay dùng", F_FREQ, filt[tab] == F_FREQ, false); x = chipMax + g; }
+            addChip(c, x, y0, y1, null, "Tất cả", F_ALL, filt[tab] == F_ALL, false); x = chipMax + g;
+            List<SmartIndex.Topic> ts = smart().topicsFor(all());
+            for (SmartIndex.Topic tp : ts) {
+                int idx = smart().topics.indexOf(tp);
+                addChip(c, x, y0, y1, tp.icon, tp.label, idx, filt[tab] == idx, false); x = chipMax + g;
+            }
+        }
+        chipMax += d * 6;
+        // mo dan 2 dau khi cuon ngang
+        if (chipMax > W) {
+            float cs = chipScroll[tab];
+            if (cs > 1) { pF.setShader(new android.graphics.LinearGradient(0, 0, d * 22, 0, 0xF50B0D11, 0x000B0D11, android.graphics.Shader.TileMode.CLAMP)); c.drawRect(0, headerH, d * 22, headerH + catH, pF); pF.setShader(null); }
+            if (cs < chipMax - W - 1) { pF.setShader(new android.graphics.LinearGradient(W - d * 22, 0, W, 0, 0x000B0D11, 0xF50B0D11, android.graphics.Shader.TileMode.CLAMP)); c.drawRect(W - d * 22, headerH, W, headerH + catH, pF); pF.setShader(null); }
+        }
+        if (eMore) postInvalidateOnAnimation();
+    }
+
+    private int chipAt(float x, float y) {
+        if (y < headerH || y > headerH + catH) return Integer.MIN_VALUE;
+        for (int i = 0; i < cRect.size(); i++) { RectF r = cRect.get(i); if (x >= r.left - d * 3 && x <= r.right + d * 3) return cId.get(i); }
+        return Integer.MIN_VALUE;
+    }
+
     // ---- nhan dan ----
     private int animSlots;
     private void drawStickers(Canvas c, int W, int H) {
         animSlots = 0;
         List<File> items = grid();
-        float top = headerH + d * 4 - scroll[tab];
+        float ct = contentTop(tab);
+        c.save(); c.clipRect(0, ct, W, H);
+        float top = ct + d * 4 - scroll[tab];
+        int off = showPlus() ? 1 : 0;
+        if (items.isEmpty() && off == 0) {
+            empty(c, W, ct, H, query[tab] != null
+                ? new String[]{"Không có ảnh nào khớp “" + query[tab] + "”.", "Nhấn giữ một ảnh → 🏷 để gắn từ khoá cho nó."}
+                : filt[tab] == F_FREQ ? new String[]{"Chưa có ảnh hay dùng — gửi vài ảnh là có."} : new String[]{"Chưa có ảnh nào trong chủ đề này."});
+        }
         // o dau tien: dau cong
-        if (top + cell > headerH) {
+        if (off == 1 && top + cell > ct) {
             RectF pr = new RectF(d * 4 + d * 3, top + d * 3, d * 4 + cell - d * 3, top + cell - d * 3);
             pF.setColor(downItem == PLUS ? 0x33FFFFFF : 0x0FFFFFFF); c.drawRoundRect(pr, d * 12, d * 12, pF);
             pS.setColor((accent & 0x00FFFFFF) | 0x88000000); pS.setStrokeWidth(d * 1.4f);
@@ -452,9 +611,9 @@ final class StickerPanel extends View {
             c.drawText(tab == TAB_GIF ? "Thêm GIF" : "Tạo nhãn", pr.centerX(), pr.centerY() + pc + d * 10, pT);
         }
         for (int i = 0; i < items.size(); i++) {
-            int r = (i + 1) / cols, col = (i + 1) % cols;
+            int r = (i + off) / cols, col = (i + off) % cols;
             float x = d * 4 + col * cell, y = top + r * cell;
-            if (y + cell < headerH || y > H) {
+            if (y + cell < ct || y > H) {
                 Object o = cache.get(ckey(items.get(i)));
                 if (o instanceof Animatable) ((Animatable) o).stop();
                 continue;
@@ -481,26 +640,26 @@ final class StickerPanel extends View {
                 pS.setColor(0x33FFFFFF); pS.setStrokeWidth(d * 2); c.drawCircle(cr.centerX(), cr.centerY(), d * 7, pS);
                 postInvalidateDelayed(600);   // chi kiem lai cham, khong ve lien tuc
             }
-            String e = StickerStore.ext(items.get(i).getName());
-            if (!e.equals("png")) {
-                pT.setTextSize(d * 8.5f); float bw = d * 26;
-                RectF badge = new RectF(cr.right - bw - d * 4, cr.bottom - d * 15, cr.right - d * 4, cr.bottom - d * 4);
-                pF.setColor(0xCC000000); c.drawRoundRect(badge, d * 5, d * 5, pF);
-                pT.setColor(accent); c.drawText(e.equals("gif") ? "GIF" : "WEBP", badge.centerX(), badge.bottom - d * 3.2f, pT);
-            }
-            if (delIndex == i) {   // nhan giu: Sua (anh tinh) + Xoa
-                pF.setColor(0xB3000000); c.drawRoundRect(cr, d * 12, d * 12, pF);
+            if (delIndex == i) {   // nhan giu: Gan tu khoa + Sua (anh tinh) + Xoa
+                pF.setColor(0xC8000000); c.drawRoundRect(cr, d * 12, d * 12, pF);
                 boolean ed = editable(items.get(i));
-                float rr = Math.min(d * 15, cr.width() * 0.2f), cy = cr.centerY();
-                if (ed) { sEdit.set(cr.centerX() - rr * 2.3f - rr, cy - rr, cr.centerX() - rr * 2.3f + rr, cy + rr); sDel.set(cr.centerX() + rr * 2.3f - rr, cy - rr, cr.centerX() + rr * 2.3f + rr, cy + rr); }
-                else { sEdit.setEmpty(); sDel.set(cr.centerX() - rr, cy - rr, cr.centerX() + rr, cy + rr); }
-                pT.setTextSize(rr * 1.1f); pT.setColor(0xFFFFFFFF);
-                if (ed) { pF.setColor(0xFF2A6CFF); c.drawOval(sEdit, pF); c.drawText("✎", sEdit.centerX(), sEdit.centerY() + rr * 0.4f, pT); }
-                pF.setColor(0xFFFF3B5C); c.drawOval(sDel, pF); c.drawText("✕", sDel.centerX(), sDel.centerY() + rr * 0.4f, pT);
-                pT.setTextSize(d * 9.5f); pT.setColor(0xCCFFFFFF);
-                c.drawText(ed ? "Sửa       Xoá" : "Xoá", cr.centerX(), cr.bottom - d * 7, pT);
+                int n = ed ? 3 : 2;
+                float rr = Math.min(d * 13, cr.width() / (n * 2.6f)), cy = cr.centerY() - d * 4, step = cr.width() / n;
+                sTag.set(cr.left + step * 0.5f - rr, cy - rr, cr.left + step * 0.5f + rr, cy + rr);
+                if (ed) sEdit.set(cr.left + step * 1.5f - rr, cy - rr, cr.left + step * 1.5f + rr, cy + rr); else sEdit.setEmpty();
+                float dx = cr.left + step * (n - 0.5f);
+                sDel.set(dx - rr, cy - rr, dx + rr, cy + rr);
+                pT.setTextSize(rr * 1.05f); pT.setColor(0xFFFFFFFF);
+                pF.setColor(0xFF7A5CFF); c.drawOval(sTag, pF); c.drawText("#", sTag.centerX(), sTag.centerY() + rr * 0.38f, pT);
+                if (ed) { pF.setColor(0xFF2A6CFF); c.drawOval(sEdit, pF); c.drawText("✎", sEdit.centerX(), sEdit.centerY() + rr * 0.38f, pT); }
+                pF.setColor(0xFFFF3B5C); c.drawOval(sDel, pF); c.drawText("✕", sDel.centerX(), sDel.centerY() + rr * 0.38f, pT);
+                pT.setTextSize(d * 8.5f); pT.setColor(0xCCFFFFFF);
+                c.drawText("Từ khoá", sTag.centerX(), sTag.bottom + d * 11, pT);
+                if (ed) c.drawText("Sửa", sEdit.centerX(), sEdit.bottom + d * 11, pT);
+                c.drawText("Xoá", sDel.centerX(), sDel.bottom + d * 11, pT);
             }
         }
+        c.restore();
     }
 
     // ---- bang ghim: luoi o kieu Gboard ----
@@ -628,10 +787,13 @@ final class StickerPanel extends View {
         if (y < headerH) return -1;
         if (isGrid(tab)) {
             List<File> items = grid();
-            int col = (int) ((x - d * 4) / cell), r = (int) ((y - headerH - d * 4 + scroll[tab]) / cell);
+            float ct = contentTop(tab);
+            if (y < ct) return -1;
+            int col = (int) ((x - d * 4) / cell), r = (int) ((y - ct - d * 4 + scroll[tab]) / cell);
             if (col < 0 || col >= cols || r < 0) return -1;
-            int s = r * cols + col; if (s == 0) return PLUS;
-            return s - 1 < items.size() ? s - 1 : -1;
+            int s = r * cols + col, off = showPlus() ? 1 : 0;
+            if (off == 1 && s == 0) return PLUS;
+            return s - off < items.size() ? s - off : -1;
         }
         int col = (int) ((x - d * 4) / cw()), row = (int) ((y - headerH - d * 4 + scroll[TAB_CLIP]) / clipRowH);
         if (col < 0 || col >= ccols() || row < 0) return -1;
@@ -639,21 +801,41 @@ final class StickerPanel extends View {
         return i < clips.size() ? i : -1;
     }
 
+    /** hang danh muc emoji: chi so danh muc; -1 = khong phai danh muc (o tim/chip xu ly rieng) */
     private int catAt(float x, float y) {
-        if (tab != TAB_EMOJI || y < headerH || y > headerH + catH) return -1;
-        int n = Emoji.TAB_ICONS.length;
+        if (tab != TAB_EMOJI || query[TAB_EMOJI] != null || y < headerH || y > headerH + catH) return -1;
+        int n = Emoji.TAB_ICONS.length + 1;
         int i = (int) ((x - d * 4) / ((getWidth() - d * 8) / n));
-        return i >= 0 && i < n ? i : -1;
+        return i >= 1 && i < n ? i - 1 : -1;
+    }
+
+    // cuon co quan tinh (vuot nhanh troi tiep nhu Gboard)
+    private android.view.VelocityTracker vt;
+    private final android.widget.OverScroller flinger = new android.widget.OverScroller(getContext());
+    private int flingTab = -1;
+    private float lastX;
+    private int downChip = Integer.MIN_VALUE;
+
+    @Override public void computeScroll() {
+        if (flingTab >= 0 && flinger.computeScrollOffset()) {
+            scroll[flingTab] = Math.max(0, Math.min(maxScroll(flingTab), flinger.getCurrY()));
+            postInvalidateOnAnimation();
+        } else flingTab = -1;
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         float x = e.getX(), y = e.getY();
+        if (vt == null) vt = android.view.VelocityTracker.obtain();
+        vt.addMovement(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                downX = x; downY = y; lastY = y; dragging = false; longFired = false; downItem = -1;
+                if (!flinger.isFinished()) flinger.forceFinished(true);
+                flingTab = -1;
+                downX = x; downY = y; lastY = y; lastX = x; dragging = false; chipDrag = false; longFired = false; downItem = -1;
                 downBtn = headerAt(x, y);
+                downChip = downBtn < 0 && (tab == TAB_EMOJI || isGrid(tab)) ? chipAt(x, y) : Integer.MIN_VALUE;
                 if (downBtn == H_DEL && listener != null) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); listener.onPanelDelete(); postDelayed(repeatDel, 400); }
-                else if (downBtn < 0 && catAt(x, y) < 0) {
+                else if (downBtn < 0 && catAt(x, y) < 0 && !(y >= headerH && y <= headerH + catH && (tab == TAB_EMOJI || isGrid(tab)))) {
                     if (menuIndex >= 0 && tab == TAB_CLIP) { invalidate(); return true; }
                     downItem = itemAt(x, y);
                     sendDown = tab == TAB_CLIP && downItem >= 0 && sendRect(clipRect(downItem)).contains(x, y) ? downItem : -1;
@@ -662,21 +844,50 @@ final class StickerPanel extends View {
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (!dragging && Math.abs(y - downY) > d * 8 && downBtn < 0) { dragging = true; removeCallbacks(longPress); downItem = -1; sendDown = -1; }
-                if (dragging) { scroll[tab] = Math.max(0, Math.min(maxScroll(tab), scroll[tab] - (y - lastY))); invalidate(); }
-                lastY = y;
+                boolean inChips = downY >= headerH && downY <= headerH + catH && isGrid(tab);
+                if (!chipDrag && !dragging && inChips && Math.abs(x - downX) > d * 8) { chipDrag = true; downChip = Integer.MIN_VALUE; }
+                if (chipDrag) { chipScroll[tab] = Math.max(0, Math.min(Math.max(0, chipMax - getWidth()), chipScroll[tab] - (x - lastX))); invalidate(); }
+                else {
+                    if (!dragging && Math.abs(y - downY) > d * 8 && downBtn < 0) { dragging = true; removeCallbacks(longPress); downItem = -1; sendDown = -1; downChip = Integer.MIN_VALUE; }
+                    if (dragging) { scroll[tab] = Math.max(0, Math.min(maxScroll(tab), scroll[tab] - (y - lastY))); invalidate(); }
+                }
+                lastY = y; lastX = x;
                 return true;
             case MotionEvent.ACTION_UP:
                 removeCallbacks(longPress); removeCallbacks(repeatDel);
-                if (!dragging && !longFired) tap(x, y);
-                downBtn = -1; downItem = -1; dragging = false; sendDown = -1;
+                if (dragging && vt != null) {
+                    vt.computeCurrentVelocity(1000);
+                    float vy = -vt.getYVelocity();
+                    if (Math.abs(vy) > d * 300) {
+                        flingTab = tab;
+                        flinger.fling(0, (int) scroll[tab], 0, (int) vy, 0, 0, 0, (int) maxScroll(tab));
+                        postInvalidateOnAnimation();
+                    }
+                }
+                if (!dragging && !chipDrag && !longFired) {
+                    if (downChip != Integer.MIN_VALUE && chipAt(x, y) == downChip) chipTap(downChip);
+                    else tap(x, y);
+                }
+                downBtn = -1; downItem = -1; dragging = false; chipDrag = false; sendDown = -1; downChip = Integer.MIN_VALUE;
+                if (vt != null) { vt.recycle(); vt = null; }
                 invalidate();
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                removeCallbacks(longPress); removeCallbacks(repeatDel); downBtn = -1; downItem = -1; dragging = false; sendDown = -1; invalidate();
+                removeCallbacks(longPress); removeCallbacks(repeatDel); downBtn = -1; downItem = -1; dragging = false; chipDrag = false; sendDown = -1; downChip = Integer.MIN_VALUE;
+                if (vt != null) { vt.recycle(); vt = null; }
+                invalidate();
                 return true;
         }
         return true;
+    }
+
+    private void chipTap(int id) {
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (id == C_SEARCH) { if (listener != null) listener.onPanelSearch(tab); return; }
+        if (id == C_CLEAR) { setQuery(tab, null); rebuildView(); invalidate(); return; }
+        if (!isGrid(tab)) return;
+        filt[tab] = id; filtSet[tab] = true; scroll[tab] = 0; delIndex = -1;
+        rebuildView(); invalidate();
     }
 
     private void tap(float x, float y) {
@@ -699,7 +910,8 @@ final class StickerPanel extends View {
             if (delIndex >= 0) {
                 if (it == delIndex) {
                     File f = items.get(it);
-                    if (sDel.contains(x, y)) { cache.remove(ckey(f)); f.delete(); reload(); }
+                    if (sDel.contains(x, y)) { cache.remove(ckey(f)); smart().forget(f); f.delete(); reload(); }
+                    else if (sTag.contains(x, y) && listener != null) { delIndex = -1; listener.onPanelTag(f); }
                     else if (!sEdit.isEmpty() && sEdit.contains(x, y) && listener != null) { delIndex = -1; listener.onStickerEdit(f); }
                     else delIndex = -1;
                 }
