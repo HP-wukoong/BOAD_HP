@@ -1,9 +1,9 @@
 {
-  "versionCode": 58,
-  "versionName": "3.8.0",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.8.0.apk",
-  "sha256": "649b49ecc38cf456bc72ff78c7bf83a6dcdfa8b9272d45ef03f7233d8c220e49",
-  "notes": "Bộ não tiếng Việt: tự thêm dấu theo ngữ cảnh, đoán từ 3 âm tiết, mô hình nơ-ron offline",
+  "versionCode": 59,
+  "versionName": "3.8.1",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.8.1.apk",
+  "sha256": "17af9aaaec63aa66f5eb133b83199933c7a81ef781c73c1fde190c67a61e0c98",
+  "notes": "Hàng phím dưới liền mạch với nền bàn phím",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

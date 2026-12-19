@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.8.1
+- Hàng phím dưới (khi đã tự chỉnh) không còn tách biệt: thay khay nền trơn bằng đúng nền gốc của bàn phím (giữ 2 tấm giáp bên, ray kim loại, hoạ tiết máy), chỉ xoá 3 khung in sẵn ở giữa; mỗi phím vẫn mang khung riêng + icon riêng đặt trên nền.
+
 ## v3.8.0 — Bộ não tiếng Việt mới (offline)
 - Mô hình ngôn ngữ 3 âm tiết (Phương án A, 12 MB) học từ 291 triệu âm tiết Wikipedia / Wikisource / Wikiquote / Wikivoyage / Wikibooks tiếng Việt (CC BY-SA 4.0), có ưu tiên từ ngữ nhắn tin hằng ngày.
 - Tự thêm dấu theo ngữ cảnh khi gõ liền không dấu: "mai minh di choi nhe" → "mai mình đi chơi nhé"; từ gõ sau tự sửa lại 1–4 từ gõ trước (Viterbi). Đo trên câu nhắn tin mẫu: ~96% từ đúng; trên văn bản lạ (chưa học): ~92%.
