@@ -42,13 +42,99 @@ public class SettingsActivity extends Activity {
     private Typeface lex, tech;
     private int acc;
 
-    static final int RQ_BACKUP = 7101, RQ_RESTORE = 7102;
+    static final int RQ_BACKUP = 7101, RQ_RESTORE = 7102, RQ_FONT = 7103;
+
+    // ---- chon font chu tren phim ----
+    private LinearLayout fontBox;
+
+    private void buildFonts() {
+        fontBox.removeAllViews();
+        String cur = sp.getString("key_font", "");
+        fontBox.addView(fontRow("Mặc định của giao diện", null, "", cur));
+        for (String[] f : KeyFonts.BUILTIN) {
+            Typeface t = KeyFonts.load(this, "a:" + f[1]);
+            fontBox.addView(fontRow(f[0], t, "a:" + f[1], cur));
+        }
+        for (java.io.File f : KeyFonts.userFonts(this)) {
+            Typeface t = null; try { t = Typeface.createFromFile(f); } catch (Throwable ignored) { }
+            fontBox.addView(fontRow(KeyFonts.display(f.getName()) + "  (của bạn)", t, "f:" + f.getName(), cur));
+        }
+        fontBox.addView(secondary("＋ Thêm font từ máy (.ttf / .otf)", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
+            Intent it = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"font/ttf", "font/otf", "application/x-font-ttf", "application/x-font-otf", "application/font-sfnt", "application/octet-stream"});
+            try { startActivityForResult(it, RQ_FONT); } catch (Throwable t) { toast("Máy không hỗ trợ chọn file"); }
+        }}), full(6));
+        fontBox.addView(tv("Font nhập vào chỉ lưu trong máy bạn. Chữ và số luôn được thu phóng cho vừa trong ô phím. Nhấn giữ font của bạn để xoá.", 11, SUB, false));
+    }
+
+    private View fontRow(String name, Typeface t, final String val, String cur) {
+        final boolean on = val.equals(cur);
+        LinearLayout r = hrow();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(12), dp(10), dp(12), dp(10));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(dp(12)); bg.setColor(on ? 0x2639FF8E : 0x0FFFFFFF); bg.setStroke(dp(1), on ? 0xFF39FF8E : 0x22FFFFFF);
+        r.setBackground(bg);
+        TextView a = new TextView(this);
+        a.setText(name); a.setTextSize(13); a.setTextColor(on ? 0xFF39FF8E : 0xFFE9FCFF);
+        if (lex != null) a.setTypeface(lex);
+        r.addView(a, weight(0));
+        TextView s = new TextView(this);
+        s.setText("Aa Ăê Ơư 123"); s.setTextSize(19); s.setTextColor(0xFFFFFFFF); s.setSingleLine(true);
+        if (t != null) s.setTypeface(t);
+        r.addView(s, new LinearLayout.LayoutParams(-2, -2));
+        r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            sp.edit().putString("key_font", val).apply();
+            buildFonts();
+            toast(val.length() == 0 ? "Dùng font mặc định" : "Đã đổi font chữ trên phím");
+        }});
+        if (val.startsWith("f:")) r.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
+            java.io.File f = new java.io.File(KeyFonts.dir(SettingsActivity.this), val.substring(2));
+            f.delete();
+            if (val.equals(sp.getString("key_font", ""))) sp.edit().putString("key_font", "").apply();
+            buildFonts(); toast("Đã xoá font");
+            return true;
+        }});
+        LinearLayout wrap = new LinearLayout(this); wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.addView(r, full(5));
+        return wrap;
+    }
+
+    private void importFont(final android.net.Uri u) {
+        new Thread(new Runnable() { public void run() {
+            String msg; boolean ok = false; String val = null;
+            try {
+                String name = "font.ttf";
+                android.database.Cursor c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null);
+                if (c != null) try { if (c.moveToFirst() && c.getString(0) != null) name = c.getString(0); } finally { c.close(); }
+                name = name.replaceAll("[^A-Za-z0-9 ._()\\-]", "_");
+                String low = name.toLowerCase(java.util.Locale.ROOT);
+                if (!low.endsWith(".ttf") && !low.endsWith(".otf")) name = name + ".ttf";
+                java.io.InputStream in = getContentResolver().openInputStream(u);
+                byte[] b = StickerStore.readAll(in);
+                if (b.length < 1000 || b.length > 30 * 1024 * 1024) throw new Exception("File không phải font");
+                java.io.File f = new java.io.File(KeyFonts.dir(SettingsActivity.this), name);
+                java.io.FileOutputStream o = new java.io.FileOutputStream(f); o.write(b); o.close();
+                Typeface t = null; try { t = Typeface.createFromFile(f); } catch (Throwable ignored) { }
+                if (t == null || t == Typeface.DEFAULT) { f.delete(); throw new Exception("Không đọc được font này"); }
+                String cov = KeyFonts.coverage(t);
+                val = "f:" + name; ok = true;
+                msg = "Đã thêm font " + KeyFonts.display(name) + (cov != null ? " — lưu ý: " + cov : "");
+            } catch (Throwable t) { msg = "Thêm font lỗi: " + t.getMessage(); }
+            final String m = msg; final boolean done = ok; final String v = val;
+            runOnUiThread(new Runnable() { public void run() {
+                if (done) sp.edit().putString("key_font", v).apply();
+                buildFonts(); toast(m);
+            }});
+        }}).start();
+    }
     private void toast(String s) { android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show(); }
 
     @Override protected void onActivityResult(int rq, int rc, final Intent data) {
         super.onActivityResult(rq, rc, data);
         if (rc != RESULT_OK || data == null || data.getData() == null) return;
         final android.net.Uri u = data.getData();
+        if (rq == RQ_FONT) { importFont(u); return; }
         if (rq == RQ_BACKUP) {
             new Thread(new Runnable() { public void run() {
                 String msg;
@@ -288,6 +374,10 @@ public class SettingsActivity extends Activity {
         k.addView(toggle("Hiện vệt vuốt phát sáng", "swipetrail", true));
         k.addView(toggle("Vùng chạm thích ứng — tự học chỗ bạn hay bấm lệch để bấm trúng phím hơn", "touch_adapt", true));
         k.addView(tv("Mẹo: giữ yên một phím bất kỳ 3 giây để chỉnh bố cục: kéo vạch ‖ đổi độ rộng phím ở mọi hàng, kéo ⇕ đổi chiều cao từng hàng, kéo phím hàng dưới để đổi chỗ.", 12, SUB, false));
+        k.addView(sub("Font chữ trên phím"));
+        fontBox = new LinearLayout(this); fontBox.setOrientation(LinearLayout.VERTICAL);
+        k.addView(fontBox, full(4));
+        buildFonts();
         k.addView(choice("Chế độ một tay", "onehand", new String[]{"Tắt", "Bên trái", "Bên phải"}, 0));
         k.addView(toggle("Bàn phím nổi (nút ⧉ trên thanh công cụ để bật nhanh)", "floating", false));
         k.addView(secondary("Đặt lại chiều cao & vị trí", new SkUi.Button.OnTap() { public void tap(SkUi.Button b) {
@@ -391,6 +481,7 @@ public class SettingsActivity extends Activity {
         tr.addView(tv("Mẹo: vuốt phím cách để di chuyển con trỏ · vuốt trái ⌫ xoá cả từ · giữ dấu phẩy mở emoji · giữ 🌐 hoặc phím cách để đổi bàn phím.", 12, SUB, false));
         root.addView(tv("Nút & hiệu ứng: Sakuga VFX (MIT) — Justin Finkelman", 11, 0x66FFFFFF, false));
         root.addView(tv("Emoji 3D: Fluent Emoji © Microsoft (MIT)", 11, 0x66FFFFFF, false));
+        root.addView(tv("Font phím: Roboto, Playfair Display, Dancing Script, Pacifico, Lobster, Great Vibes, Pecita — SIL Open Font License", 11, 0x66FFFFFF, false));
         root.addView(tv("Dữ liệu ngôn ngữ: học từ Wikipedia, Wikisource, Wikiquote, Wikivoyage, Wikibooks tiếng Việt — CC BY-SA 4.0", 11, 0x66FFFFFF, false));
         setContentView(frame);
         root.requestFocus();

@@ -1,9 +1,9 @@
 {
-  "versionCode": 64,
-  "versionName": "3.9.3",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.9.3.apk",
-  "sha256": "706c0f3046e779edb0f4123b8d00582bb0f47fd1e8cdd511e0f6026fb6c8c18c",
-  "notes": "Đổi đúng vị trí khung phẩy/chấm",
+  "versionCode": 65,
+  "versionName": "3.10.0",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.10.0.apk",
+  "sha256": "e8e3c65672b4202cf826f43a09a98da69d828a6a0f8c1cb4a01288786825aea1",
+  "notes": "Chọn font chữ trên phím + thêm font từ máy",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

@@ -320,7 +320,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
-        if (kv != null) { kv.loadTouchModel(); if (kv.isBotEdit()) kv.cancelBotEdit(); }
+        if (kv != null) { kv.loadTouchModel(); if (kv.isBotEdit()) kv.cancelBotEdit(); kv.setKeyFont(KeyFonts.current(this)); }
         Emoji.use3d = Prefs.sp(this).getBoolean("emoji_3d", true);
         super.onStartInputView(info, restarting);
         cancelOutsideHide();

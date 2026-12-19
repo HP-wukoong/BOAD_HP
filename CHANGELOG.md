@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## v3.10.0 — Chọn font chữ trên phím
+- Cài đặt → Bàn phím → "Font chữ trên phím": Mặc định, Roboto, Playfair Display, Dancing Script, Pacifico, Lobster, Great Vibes, Pecita (đều đủ tiếng Việt, giấy phép mở OFL), có dòng xem trước "Aa Ăê Ơư 123" bằng chính font đó.
+- Nút "＋ Thêm font từ máy (.ttf / .otf)": chép font của bạn vào app (ví dụ các font SVN-/1FTV bạn đã có), tự kiểm tra font có đủ chữ Việt + số không; nhấn giữ để xoá.
+- Chữ và số luôn vừa khít trong ô phím với mọi font: đo nét chữ thật rồi thu phóng (≤58% ngang, ≤46% dọc), căn giữa theo nét chữ nên font viết tay có đuôi dài vẫn nằm gọn; giữ hiệu ứng phát sáng xanh / vàng khi nhấn.
+
 ## v3.9.3
 - Đổi lại vị trí 2 khung theo đúng chỉ dẫn: khung "THE LEFT" (vạch vàng bên trái) cho dấu phẩy; khung còn lại cho dấu chấm, chữ lật ngược được viết lại thành "THE RIGHT".
 

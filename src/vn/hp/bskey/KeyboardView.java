@@ -1471,6 +1471,38 @@ public class KeyboardView extends View {
     }
     private final Rect s9src = new Rect();
 
+    // ================= font chu tren phim do nguoi dung chon =================
+    private Typeface keyFont;
+    public void setKeyFont(Typeface tf) { keyFont = tf; fitCache.clear(); invalidate(); }
+    private final Rect fitB = new Rect();
+    private final java.util.HashMap<String, float[]> fitCache = new java.util.HashMap<String, float[]>();
+
+    /**
+     * Ve 1-2 ky tu bang font tuy chon, do dung khung net that cua chu (getTextBounds) roi thu phong cho vua
+     * ~58% ngang / ~46% doc cua phim va can giua theo net chu (font viet tay co duoi dai van nam gon trong o).
+     */
+    private void fitChar(Canvas cv, String l, RectF r, Typeface tf, int color, int glowC) {
+        pText.setTypeface(tf);
+        float[] m = fitCache.get(l);
+        if (m == null) {
+            pText.setTextSize(100f);
+            pText.getTextBounds(l, 0, l.length(), fitB);
+            m = new float[]{Math.max(1, fitB.width()), Math.max(1, fitB.height()), fitB.left, fitB.top, pText.measureText(l)};
+            fitCache.put(l, m);
+        }
+        float sz = 100f * Math.min(r.width() * 0.58f / m[0], r.height() * 0.46f / m[1]);
+        sz = Math.min(sz, 100f * r.height() * 0.62f / Math.max(m[1], 60f));   // khong de chu nho (dau cham) phong qua to
+        float k = sz / 100f;
+        pText.setTextSize(sz);
+        pText.setTextAlign(Paint.Align.LEFT);
+        pText.setColor(color);
+        if (glowC != 0) pText.setShadowLayer(Math.max(1f, sz * 0.09f), 0, 0, glowC);
+        float x = r.centerX() - (m[2] + m[0] / 2f) * k, y = r.centerY() + r.height() * 0.04f - (m[3] + m[1] / 2f) * k;
+        cv.drawText(l, x, y, pText);
+        pText.clearShadowLayer();
+        pText.setTextAlign(Paint.Align.CENTER);
+    }
+
     private PorterDuffColorFilter yellow;
 
     /** ve bieu tuong anh giu ti le, toi da fw x fh phan cua o phim, can giua */
@@ -1558,6 +1590,13 @@ public class KeyboardView extends View {
         }
         String l = kk.label;
         if (letters && kk.code > 0 && Character.isLetter((char) kk.code) && shift > 0) l = l.toUpperCase();
+        if (keyFont != null && !kk.func && l.length() <= 2) {   // font nguoi dung chon: chu vua khit trong o
+            boolean dn0 = kk.down;
+            fitChar(cv, l, r, keyFont, Fx.alpha(dn0 ? 0xFFFFD23C : 0xFF7DF09E, labelAlpha), Fx.alpha(dn0 ? 0xFFFFB020 : 0xFF2FD873, 0.55f * labelAlpha));
+            if (kk.hint != null) { pSmall.setTypeface(fontLex); pSmall.setTextSize(dp(8.5f)); pSmall.setColor(Fx.alpha(cHint, labelAlpha)); cv.drawText(kk.hint, r.right - dp(8), r.top + dp(12), pSmall);
+                if (kk.hint2 != null) cv.drawText(kk.hint2, r.left + dp(8), r.top + dp(12), pSmall); }
+            return;
+        }
         // man doc: giu bo chu anh AKUMA goc (nhu 2.7.4)
         Bitmap g = land() ? null : skin.glyph(l);
         if (g != null) {
@@ -1973,7 +2012,8 @@ public class KeyboardView extends View {
         float ts = kk.func && l.length() > 1 ? dp(14) : (mode == M_NUM && !kk.func ? dp(26) : dp(23));
         int lc = (bs() && kk.down && !kk.func) ? 0xFFFFD23C : ink;
         if (labelAlpha < 1f) lc = Fx.alpha(lc, labelAlpha);
-        centerText(cv, l, cx, cy, ts, kk.func && l.length() > 1 ? fontTech : (kk.func ? fontBold : font), lc, labelAlpha > 0.6f);
+        if (keyFont != null && !kk.func && l.length() <= 2) fitChar(cv, l, kk.r, keyFont, lc, labelAlpha > 0.6f ? Fx.alpha(lc, 0.45f) : 0);
+        else centerText(cv, l, cx, cy, ts, kk.func && l.length() > 1 ? fontTech : (kk.func ? fontBold : font), lc, labelAlpha > 0.6f);
         if (kk.hint != null) {
             pSmall.setTypeface(font); pSmall.setTextSize(dp(9)); pSmall.setColor(cHint);
             cv.drawText(kk.hint, kk.r.right - dp(8), kk.r.top + dp(12), pSmall);
