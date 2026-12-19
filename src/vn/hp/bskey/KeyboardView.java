@@ -1200,9 +1200,11 @@ public class KeyboardView extends View {
             }
             if (orig != null) bmp(cv, orig, r, 255);
             if (t > 0 && !kk.func) bmp(cv, "key_p.webp", r, (int) (255 * t));
-        } else if (kk.free) {   // khung rieng cua phim hang duoi (co gian 9 manh: goc vat giu nguyen)
+        } else if (kk.free) {
+            // phay / SPACE / cham: khung rieng co gian 9 manh. Cac phim hai ben (nhan dan, #+=, 123, VI, Enter)
+            // nam tren tam giap lien khoi voi Shift / Xoa cua anh nen -> khong ve khung rieng, chi dat icon len
             if (kk.code == K_SPACE) slice9(cv, skin.get("f_space.webp"), r, 78, 44, 78, 44);
-            else slice9(cv, skin.get("f_small.webp"), r, 14, 28, 30, 30);
+            else if (kk.code == ',' || kk.code == '.') slice9(cv, skin.get("f_small.webp"), r, 14, 28, 30, 30);
         } else {
             slice3(cv, skin.get(t > 0.05f && !kk.func ? "key_p.webp" : "key.webp"), r, 255);
         }

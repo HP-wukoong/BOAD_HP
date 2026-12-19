@@ -1,9 +1,9 @@
 {
-  "versionCode": 59,
-  "versionName": "3.8.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.8.1.apk",
-  "sha256": "17af9aaaec63aa66f5eb133b83199933c7a81ef781c73c1fde190c67a61e0c98",
-  "notes": "Hàng phím dưới liền mạch với nền bàn phím",
+  "versionCode": 60,
+  "versionName": "3.8.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.8.2.apk",
+  "sha256": "c01e61dc3ec72af919cbf0c52d286a4a2cc113faa20de86d5e4193aec79c96a1",
+  "notes": "Cụm nút hai bên hàng dưới liền khối",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",

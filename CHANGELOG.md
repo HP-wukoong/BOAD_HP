@@ -1,5 +1,8 @@
 # Nhật ký thay đổi
 
+## v3.8.2
+- Hàng dưới (khi đã tự chỉnh): 2 cụm hai bên trở lại liền khối như thiết kế gốc — Shift + nút 1 + nút 2 (trái) và Xoá + nút 3 + Enter (phải) nằm chung tấm giáp của ảnh nền, không còn vẽ khung rời cho từng nút. Chỉ dấu phẩy, SPACE, dấu chấm mang khung riêng.
+
 ## v3.8.1
 - Hàng phím dưới (khi đã tự chỉnh) không còn tách biệt: thay khay nền trơn bằng đúng nền gốc của bàn phím (giữ 2 tấm giáp bên, ray kim loại, hoạ tiết máy), chỉ xoá 3 khung in sẵn ở giữa; mỗi phím vẫn mang khung riêng + icon riêng đặt trên nền.
 
