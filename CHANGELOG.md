@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## v3.8.0 — Bộ não tiếng Việt mới (offline)
+- Mô hình ngôn ngữ 3 âm tiết (Phương án A, 12 MB) học từ 291 triệu âm tiết Wikipedia / Wikisource / Wikiquote / Wikivoyage / Wikibooks tiếng Việt (CC BY-SA 4.0), có ưu tiên từ ngữ nhắn tin hằng ngày.
+- Tự thêm dấu theo ngữ cảnh khi gõ liền không dấu: "mai minh di choi nhe" → "mai mình đi chơi nhé"; từ gõ sau tự sửa lại 1–4 từ gõ trước (Viterbi). Đo trên câu nhắn tin mẫu: ~96% từ đúng; trên văn bản lạ (chưa học): ~92%.
+- Mô hình nơ-ron nhỏ (GRU 2 chiều, 3,6 MB, chạy offline) đọc cả câu để chấm điểm từng cách đặt dấu, kết hợp với mô hình 3 âm tiết.
+- Đoán từ tiếp theo theo 2 từ trước (kể cả đầu câu); gợi ý khi gõ được xếp theo độ hợp ngữ cảnh.
+- Gõ có dấu như bình thường thì không bị can thiệp; xoá ngay sau khi tự sửa để hoàn tác như cũ.
+
 ## v3.7.0 — Hàng phím dưới tự chỉnh + vùng chạm thích ứng
 - Giữ yên một phím ở hàng dưới cùng 3 giây → chế độ chỉnh (phím lắc nhẹ): kéo phím để đổi chỗ, kéo vạch ‖ giữa 2 phím để đổi độ rộng, kéo ⇕ ở mép trên để đổi chiều cao cả hàng. Nút Huỷ / ↺ Mặc định / ✓ Xong. Màn dọc và ngang lưu riêng, có trong file sao lưu.
 - Giao diện AKUMA: khi đã chỉnh, mỗi phím mang khung riêng co giãn 9 mảnh (giữ nguyên góc vát), icon phóng theo phím và giữ đúng tỉ lệ; khay nền phía dưới được làm sạch để không lệch với khung in sẵn.

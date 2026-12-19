@@ -25,6 +25,8 @@ public final class Lexicon {
     final HashMap<String, String[]> viNext = new HashMap<String, String[]>();
     String[] enSorted = new String[0];
     boolean modern;
+    /** mo hinh 3 am tiet (null neu thieu file) */
+    NgramLM lm;
 
     public static Lexicon get() { return instance; }
 
@@ -95,6 +97,12 @@ public final class Lexicon {
         r.close();
         enSorted = el.toArray(new String[0]);
         Arrays.sort(enSorted);
+        try {
+            NgramLM m = new NgramLM(c.open("vi_lm.bin"), modernTone ? norm : null);
+            m.setChatPrior(vi);
+            try { m.nn = new NeuralDiac(c.open("vi_nn.bin")); } catch (Throwable ignored) { }
+            lm = m;
+        } catch (Throwable ignored) { }
     }
 
     // ---------------- tien ich ----------------
@@ -140,9 +148,13 @@ public final class Lexicon {
     }
     private static List<String> words(ArrayList<Cand> l) { List<String> r = new ArrayList<String>(); for (Cand c : l) r.add(c.w); return r; }
 
+    /** tu dung truoc tu dung truoc (cho mo hinh 3 am tiet); BsIME dat moi khi doi ngu canh */
+    volatile String prev2 = "";
+
     float nextBoost(String prev, String w, boolean vietnamese, UserDict ud) {
-        if (prev == null || prev.length() == 0) return 0;
         float b = 0;
+        if (vietnamese && lm != null) b += Math.min(6f, lm.ctxGain(prev2, prev, w.toLowerCase(Locale.ROOT)) * 0.8f);
+        if (prev == null || prev.length() == 0) return b;
         if (ud != null) b += Math.min(6, ud.bigram(prev, w) * 2f);
         if (vietnamese) {
             String[] nx = viNext.get(prev);
@@ -244,6 +256,10 @@ public final class Lexicon {
         if (ud != null && ud.count(lw) >= 2) return null;
         if (vietnamese) {
             if (vi.containsKey(lw)) return null;
+            if (addTones && !hasMarks(lw) && lm != null && !en.containsKey(lw)) {
+                Object[] rr = lm.restore(prev2, prev, lw);
+                if (rr != null && !lw.equals(rr[0])) return (String) rr[0];
+            }
             if (addTones && !hasMarks(lw)) {
                 List<String> l = viByStrip.get(lw);
                 if (l != null && !en.containsKey(lw)) {
@@ -271,6 +287,10 @@ public final class Lexicon {
     /** Doan tu tiep theo */
     public List<String> predict(String prev, boolean vietnamese, UserDict ud, int max) {
         ArrayList<Cand> top = new ArrayList<Cand>();
+        if (vietnamese && lm != null) {   // theo 2 tu truoc (dau cau cung doan duoc)
+            List<String> nx = lm.next(prev2, prev == null ? "" : prev.toLowerCase(Locale.ROOT), max + 3, true);
+            for (int i = 0; i < nx.size(); i++) put(top, nx.get(i), 7.5f - i * 0.45f, max);
+        }
         if (prev == null || prev.length() == 0) return words(top);
         String lp = prev.toLowerCase(Locale.ROOT);
         if (ud != null) for (String[] b : ud.nextOf(lp, 8)) put(top, b[0], 10 + Float.parseFloat(b[1]), max);

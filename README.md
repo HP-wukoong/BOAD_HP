@@ -74,3 +74,4 @@ Mỗi máy được tính 1 lần (mã máy băm một chiều, không thu thậ
 
 ## Ghi công
 - Emoji 3D: [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) © Microsoft, giấy phép MIT (xem `proj/assets/emoji3d/LICENSE.txt`).
+- Dữ liệu ngôn ngữ (`proj/assets/vi_lm.bin`, `proj/assets/vi_nn.bin`): thống kê và mô hình học từ [Wikipedia tiếng Việt](https://vi.wikipedia.org) cùng Wikisource, Wikiquote, Wikivoyage, Wikibooks tiếng Việt (bản dump 29/12/2025), giấy phép [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Hai tệp dữ liệu này được phát hành theo cùng giấy phép CC BY-SA 4.0; công cụ dựng lại nằm ở `tools/lm/`.

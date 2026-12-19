@@ -256,7 +256,7 @@ public class SettingsActivity extends Activity {
         LinearLayout sg = card("Gợi ý, tự sửa & gõ tắt", "✦");
         sg.addView(toggle("Hiện gợi ý từ", "suggest", true));
         sg.addView(toggle("Tự sửa lỗi khi nhấn cách (xoá ngay để hoàn tác)", "autocorrect", true));
-        sg.addView(toggle("Tự thêm dấu (khong → không)", "addtones", true));
+        sg.addView(toggle("Tự thêm dấu theo ngữ cảnh (duoc khong → được không; từ sau tự sửa lại từ trước)", "addtones", true));
         sg.addView(toggle("Gợi ý từ tiếp theo", "predict", true));
         sg.addView(toggle("Học từ của tôi (lưu trên máy)", "learn", true));
         final TextView learned = tv("Đã học: " + UserDict.get(this).size() + " từ", 12, SUB, false);
@@ -390,6 +390,8 @@ public class SettingsActivity extends Activity {
         tr.addView(et, full(4));
         tr.addView(tv("Mẹo: vuốt phím cách để di chuyển con trỏ · vuốt trái ⌫ xoá cả từ · giữ dấu phẩy mở emoji · giữ 🌐 hoặc phím cách để đổi bàn phím.", 12, SUB, false));
         root.addView(tv("Nút & hiệu ứng: Sakuga VFX (MIT) — Justin Finkelman", 11, 0x66FFFFFF, false));
+        root.addView(tv("Emoji 3D: Fluent Emoji © Microsoft (MIT)", 11, 0x66FFFFFF, false));
+        root.addView(tv("Dữ liệu ngôn ngữ: học từ Wikipedia, Wikisource, Wikiquote, Wikivoyage, Wikibooks tiếng Việt — CC BY-SA 4.0", 11, 0x66FFFFFF, false));
         setContentView(frame);
         root.requestFocus();
     }

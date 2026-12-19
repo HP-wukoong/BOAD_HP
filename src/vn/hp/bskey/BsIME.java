@@ -626,6 +626,36 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     private void resetWord() { word = ""; raw.setLength(0); rawValid = true; noCorrectThisWord = false; swipeAlts = null; wordNoVn = false; }
 
     /** tu (chu cai) ngay truoc con tro, "" neu dau cau / dau dong */
+    private String ctxPrev2 = "";
+
+    /** 2 tu truoc con tro (dung lai o dau cau . ! ? xuong dong) -> ngu canh cho mo hinh 3 am tiet */
+    private void setCtxFrom(InputConnection ic) {
+        ctxPrev = lastWordBefore(ic);
+        ctxPrev2 = "";
+        if (ctxPrev.length() > 0) {
+            CharSequence cs = null;
+            try { cs = ic.getTextBeforeCursor(64, 0); } catch (Throwable ignored) { }
+            if (cs != null) {
+                int i = cs.length();
+                while (i > 0 && cs.charAt(i - 1) == ' ') i--;
+                while (i > 0 && VnEngine.isWordChar(cs.charAt(i - 1))) i--;   // bo tu cuoi (= ctxPrev)
+                int e = i;
+                while (i > 0 && cs.charAt(i - 1) == ' ') i--;
+                if (i == e - 1 || i == e) {   // chi 1 dau cach giua 2 tu (khong qua dau cau)
+                    int e2 = i;
+                    while (i > 0 && VnEngine.isWordChar(cs.charAt(i - 1))) i--;
+                    if (e2 > i && e2 < e) ctxPrev2 = cs.subSequence(i, e2).toString().toLowerCase(Locale.ROOT);
+                }
+            }
+        }
+        Lexicon lx = Lexicon.get(); if (lx != null) lx.prev2 = ctxPrev2;
+    }
+
+    private void pushCtx(String w) {
+        ctxPrev2 = ctxPrev; ctxPrev = w.toLowerCase(Locale.ROOT);
+        Lexicon lx = Lexicon.get(); if (lx != null) lx.prev2 = ctxPrev2;
+    }
+
     private String lastWordBefore(InputConnection ic) {
         CharSequence cs = null;
         try { cs = ic.getTextBeforeCursor(48, 0); } catch (Throwable ignored) { }
@@ -649,12 +679,12 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         if (prev == null) return false;
         if (direct) {
             shown = prev;
-            ctxPrev = "";
+            ctxPrev = ""; ctxPrev2 = "";
         } else {
             ic.beginBatchEdit();
             ic.finishComposingText();   // tranh xoa nham khi app con giu vung gach chan cu
             ic.deleteSurroundingText(prev.length(), 0);
-            ctxPrev = lastWordBefore(ic);
+            setCtxFrom(ic);
             ic.setComposingText(prev, 1);
             ic.endBatchEdit();
         }
@@ -690,18 +720,130 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         return c.equals(w) ? null : c;
     }
 
+    // ---- go khong dau lien nhieu tu: them dau ca chuoi (Viterbi), tu sau sua lai tu truoc ----
+    private final ArrayList<String> runTyped = new ArrayList<String>(), runOut = new ArrayList<String>();
+    private String runC2 = "", runC1 = "", runText = "";
+
+    private boolean runPending;
+    /** cac tu khong dau "hop le" vua go ngay truoc (minh, ban...) - duoc xet lai khi chuoi khong dau bat dau */
+    private final ArrayList<String> prePlain = new ArrayList<String>();
+    private String preC2 = "", preC1 = "";
+    private void runReset() { runTyped.clear(); runOut.clear(); runText = ""; runPending = false; }
+
+    /** chu viet thuong khong dau, chi chu cai */
+    private static boolean plainLetters(String w) {
+        for (int i = 0; i < w.length(); i++) { char c = Character.toLowerCase(w.charAt(i)); if (c < 'a' || c > 'z') return false; }
+        return true;
+    }
+
+    /**
+     * Neu dang go khong dau: tra ve cach viet moi cho tu hien tai (co the giong cu) va sua lai cac tu truoc trong chuoi.
+     * null = khong ap dung (de bo tu sua thuong lo).
+     */
+    private String runCommit(InputConnection ic) {
+        Lexicon lex = Lexicon.get();
+        if (lex == null || lex.lm == null || !vnActive() || !p.addTones || !p.autoCorrect || !suggestOn() || noCorrectThisWord || fieldNull) return null;
+        String w = word;
+        if (w.length() < 1 || !plainLetters(w)) { runReset(); return null; }
+        for (int i = 1; i < w.length(); i++) if (Character.isUpperCase(w.charAt(i))) { runReset(); return null; }
+        String lw = w.toLowerCase(Locale.ROOT);
+        if (Shortcuts.expand(this, w, true) != null) { runReset(); return null; }
+        if (lex.lm.candidates(lw) == null) { runReset(); return null; }   // khong phai am tiet Viet (tu tieng Anh...)
+        // chuoi con lien mach? (chu ngay truoc tu dang go dung la chuoi da chot)
+        String cur = direct ? shown : word;
+        if (!runTyped.isEmpty()) {
+            CharSequence b = null;
+            try { b = ic.getTextBeforeCursor(runText.length() + cur.length() + 1, 0); } catch (Throwable ignored) { }
+            if (b == null || !b.toString().endsWith(runText + cur)) runReset();
+        }
+        if (runTyped.isEmpty()) {
+            // bat dau chuoi: chi khi chu go khong dau "khong phai tu" hoac ban co dau hop ngu canh hon han
+            Object[] r = lex.lm.restore(ctxPrev2, ctxPrev, lw);
+            if (r == null) return null;
+            boolean validPlain = lex.vi.containsKey(lw) || (ud != null && ud.count(lw) >= 2);
+            if (validPlain && (Float) r[1] < 3f) return null;
+            runC2 = ctxPrev2; runC1 = ctxPrev;
+            if (!prePlain.isEmpty()) {   // keo them cac tu khong dau ngay truoc vao chuoi de sua lai
+                StringBuilder pt = new StringBuilder();
+                for (String x : prePlain) pt.append(x).append(' ');
+                CharSequence b = null;
+                try { b = ic.getTextBeforeCursor(pt.length() + cur.length() + 1, 0); } catch (Throwable ignored) { }
+                if (b != null && b.toString().endsWith(pt + cur)) {
+                    runTyped.addAll(prePlain); runOut.addAll(prePlain); runText = pt.toString();
+                    runC2 = preC2; runC1 = preC1;
+                }
+                prePlain.clear();
+            }
+        }
+        while (runTyped.size() >= 5) {   // giu toi da 5 tu de tinh nhanh
+            runC2 = runC1; runC1 = runOut.get(0).toLowerCase(Locale.ROOT);
+            runText = runText.substring(runOut.get(0).length() + 1);
+            runTyped.remove(0); runOut.remove(0);
+        }
+        int n = runTyped.size();
+        String[] typed = new String[n + 1];
+        for (int i = 0; i < n; i++) typed[i] = runTyped.get(i).toLowerCase(Locale.ROOT);
+        typed[n] = lw;
+        String[] out = lex.lm.restoreRun(runC2, runC1, typed, null);
+        // sua lai tu truoc neu ket qua moi khac
+        StringBuilder nt = new StringBuilder();
+        boolean changed = false;
+        for (int i = 0; i < n; i++) {
+            String o = applyCase(runTyped.get(i), out[i]);
+            if (!o.equals(runOut.get(i))) changed = true;
+            nt.append(o).append(' ');
+        }
+        String fin = applyCase(w, out[n]);
+        if (changed && n > 0) {
+            CharSequence b = null;
+            try { b = ic.getTextBeforeCursor(runText.length() + cur.length() + 1, 0); } catch (Throwable ignored) { }
+            if (b != null && b.toString().endsWith(runText + cur)) {
+                ic.beginBatchEdit();
+                if (!direct) ic.finishComposingText();
+                ic.deleteSurroundingText(runText.length() + cur.length(), 0);
+                ic.commitText(nt.toString() + fin, 1);
+                ic.endBatchEdit();
+                barrier(ic);
+                for (int i = 0; i < n; i++) runOut.set(i, applyCase(runTyped.get(i), out[i]));
+                runText = nt.toString();
+                shown = "";
+                runTyped.add(w); runOut.add(fin); runPending = true;
+                return "\u0000" + fin;   // da tu ghi vao o nhap
+            }
+        }
+        runTyped.add(w); runOut.add(fin); runPending = true;
+        return fin;
+    }
+
     /** chot tu dang soan; correct = ap dung tu sua (khi nhan cach / dau cau / enter) */
     private void commitWord(boolean correct) {
         if (word.length() == 0) return;
         InputConnection ic = getCurrentInputConnection();
         String fin = word;
-        String ac = correct ? autocorrectFor(word) : null;
-        if (ac != null) fin = ac;
-        if (ic != null) { if (direct) replaceShown(ic, fin); else ic.commitText(fin, 1); }
+        String rc = correct && ic != null ? runCommit(ic) : null;
+        if (!correct) runReset();
+        String ac;
+        boolean written = false;
+        if (rc != null) {
+            written = rc.startsWith("\u0000");
+            fin = written ? rc.substring(1) : rc;
+            ac = fin.equals(word) ? null : fin;
+        } else {
+            ac = correct ? autocorrectFor(word) : null;
+            if (ac != null) fin = ac;
+        }
+        if (ic != null && !written) { if (direct) replaceShown(ic, fin); else ic.commitText(fin, 1); }
+        // nho tu khong dau hop le (chua bi doi) de xet lai neu ngay sau do bat dau go khong dau
+        Lexicon lx0 = Lexicon.get();
+        if (correct && rc == null && fin.equals(word) && plainLetters(word) && lx0 != null && lx0.lm != null && lx0.lm.candidates(word.toLowerCase(Locale.ROOT)) != null) {
+            if (prePlain.isEmpty()) { preC2 = ctxPrev2; preC1 = ctxPrev; }
+            prePlain.add(word);
+            if (prePlain.size() > 3) { String rm = prePlain.remove(0); preC2 = preC1; preC1 = rm.toLowerCase(Locale.ROOT); }
+        } else prePlain.clear();
         shown = "";
         if (ac != null) { acOrig = word; acFixed = fin; acPrev = ctxPrev; } else acOrig = null;
         if (udIf() != null) ud.learn(ctxPrev, fin, 1);
-        ctxPrev = fin.toLowerCase(Locale.ROOT);
+        pushCtx(fin);
         resetWord();
     }
 
@@ -834,7 +976,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     private void startPredictions(InputConnection ic) {
         showingPredictions = suggestOn() && p.predictNext;
-        if (showingPredictions) ctxPrev = lastWordBefore(ic);
+        if (showingPredictions) setCtxFrom(ic);
         updateToolbar();
     }
 
@@ -949,13 +1091,13 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                 acOrig = null;
                 // go bu: con tro dung ngay sau mot tu da chot (vd "Hue" -> lui lai go "e" -> "Huê", "s" -> "Huế")
                 if (vn && letter && reattach(ic)) { /* word da duoc nap lai */ }
-                else ctxPrev = lastWordBefore(ic);
+                else setCtxFrom(ic);
             }
             else if (direct && !fieldNull && vn && SystemClock.uptimeMillis() - lastEditAt > 600) {
                 // che do truc tiep: dong bo tu dang go voi chu THAT truoc con tro truoc khi ap phim dau
                 String act = actualTail(ic, word.length() + 12);
                 if (act != null && !act.equals(shown) && act.length() > 0 && act.length() <= 12) { word = act; shown = act; raw.setLength(0); rawValid = false; noCorrectThisWord = true; }
-                else if (act != null && act.length() == 0) { resetWord(); shown = ""; ctxPrev = lastWordBefore(ic); }
+                else if (act != null && act.length() == 0) { resetWord(); shown = ""; setCtxFrom(ic); }
             }
             if (vn) {
                 String n = eng.apply(word, c);
@@ -994,6 +1136,9 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
 
     private void space(InputConnection ic) {
         long now = SystemClock.uptimeMillis();
+        if (runPending && !runTyped.isEmpty()) runText = runText + runOut.get(runOut.size() - 1) + " ";   // tu vua chot + dau cach
+        else if (!runTyped.isEmpty()) runReset();
+        runPending = false;
         if (p.doubleSpace && now - lastSpaceAt < 500 && acOrig == null) {
             CharSequence b = ic.getTextBeforeCursor(2, 0);
             if (b != null && b.length() == 2 && b.charAt(1) == ' ' && Character.isLetterOrDigit(b.charAt(0))) {
@@ -1385,7 +1530,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
         CharSequence bc = null;
         try { bc = ic.getTextBeforeCursor(1, 0); } catch (Throwable ignored) { }
         if (bc != null && bc.length() == 1 && (Character.isLetterOrDigit(bc.charAt(0)) || ".,!?;:".indexOf(bc.charAt(0)) >= 0)) ic.commitText(" ", 1);
-        ctxPrev = lastWordBefore(ic);
+        setCtxFrom(ic);
         word = pick; raw.setLength(0); rawValid = false; noCorrectThisWord = true; acOrig = null;
         shown = ""; show(ic);
         swipeAlts = new ArrayList<String>();
@@ -1625,7 +1770,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
                     ic.commitText(v + " ", 1);
                     if (udIf() != null) ud.learn(ctxPrev, v, 1);
                 }
-                ctxPrev = v.toLowerCase(Locale.ROOT);
+                pushCtx(v);
                 resetWord(); acOrig = null; pickedSuggestion = true; lastSpaceAt = 0;
                 showingPredictions = suggestOn() && p.predictNext;
                 updateToolbar(); updateShift();

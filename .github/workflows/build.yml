@@ -42,6 +42,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp out vn.hp.bskey.AppSimT
           java -Dstdout.encoding=UTF-8 -cp out:.tools/android34.jar vn.hp.bskey.SmartT proj/assets
           java -cp out:.tools/android34.jar vn.hp.bskey.LayoutT
+          java -Dstdout.encoding=UTF-8 -cp out:.tools/android34.jar vn.hp.bskey.StreamT proj/assets
           java -cp out:.tools/android34.jar vn.hp.bskey.SwipeBench proj/assets 200
 
   release:
