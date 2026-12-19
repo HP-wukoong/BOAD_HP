@@ -1505,6 +1505,8 @@ public class KeyboardView extends View {
             // moi phim mang khung rieng (co gian 9 manh). Cum Shift/Xoa + phim duoi nam tren tam giap chung (ve truoc)
             if (kk.code == K_SPACE) slice9(cv, skin.get("f_space.webp"), r, 78, 44, 78, 44);
             else if (kk.code >= 'a' && kk.code <= 'z') slice9(cv, skin.get(t > 0.05f ? "f_key_p.webp" : "f_key.webp"), r, 12, 22, 12, 22);
+            else if ((kk.code == ',' || kk.code == '.') && skin.get(kk.code == ',' ? "f_comma.webp" : "f_dot.webp") != null)
+                slice9(cv, skin.get(kk.code == ',' ? "f_comma.webp" : "f_dot.webp"), r, 24, 58, 24, 56);   // khung "THE LEFT" / "THE RIGHT"
             else if (kk.cluster == 0) slice9(cv, skin.get("f_small.webp"), r, 14, 28, 30, 30);
         } else {
             slice3(cv, skin.get(t > 0.05f && !kk.func ? "key_p.webp" : "key.webp"), r, 255);

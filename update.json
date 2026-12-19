@@ -1,9 +1,9 @@
 {
-  "versionCode": 62,
-  "versionName": "3.9.1",
-  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.9.1.apk",
-  "sha256": "58c1f340cc33ca1669aa6e4d8d4f823faa631f729adaabce2137e0630757298c",
-  "notes": "Khung nút đơn & tấm giáp kết hợp theo thiết kế mới",
+  "versionCode": 63,
+  "versionName": "3.9.2",
+  "apk": "https://raw.githubusercontent.com/HP-wukoong/BOAD_HP/main/releases/GBOAD_HP_v3.9.2.apk",
+  "sha256": "784ed5fd6be9be42f34e75e8296b754627a34e28e1556b67ebe2d8e82a042c21",
+  "notes": "Khung phím phẩy/chấm THE LEFT / THE RIGHT",
   "statsDb": [
     "https://gboad-hp-default-rtdb.asia-southeast1.firebasedatabase.app",
     "https://gboad-hp-default-rtdb.firebaseio.com",
