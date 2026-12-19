@@ -41,6 +41,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp out vn.hp.bskey.ReEditT | tee /tmp/r.txt; grep -q 'fail=0' /tmp/r.txt
           java -Dstdout.encoding=UTF-8 -cp out vn.hp.bskey.AppSimT
           java -Dstdout.encoding=UTF-8 -cp out:.tools/android34.jar vn.hp.bskey.SmartT proj/assets
+          java -cp out:.tools/android34.jar vn.hp.bskey.LayoutT
           java -cp out:.tools/android34.jar vn.hp.bskey.SwipeBench proj/assets 200
 
   release:

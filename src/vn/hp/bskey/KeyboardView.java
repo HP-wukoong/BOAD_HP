@@ -70,6 +70,8 @@ public class KeyboardView extends View {
         final RectF r = new RectF();
         long downAt, upAt; boolean down; float tx, ty;
         int emojiIndex = -1; int tab = -1; int slot = -1; int tool;
+        /** phim hang duoi (chinh duoc); free = tu ve khung (bo cuc da doi, khong dung khung in tren nen) */
+        boolean bottom, free; int bidx = -1;
         Path shape, inner, glowIn; Shader border, fill, borderOn;
         Key(String l, int c, float w) { label = l; code = c; wu = w; }
     }
@@ -78,6 +80,7 @@ public class KeyboardView extends View {
 
     static final class Ptr {
         Key key; float x0, y0, cx; long t0; boolean longFired, cursorMode, delSwipe, toolbar, gesture, paged; Chip chip;
+        float sx, sy, moved; boolean pickArm;
         final ArrayList<float[]> trail = new ArrayList<float[]>();
     }
 
@@ -284,12 +287,13 @@ public class KeyboardView extends View {
         int rows = prefs.numberRow ? 5 : 4;
         floatBarH = floating ? dp(18) : 0;
         base = base * heightPct / 100f;
+        BottomLayout bl = curBot(land);
         if (sk() && land()) {   // xoay ngang: chieu cao theo canh ngan man hinh; "keo gian" = rong het, "giu ti le" = Host thu hep
             skSx = w / Skin.BW;
             skSy = landBoardH() / Skin.BH;
             if (prefs.landFit == 1 && userBg() == null) skSy = Math.min(skSy, skSx);
             toolbarH = Skin.TOOLBAR * skSy; plateH = 0;
-            setMeasuredDimension(w, (int) (floatBarH + Skin.BH * skSy));
+            setMeasuredDimension(w, (int) (floatBarH + Skin.BH * skSy + botExtra(bl)));
             return;
         }
         if (sk()) {
@@ -297,10 +301,10 @@ public class KeyboardView extends View {
             float refW = prefs.oneHand != 0 && !floating ? Math.max(w, getResources().getDisplayMetrics().widthPixels) : w;   // mot tay: giu chieu cao
             skSy = refW / Skin.BW * heightPct / 100f;
             toolbarH = Skin.TOOLBAR * skSy; plateH = 0;
-            setMeasuredDimension(w, (int) (floatBarH + Skin.BH * skSy));
+            setMeasuredDimension(w, (int) (floatBarH + Skin.BH * skSy + botExtra(bl)));
             return;
         }
-        setMeasuredDimension(w, (int) (floatBarH + toolbarH + plateH + dp(base) * rows + dp(8)));
+        setMeasuredDimension(w, (int) (floatBarH + toolbarH + plateH + dp(base) * rows + dp(8) + dp(base) * (bl.hs - 1f)));
     }
 
     @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
@@ -308,6 +312,162 @@ public class KeyboardView extends View {
         if (!floating && w > 0 && h - floatBarH > 0) { // nho ti le khung ban phim de man hinh cat anh nen khop dung
             try { Prefs.sp(getContext()).edit().putFloat(land() ? "kbar_l" : "kbar_p", w / (h - floatBarH)).apply(); } catch (Throwable ignored) { }
         }
+    }
+
+    // ================= hang phim duoi tuy chinh =================
+    /** mep tren khay hang duoi tren anh nen goc (1216x940) */
+    static final float BAND_Y = 744f;
+    private BottomLayout botP, botL, botWork;
+    private boolean botEdit;
+
+    BottomLayout savedBot(boolean land) {
+        if (land) { if (botL == null) botL = BottomLayout.decode(Prefs.sp(getContext()).getString("botl_l", null)); return botL; }
+        if (botP == null) botP = BottomLayout.decode(Prefs.sp(getContext()).getString("botl_p", null));
+        return botP;
+    }
+    BottomLayout curBot(boolean land) { return botEdit && botWork != null ? botWork : savedBot(land); }
+    /** chieu cao them khi keo cao hang duoi (anh nen AKUMA) */
+    private float botExtra(BottomLayout bl) { return (bl.hs - 1f) * 150f * skSy; }
+    /** ve anh nen tach doi: phan tren giu nguyen, khay hang duoi tron va keo theo chieu cao moi */
+    private boolean freeBand() { return sk() && curBot(land()).custom(); }
+
+    // ---- che do chinh hang duoi ----
+    private int botDrag = -1, botBound = -1;
+    private float botDragDx, botLastX, botLastY, botHs0;
+    private boolean botHeight;
+    private int botBtn = -1;
+    private final RectF bDone = new RectF(), bReset = new RectF(), bCancel = new RectF(), bHeight = new RectF();
+
+    private void enterBotEdit() {
+        botWork = savedBot(land()).copy();
+        botEdit = true; botDrag = -1; botBound = -1; botHeight = false;
+        closeAlts(); ptrs.clear();
+        if (listener != null) listener.onFeedback(-100);
+        rebuild();
+    }
+
+    private void exitBotEdit(boolean save) {
+        if (!botEdit) return;
+        if (save && botWork != null) {
+            boolean l = land();
+            if (l) botL = botWork; else botP = botWork;
+            Prefs.sp(getContext()).edit().putString(l ? "botl_l" : "botl_p", botWork.custom() ? botWork.encode() : "").apply();
+        }
+        botEdit = false; botWork = null; botDrag = -1; botBound = -1;
+        requestLayout(); rebuild();
+    }
+    public boolean isBotEdit() { return botEdit; }
+    public void cancelBotEdit() { exitBotEdit(false); }
+
+    private List<Key> botKeys() {
+        List<Key> r = new ArrayList<Key>();
+        for (Key kk : keys) if (kk.bottom) r.add(kk);
+        return r;
+    }
+
+    private boolean botEditTouch(MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        List<Key> bk = botKeys();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                botLastX = x; botLastY = y; botBtn = -1; botDrag = -1; botBound = -1; botHeight = false; botDragDx = 0;
+                if (bDone.contains(x, y)) { botBtn = 0; break; }
+                if (bReset.contains(x, y)) { botBtn = 1; break; }
+                if (bCancel.contains(x, y)) { botBtn = 2; break; }
+                if (bHeight.contains(x, y)) { botHeight = true; botHs0 = botWork.hs; if (listener != null) listener.onFeedback(0); break; }
+                // vach giua 2 phim -> doi do rong
+                for (int i = 0; i + 1 < bk.size(); i++) {
+                    float bx = (bk.get(i).r.right + bk.get(i + 1).r.left) / 2;
+                    if (Math.abs(x - bx) < dp(13) && y > bk.get(i).r.top - dp(8) && y < bk.get(i).r.bottom + dp(8)) { botBound = bk.get(i).bidx; if (listener != null) listener.onFeedback(0); break; }
+                }
+                if (botBound >= 0) break;
+                for (Key kk : bk) if (x >= kk.r.left && x <= kk.r.right && y >= kk.r.top - dp(8) && y <= kk.r.bottom + dp(8)) { botDrag = kk.bidx; if (listener != null) listener.onFeedback(0); break; }
+                break;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                float dx = x - botLastX;
+                if (botBound >= 0) {
+                    float unitPx = unitPx();
+                    if (unitPx > 0 && botWork.moveBoundary(botBound, dx / unitPx)) { botLastX = x; rebuild(); }
+                } else if (botHeight) {
+                    float base = baseBotH();
+                    float hs = Math.max(BottomLayout.MIN_H, Math.min(BottomLayout.MAX_H, botHs0 + (botLastY - y) / Math.max(1, base)));
+                    if (Math.abs(hs - botWork.hs) > 0.004f) { botWork.hs = hs; requestLayout(); rebuild(); }
+                } else if (botDrag >= 0) {
+                    botDragDx += dx; botLastX = x;
+                    Key cur = null; for (Key kk : bk) if (kk.bidx == botDrag) cur = kk;
+                    if (cur != null) {
+                        float cx = cur.r.centerX() + botDragDx;
+                        int i = botDrag;
+                        if (i + 1 < bk.size() && cx > bk.get(i + 1).r.centerX()) { botWork.swap(i, i + 1); botDrag = i + 1; rebuild(); botDragDx = cx - centerOf(botDrag); if (listener != null) listener.onFeedback(0); }
+                        else if (i > 0 && cx < bk.get(i - 1).r.centerX()) { botWork.swap(i, i - 1); botDrag = i - 1; rebuild(); botDragDx = cx - centerOf(botDrag); if (listener != null) listener.onFeedback(0); }
+                    }
+                }
+                break;
+            }
+            case MotionEvent.ACTION_UP: {
+                if (botBtn == 0 && bDone.contains(x, y)) { exitBotEdit(true); return true; }
+                if (botBtn == 1 && bReset.contains(x, y)) { botWork = new BottomLayout(); requestLayout(); rebuild(); }
+                if (botBtn == 2 && bCancel.contains(x, y)) { exitBotEdit(false); return true; }
+                botDrag = -1; botBound = -1; botHeight = false; botDragDx = 0;
+                break;
+            }
+            case MotionEvent.ACTION_CANCEL: botDrag = -1; botBound = -1; botHeight = false; botDragDx = 0; break;
+        }
+        invalidate();
+        return true;
+    }
+
+    private float centerOf(int bidx) { for (Key kk : keys) if (kk.bottom && kk.bidx == bidx) return kk.r.centerX(); return 0; }
+
+    /** so px cua 1 don vi do rong hang duoi */
+    private float unitPx() {
+        if (sk() && mode == M_LETTERS && freeBand()) return (1180 - 36) * skSx / BottomLayout.TOTAL;
+        return (getWidth() - 2 * dp(bs() ? 5 : 3)) / 10f;
+    }
+
+    /** chieu cao hang duoi luc hs = 1 (px) */
+    private float baseBotH() { return sk() ? 150f * skSy : (botKeys().isEmpty() ? dp(50) : botKeys().get(0).r.height() / Math.max(0.5f, botWork.hs)); }
+
+    private void drawBotEdit(Canvas cv, int W, int H) {
+        List<Key> bk = botKeys();
+        if (bk.isEmpty()) return;
+        float rowTop = bk.get(0).r.top;
+        for (Key kk : bk) rowTop = Math.min(rowTop, kk.r.top);
+        // phu toi phan tren, de lo hang duoi
+        pFill.setColor(0xC8000000); cv.drawRect(0, 0, W, rowTop - dp(10), pFill);
+        int acc = cAccent;
+        // vien dut cho tung phim + vach keo do rong
+        pStroke.setStrokeWidth(dp(1.5f)); pStroke.setColor(Fx.alpha(acc, 0.9f));
+        pStroke.setPathEffect(new DashPathEffect(new float[]{dp(5), dp(4)}, (SystemClock.uptimeMillis() / 40) % 100));
+        for (Key kk : bk) { cv.save(); if (kk.bidx == botDrag) cv.translate(botDragDx, 0); cv.drawRoundRect(kk.r, dp(8), dp(8), pStroke); cv.restore(); }
+        pStroke.setPathEffect(null);
+        for (int i = 0; i + 1 < bk.size(); i++) {
+            float bx = (bk.get(i).r.right + bk.get(i + 1).r.left) / 2, cy = bk.get(i).r.centerY();
+            boolean on = botBound == bk.get(i).bidx;
+            pFill.setColor(on ? acc : 0xE6FFFFFF);
+            cv.drawRoundRect(tr(bx - dp(3), cy - dp(16), bx + dp(3), cy + dp(16)), dp(3), dp(3), pFill);
+        }
+        // tay nam keo chieu cao (giua mep tren hang)
+        float hx = W / 2f;
+        bHeight.set(hx - dp(46), rowTop - dp(24), hx + dp(46), rowTop + dp(4));
+        pFill.setColor(botHeight ? acc : 0xE6FFFFFF);
+        cv.drawRoundRect(tr(hx - dp(26), rowTop - dp(14), hx + dp(26), rowTop - dp(8)), dp(3), dp(3), pFill);
+        centerText(cv, "⇕  " + Math.round(botWork.hs * 100) + "%", hx, rowTop - dp(24), dp(10.5f), fontBold, 0xFFFFFFFF, false);
+        // tieu de + nut
+        float cy = (keysTop + rowTop) / 2 - dp(18);
+        centerText(cv, "CHỈNH HÀNG PHÍM DƯỚI", W / 2f, cy - dp(26), dp(15), fontBold, acc, false);
+        centerText(cv, "Kéo phím để đổi chỗ · kéo vạch ‖ để đổi độ rộng", W / 2f, cy - dp(6), dp(10.5f), fontLex, 0xCCFFFFFF, false);
+        centerText(cv, "Kéo ⇕ ở mép trên để đổi chiều cao cả hàng", W / 2f, cy + dp(8), dp(10.5f), fontLex, 0xCCFFFFFF, false);
+        float bw = Math.min(dp(104), (W - dp(40)) / 3f), bh2 = dp(34), gy = cy + dp(22);
+        bCancel.set(W / 2f - bw * 1.5f - dp(8), gy, W / 2f - bw * 0.5f - dp(8), gy + bh2);
+        bReset.set(W / 2f - bw * 0.5f, gy, W / 2f + bw * 0.5f, gy + bh2);
+        bDone.set(W / 2f + bw * 0.5f + dp(8), gy, W / 2f + bw * 1.5f + dp(8), gy + bh2);
+        pFill.setColor(0x33FFFFFF); cv.drawRoundRect(bCancel, bh2 / 2, bh2 / 2, pFill); cv.drawRoundRect(bReset, bh2 / 2, bh2 / 2, pFill);
+        pFill.setColor(acc); cv.drawRoundRect(bDone, bh2 / 2, bh2 / 2, pFill);
+        centerText(cv, "Huỷ", bCancel.centerX(), bCancel.centerY(), dp(13), fontBold, 0xFFFFFFFF, false);
+        centerText(cv, "↺ Mặc định", bReset.centerX(), bReset.centerY(), dp(13), fontBold, 0xFFFFFFFF, false);
+        centerText(cv, "✓ Xong", bDone.centerX(), bDone.centerY(), dp(13), fontBold, 0xFF0B0D10, false);
     }
 
     private Key k(String l, int c, float w) { return new Key(l, c, w); }
@@ -392,13 +552,20 @@ public class KeyboardView extends View {
             rs.add(r3);
             List<Key> b = new ArrayList<Key>();
             int[] to = toolOrder();
-            b.add(slotKey(SLOT_KEYS, to[SLOT_KEYS], 1.2f));
-            b.add(slotKey(SLOT_KEYS + 1, to[SLOT_KEYS + 1], 1.1f));
-            Key comma = f(",", ',', 0.95f); comma.alts = new String[]{"😊", "⚙", ";", "'", "\""}; b.add(comma);
-            b.add(f("space", K_SPACE, 3.5f));
-            Key dot = f(".", '.', 0.95f); dot.alts = new String[]{"?", "!", ",", ";", ":", "…", "-", "/", "@"}; b.add(dot);
-            b.add(slotKey(SLOT_KEYS + 2, to[SLOT_KEYS + 2], 1.1f));
-            b.add(f("enter", K_ENTER, 1.2f));
+            BottomLayout bl = curBot(land());
+            for (int i = 0; i < bl.ids.length; i++) {
+                String id = bl.ids[i]; float wu = bl.w[i];
+                Key kk;
+                if (id.equals("s0")) kk = slotKey(SLOT_KEYS, to[SLOT_KEYS], wu);
+                else if (id.equals("s1")) kk = slotKey(SLOT_KEYS + 1, to[SLOT_KEYS + 1], wu);
+                else if (id.equals("s2")) kk = slotKey(SLOT_KEYS + 2, to[SLOT_KEYS + 2], wu);
+                else if (id.equals("comma")) { kk = f(",", ',', wu); kk.alts = new String[]{"😊", "⚙", ";", "'", "\""}; }
+                else if (id.equals("dot")) { kk = f(".", '.', wu); kk.alts = new String[]{"?", "!", ",", ";", ":", "…", "-", "/", "@"}; }
+                else if (id.equals("space")) kk = f("space", K_SPACE, wu);
+                else kk = f("enter", K_ENTER, wu);
+                kk.bottom = true; kk.bidx = i;
+                b.add(kk);
+            }
             rs.add(b);
         } else if (mode == M_SYM1 || mode == M_SYM2) {
             if (nr) rs.add(row("1234567890", digAlt));
@@ -450,7 +617,9 @@ public class KeyboardView extends View {
             Key at = f("@", '@', 1.8f); at.alts = new String[]{"#", "(", ")", "₫"}; r.add(at);
             rs.add(r);
         }
-        float rh = avail / rs.size();
+        // hang duoi cao/thap theo bo cuc nguoi dung (chi trang chu cai)
+        float bhs = mode == M_LETTERS ? curBot(land()).hs : 1f;
+        float rh = avail / (rs.size() - 1 + bhs);
         float side = dp(bs() ? 5 : 3), gapX = dp(bs() ? 3.2f : 3), gapY = dp(bs() ? 5 : 4.5f);
         float unit = (W - 2 * side) / 10f;
         for (int ri = 0; ri < rs.size(); ri++) {
@@ -458,17 +627,31 @@ public class KeyboardView extends View {
             float tw = 0; for (Key kk : rw) tw += kk.wu;
             float x = side + (10 - tw) * unit / 2f;
             float y = keysTop + ri * rh;
+            float rhh = ri == rs.size() - 1 ? rh * bhs : rh;
             for (Key kk : rw) {
                 float w = kk.wu * unit;
-                kk.r.set(x + gapX, y + gapY, x + w - gapX, y + rh - gapY);
+                kk.r.set(x + gapX, y + gapY, x + w - gapX, y + rhh - gapY);
                 x += w;
                 prepareShape(kk);
                 keys.add(kk);
             }
         }
+        boolean freeBot = skinLetters && curBot(land()).custom();
         if (skinLetters) for (Key kk : keys) {
+            if (freeBot && kk.bottom) continue;
             String n = skinName(kk);
             if (n != null) Skin.box(n, skSx, skSy, 0, kk.r);
+        }
+        if (freeBot) {   // bo cuc da doi: tu xep hang duoi tren khay tron, moi phim mang khung rieng
+            float x0 = 36 * skSx, x1 = 1180 * skSx, u = (x1 - x0) / BottomLayout.TOTAL, g = 4 * skSx;
+            float top = BAND_Y * skSy + 4 * skSy, bot = H - 42 * skSy;
+            float x = x0;
+            for (Key kk : keys) if (kk.bottom) {
+                float w = kk.wu * u;
+                kk.r.set(x + g, top, x + w - g, bot);
+                kk.free = true;
+                x += w;
+            }
         }
         invalidate();
     }
@@ -705,7 +888,17 @@ public class KeyboardView extends View {
         if (sk()) {
             Bitmap b = ub ? null : skin.board();
             tmpR.set(0, 0, W, H);
-            if (b != null) cv.drawBitmap(b, null, tmpR, pBmp); else if (!ub) cv.drawColor(cBg);
+            Bitmap pl = b != null && freeBand() ? skin.get("bot_plain.webp") : null;
+            if (pl != null) {   // nen tach doi: tren giu nguyen, khay duoi tron (3 manh doc, giu ray chan)
+                float by = BAND_Y * skSy;
+                cv.drawBitmap(b, new Rect(0, 0, b.getWidth(), (int) BAND_Y), tr(0, 0, W, by), pBmp);
+                int pw = pl.getWidth(), off = (int) (BAND_Y - 720);   // bot_plain bat dau tu y=720
+                int top = off + 8, bot = pl.getHeight() - 40;
+                float th = 8 * skSy, bh = 40 * skSy;
+                cv.drawBitmap(pl, new Rect(0, off, pw, top), tr(0, by, W, by + th), pBmp);
+                cv.drawBitmap(pl, new Rect(0, top, pw, bot), tr(0, by + th, W, H - bh), pBmp);
+                cv.drawBitmap(pl, new Rect(0, bot, pw, pl.getHeight()), tr(0, H - bh, W, H), pBmp);
+            } else if (b != null) cv.drawBitmap(b, null, tmpR, pBmp); else if (!ub) cv.drawColor(cBg);
             if (mode != M_LETTERS && !ub) { // trang so / ky hieu / emoji: phu tam toi len vung phim
                 pFill.setColor(0xF20C0E12);
                 cv.drawRoundRect(tr(dp(5), keysTop - dp(2), W - dp(5), H - dp(3)), dp(10), dp(10), pFill);
@@ -722,8 +915,16 @@ public class KeyboardView extends View {
             if (t > 0 && !kk.down) anim = true;
             boolean sp = kk.code == K_SPACE && spaceOffset > 0;
             if (sp) { cv.save(); cv.translate(0, spaceOffset); }
+            boolean wig = botEdit && kk.bottom;
+            if (wig) {   // che do chinh: phim lac nhe nhu man hinh chinh iPhone; phim dang keo di theo ngon tay
+                cv.save();
+                if (kk.bidx == botDrag) cv.translate(botDragDx, 0);
+                cv.rotate((float) Math.sin(now / 95.0 + kk.bidx * 1.7) * 1.1f, kk.r.centerX(), kk.r.centerY());
+                anim = true;
+            }
             if (sk()) drawKeySkin(cv, kk, t, now); else if (bs()) drawKeyBS(cv, kk, t, now); else drawKeySimple(cv, kk, t);
             if (stripeAlpha > 0 && bs() && kk.emojiIndex < 0 && kk.tab < 0) drawStripes(cv, kk);
+            if (wig) cv.restore();
             if (sp) cv.restore();
         }
         anim |= drawFx(cv, now);
@@ -732,6 +933,7 @@ public class KeyboardView extends View {
         drawAlts(cv);
         if (it >= 0 && it < 840) { if (sk()) drawIntroSkin(cv, W, H, it); else drawIntroCover(cv, W, H, it); }
         if (adjustMode) drawAdjust(cv, W, H);
+        if (botEdit) drawBotEdit(cv, W, H);
         if (toolEdit) drawToolEdit(cv, W, H);
         if (floating) cv.restore();
         if (now - langFlashAt < 1200) anim = true;
@@ -951,6 +1153,23 @@ public class KeyboardView extends View {
         pBmp.setAlpha(255);
     }
 
+    /** ve anh co gian 9 manh: 4 goc giu ti le (cung ti le canh ngan), canh va long keo gian */
+    private void slice9(Canvas cv, Bitmap b, RectF r, int L, int T, int R, int B) {
+        if (b == null) return;
+        int bw = b.getWidth(), bh = b.getHeight();
+        float s = Math.min(r.width() / bw, r.height() / bh);
+        s = Math.min(s * 1.0f, Math.min(r.width() / (L + R + 2f), r.height() / (T + B + 2f)));
+        float l = L * s, t = T * s, rr = R * s, bb = B * s;
+        int[] sx = {0, L, bw - R, bw}, sy = {0, T, bh - B, bh};
+        float[] dx = {r.left, r.left + l, r.right - rr, r.right}, dy = {r.top, r.top + t, r.bottom - bb, r.bottom};
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+            if (sx[j + 1] <= sx[j] || sy[i + 1] <= sy[i] || dx[j + 1] <= dx[j] || dy[i + 1] <= dy[i]) continue;
+            s9src.set(sx[j], sy[i], sx[j + 1], sy[i + 1]);
+            cv.drawBitmap(b, s9src, tr(dx[j], dy[i], dx[j + 1], dy[i + 1]), pBmp);
+        }
+    }
+    private final Rect s9src = new Rect();
+
     private PorterDuffColorFilter yellow;
 
     /** ve bieu tuong anh giu ti le, toi da fw x fh phan cua o phim, can giua */
@@ -965,7 +1184,7 @@ public class KeyboardView extends View {
 
     private void drawKeySkin(Canvas cv, Key kk, float t, long now) {
         if (kk.emojiIndex >= 0 || kk.tab >= 0) { drawKeyBS(cv, kk, t, now); return; }
-        boolean letters = mode == M_LETTERS, board = letters && sk() && userBg() == null;
+        boolean letters = mode == M_LETTERS, board = letters && sk() && userBg() == null && !kk.free;
         int la = (int) (255 * labelAlpha);
         RectF r = kk.r;
         // 1. mat phim (doc: phim ve san tren anh nen; ngang: mat phim 3 manh co gian)
@@ -981,6 +1200,9 @@ public class KeyboardView extends View {
             }
             if (orig != null) bmp(cv, orig, r, 255);
             if (t > 0 && !kk.func) bmp(cv, "key_p.webp", r, (int) (255 * t));
+        } else if (kk.free) {   // khung rieng cua phim hang duoi (co gian 9 manh: goc vat giu nguyen)
+            if (kk.code == K_SPACE) slice9(cv, skin.get("f_space.webp"), r, 78, 44, 78, 44);
+            else slice9(cv, skin.get("f_small.webp"), r, 14, 28, 30, 30);
         } else {
             slice3(cv, skin.get(t > 0.05f && !kk.func ? "key_p.webp" : "key.webp"), r, 255);
         }
@@ -1012,6 +1234,7 @@ public class KeyboardView extends View {
                 lab = prefs.vietnamese ? "l_space_vi.webp" : "l_space_en.webp"; break;
             }
             case K_ENTER:
+                if (kk.free && enterLabel.equals("↵") && iconFit(cv, "i_enter.webp", r, 0.8f, 0.62f, la)) return;
                 lab = enterLabel.equals("Gửi") ? "l_gui.webp" : enterLabel.equals("Tìm") ? "l_tim.webp" : enterLabel.equals("Đi") ? "l_di.webp"
                     : enterLabel.equals("Tiếp") ? "l_tiep.webp" : enterLabel.equals("Xong") ? "l_xong.webp" : null;
                 if (lab == null) { drawLabel(cv, kk, now); return; }
@@ -2221,6 +2444,7 @@ public class KeyboardView extends View {
         if (adjustMode) return adjustTouch(e);
         if (floatBarH > 0) e.offsetLocation(0, -floatBarH);
         if (toolEdit) return toolEditTouch(e);
+        if (botEdit) return botEditTouch(e);
         int idx = e.getActionIndex();
         lastTouch = SystemClock.uptimeMillis();
         switch (act) {
@@ -2257,7 +2481,7 @@ public class KeyboardView extends View {
     }
 
     private void down(int id, float x, float y) {
-        Ptr p = new Ptr(); p.x0 = x; p.y0 = y; p.cx = x; p.t0 = SystemClock.uptimeMillis();
+        Ptr p = new Ptr(); p.x0 = x; p.y0 = y; p.cx = x; p.t0 = SystemClock.uptimeMillis(); p.sx = x; p.sy = y;
         ptrs.put(id, p);
         if (y < toolbarH && mode != M_EMOJI) {
             p.toolbar = true; p.chip = chipAt(x, y);
@@ -2267,6 +2491,8 @@ public class KeyboardView extends View {
         }
         Key kk = keyAt(x, y);
         if (kk == null) return;
+        kk = adaptKey(kk, x, y);
+        if (kk.code == K_DEL) tm.deleted(SystemClock.uptimeMillis());
         press(p, kk, x, y);
         if (swipeKey(kk)) p.trail.add(new float[]{x, y});
         if (kk.code == K_DEL) {
@@ -2274,6 +2500,19 @@ public class KeyboardView extends View {
             h.postDelayed(new Repeat(p), 400);
         } else {
             h.postDelayed(new LongPress(p, kk), kk.code == K_SPACE ? 500 : 330);
+        }
+        if (kk.bottom && mode == M_LETTERS && !floating) h.postDelayed(new BotHold(p, kk), 3000);
+    }
+
+    /** giu yen 1 phim hang duoi 3 giay -> vao che do chinh hang duoi */
+    private final class BotHold implements Runnable {
+        final Ptr p; final Key kk;
+        BotHold(Ptr p, Key kk) { this.p = p; this.kk = kk; }
+        public void run() {
+            if (ptrs.indexOfValue(p) < 0 || p.key != kk || p.cursorMode || p.gesture || p.moved > dp(14)) return;
+            if (altItems != null && altPtr == p) { if (altSel != 0) return; closeAlts(); }
+            unpress(kk); p.key = null; p.longFired = true; p.pickArm = false;
+            enterBotEdit();
         }
     }
 
@@ -2303,6 +2542,8 @@ public class KeyboardView extends View {
         public void run() {
             if (ptrs.indexOfValue(p) < 0 || p.key != kk || p.cursorMode) return;
             if (kk.code == K_SHIFT) { shift = 2; p.longFired = true; invalidate(); return; }
+            // giu space: chon ban phim khi tha tay (giu tiep toi 3 giay = chinh hang duoi)
+            if (kk.code == K_SPACE && kk.bottom && mode == M_LETTERS) { p.longFired = true; p.pickArm = true; if (listener != null) listener.onFeedback(-100); return; }
             if (kk.code == K_SPACE || kk.code == K_LANG) { p.longFired = true; unpress(kk); if (listener != null) listener.onSpecial(K_PICKER); return; }
             if (kk.alts != null && kk.alts.length > 0) { p.longFired = true; openAlts(p, kk); }
         }
@@ -2338,6 +2579,7 @@ public class KeyboardView extends View {
             return;
         }
         p.cx = x;
+        p.moved = Math.max(p.moved, (float) Math.hypot(x - p.sx, y - p.sy));
         if (altItems != null && altPtr == p) {
             int s = (int) Math.floor((x - altRect.left) / altCellW);
             s = Math.max(0, Math.min(altItems.length - 1, s));
@@ -2358,7 +2600,7 @@ public class KeyboardView extends View {
         if (mode == M_EMOJI && kk != null && kk.emojiIndex >= 0) return;
         if (kk != null && kk.code == K_SPACE) {
             float dx = x - p.x0;
-            if (!p.cursorMode && Math.abs(dx) > dp(14)) { p.cursorMode = true; p.x0 = x; }
+            if (!p.cursorMode && Math.abs(dx) > dp(14)) { p.cursorMode = true; p.x0 = x; p.pickArm = false; }
             if (p.cursorMode) {
                 float step = dp(9);
                 while (x - p.x0 > step) { p.x0 += step; if (listener != null) listener.onCursor(1); }
@@ -2395,6 +2637,7 @@ public class KeyboardView extends View {
         Key kk = p.key;
         if (kk == null) return;
         unpress(kk);
+        if (p.pickArm) { if (listener != null) listener.onSpecial(K_PICKER); return; }
         if (altItems != null && altPtr == p) {
             String s = altItems[altSel];
             closeAlts();
@@ -2416,7 +2659,49 @@ public class KeyboardView extends View {
             return;
         }
         if (kk.tab >= 0) { emojiTab = kk.tab; emojiPage = 0; rebuild(); return; }
+        if (mode == M_LETTERS && TouchModel.idx(kk.code) >= 0 && kk.r.width() > 0) {   // hoc do lech cham
+            long now = SystemClock.uptimeMillis();
+            tm.tap(kk.code, (kk.tx - kk.r.centerX()) / kk.r.width(), (kk.ty - kk.r.centerY()) / kk.r.height(), now);
+            if (tm.needSave()) try { tm.save(Prefs.sp(getContext())); } catch (Throwable ignored) { }
+        }
         fire(kk);
+    }
+
+    // ================= vung cham thich ung =================
+    final TouchModel tm = new TouchModel();
+    private boolean tmLoaded;
+
+    /** goi moi lan hien ban phim: doc cai dat + du lieu da hoc */
+    public void loadTouchModel() {
+        try {
+            android.content.SharedPreferences sp = Prefs.sp(getContext());
+            tm.enabled = sp.getBoolean("touch_adapt", true);
+            if (!tmLoaded) { tm.decode(sp.getString("touch_model", null)); tmLoaded = true; }
+        } catch (Throwable ignored) { }
+    }
+
+    public void saveTouchModel() { try { tm.commitIfDue(SystemClock.uptimeMillis(), true); tm.save(Prefs.sp(getContext())); } catch (Throwable ignored) { } }
+
+    public void resetTouchModel() { tm.reset(); saveTouchModel(); }
+
+    /** chon phim chu theo "tam that" da hoc (thay vi o vuong cung): phim gan nhat theo khoang cach chuan hoa */
+    private Key adaptKey(Key kk, float x, float y) {
+        if (!tm.enabled || mode != M_LETTERS || TouchModel.idx(kk.code) < 0 || adjustMode || botEdit) return kk;
+        Key best = kk; float bs = score(kk, x, y);
+        for (Key o : keys) {
+            if (o == kk || TouchModel.idx(o.code) < 0) continue;
+            if (Math.abs(o.r.centerX() - x) > o.r.width() * 1.6f || Math.abs(o.r.centerY() - y) > o.r.height() * 1.4f) continue;
+            float s = score(o, x, y);
+            if (s < bs * 0.85f) { bs = s; best = o; }   // co do tre de khong nhay qua lai o ranh gioi
+        }
+        return best;
+    }
+
+    private float score(Key o, float x, float y) {
+        float w = o.r.width(), h = o.r.height();
+        float cx = o.r.centerX() + tm.offX(o.code) * w, cy = o.r.centerY() + tm.offY(o.code) * h;
+        float dx = (x - cx) / (w * 0.5f), dy = (y - cy) / (h * 0.5f);
+        return dx * dx + dy * dy * 0.8f;
     }
 
     private void fire(Key kk) {

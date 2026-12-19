@@ -320,6 +320,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+        if (kv != null) { kv.loadTouchModel(); if (kv.isBotEdit()) kv.cancelBotEdit(); }
         Emoji.use3d = Prefs.sp(this).getBoolean("emoji_3d", true);
         super.onStartInputView(info, restarting);
         cancelOutsideHide();
@@ -411,6 +412,7 @@ public class BsIME extends InputMethodService implements KeyboardView.Listener, 
     }
 
     @Override public void onFinishInputView(boolean finishing) {
+        if (kv != null) { kv.saveTouchModel(); if (kv.isBotEdit()) kv.cancelBotEdit(); }
         if (traceOn) { Trace.add("FINISH direct=" + direct); Trace.upload(this); }
         commitWord(false);
         if (ud != null) ud.saveIfDirty();

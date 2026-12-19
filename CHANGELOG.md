@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## v3.7.0 — Hàng phím dưới tự chỉnh + vùng chạm thích ứng
+- Giữ yên một phím ở hàng dưới cùng 3 giây → chế độ chỉnh (phím lắc nhẹ): kéo phím để đổi chỗ, kéo vạch ‖ giữa 2 phím để đổi độ rộng, kéo ⇕ ở mép trên để đổi chiều cao cả hàng. Nút Huỷ / ↺ Mặc định / ✓ Xong. Màn dọc và ngang lưu riêng, có trong file sao lưu.
+- Giao diện AKUMA: khi đã chỉnh, mỗi phím mang khung riêng co giãn 9 mảnh (giữ nguyên góc vát), icon phóng theo phím và giữ đúng tỉ lệ; khay nền phía dưới được làm sạch để không lệch với khung in sẵn.
+- Giữ dấu cách: giờ chọn bàn phím khi thả tay (để giữ tiếp tới 3 giây vào chế độ chỉnh).
+- Vùng chạm thích ứng: bàn phím tự học bạn hay bấm lệch về phía nào ở từng phím chữ và dời "tâm thật" của phím theo đó; lần gõ bị xoá ngay không được học. Bật/tắt trong Cài đặt → Bàn phím.
+
 ## v3.6.0 — Bảng ảnh động / nhãn dán / emoji thông minh
 - Gợi ý khi gõ: gõ "ngầu", "buồn", "cảm ơn", "đói"… thanh gợi ý hiện ngay emoji 3D và ảnh động hợp ý (chạm emoji để chèn, chạm ảnh để mở các ảnh khớp). Ưu tiên cái bạn hay chọn. Tắt được trong Cài đặt.
 - Ô tìm 🔍 trong mục Ảnh động, Nhãn dán và Emoji: gõ tiếng Việt có dấu hay không dấu đều ra; tìm "tức" ra cả nhóm Giận; chạm nhãn trên thanh tìm để đổi GIF ⇆ Nhãn ⇆ Emoji.
